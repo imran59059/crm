@@ -1,0 +1,79 @@
+const express = require('express');
+const cors = require('cors');
+const config = require('./config/config');
+const { errorHandler } = require('./utils/errorHandler');
+
+// Import Routes
+const systemRoutes = require('./routes/system');
+const authRoutes = require('./routes/auth');
+const configRoutes = require('./routes/config');
+const userRoutes = require('./routes/users');
+const inventoryRoutes = require('./routes/inventory');
+const salesRoutes = require('./routes/sales');
+const marketingRoutes = require('./routes/marketing');
+const leadRoutes = require('./routes/leads');
+const contactRoutes = require('./routes/contacts'); // NEW
+const activityRoutes = require('./routes/activities');
+const supportRoutes = require('./routes/support');
+const adminRoutes = require('./routes/admin');
+const companyRoutes = require('./routes/companies');
+const scoringRoutes = require('./routes/scoring');
+const statusRoutes = require('./routes/statuses');
+
+const app = express();
+
+// Middleware
+app.use(cors({
+  origin: [
+    'http://localhost:3000',
+    'http://192.168.1.17:3000',
+    'http://192.168.1.17:5000',
+    'http://192.168.1.31:3000',
+    'http://127.0.0.1:3000'
+  ],
+  credentials: true
+}));
+app.use(express.json({ limit: config.requestBodyLimit }));
+app.use(express.urlencoded({ extended: true, limit: config.requestBodyLimit }));
+
+// Health Check
+app.get('/health', (req, res) => {
+  res.json({
+    success: true,
+    message: 'CRM API is running',
+    timestamp: new Date().toISOString(),
+  });
+});
+
+// API Routes
+app.use('/api/system', systemRoutes);
+app.use('/api/auth', authRoutes);
+app.use('/api/config', configRoutes);
+app.use('/api/users', userRoutes);
+app.use('/api/permissions', require('./routes/permissions')); // NEW
+app.use('/api/roles', require('./routes/roles')); // NEW - Role Management
+app.use('/api/inventory', inventoryRoutes);
+app.use('/api/sales', salesRoutes);
+app.use('/api/marketing', marketingRoutes);
+app.use('/api/leads', leadRoutes);
+app.use('/api/contacts', contactRoutes); // NEW
+app.use('/api/activities', activityRoutes);
+app.use('/api/support', supportRoutes);
+app.use('/api/admin', adminRoutes);
+app.use('/api/companies', companyRoutes);
+app.use('/api/scoring', scoringRoutes);
+app.use('/api/statuses', statusRoutes);
+app.use('/api/tasks', require('./routes/tasks'));
+
+// 404 Handler
+app.use((req, res) => {
+  res.status(404).json({
+    success: false,
+    message: 'Route not found',
+  });
+});
+
+// Global Error Handler
+app.use(errorHandler);
+
+module.exports = app;

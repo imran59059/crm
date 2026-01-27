@@ -1,0 +1,339 @@
+const pool = require('../config/database');
+const auditLogger = require('../utils/auditLogger');
+
+// Create Contact List
+exports.createContactList = async (req, res, next) => {
+  try {
+    const { name, description } = req.body;
+    const { tenant_id, id: user_id } = req.user;
+
+    const result = await pool.query(
+      `INSERT INTO contact_lists (tenant_id, name, description, created_by)
+       VALUES ($1, $2, $3, $4) RETURNING id, name, description`,
+      [tenant_id, name, description, user_id]
+    );
+
+    await auditLogger({
+      tenant_id,
+      user_id,
+      action: 'CREATE',
+      entity_table: 'contact_lists',
+      entity_id: result.rows[0].id,
+      new_values: { name },
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: 'Contact list created successfully',
+      data: result.rows[0],
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Get all contact lists
+exports.getContactLists = async (req, res, next) => {
+  try {
+    const { tenant_id } = req.user;
+
+    const result = await pool.query(
+      `SELECT cl.*, u.first_name, u.last_name,
+              (SELECT COUNT(*) FROM contact_list_members WHERE list_id = cl.id) as member_count
+       FROM contact_lists cl
+       LEFT JOIN users u ON cl.created_by = u.id
+       WHERE cl.tenant_id = $1
+       ORDER BY cl.created_at DESC`,
+      [tenant_id]
+    );
+
+    return res.json({
+      success: true,
+      count: result.rows.length,
+      data: result.rows,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Get Contact Stats
+exports.getContactStats = async (req, res, next) => {
+  try {
+    const { tenant_id } = req.user;
+
+    const totalQuery = pool.query(
+      'SELECT COUNT(*) FROM contacts WHERE tenant_id = $1',
+      [tenant_id]
+    );
+
+    const newQuery = pool.query(
+      `SELECT COUNT(*) FROM contacts 
+       WHERE tenant_id = $1 
+       AND created_at >= NOW() - INTERVAL '30 days'`,
+      [tenant_id]
+    );
+
+    const [totalResult, newResult] = await Promise.all([totalQuery, newQuery]);
+
+    return res.json({
+      success: true,
+      data: {
+        total_contacts: parseInt(totalResult.rows[0].count),
+        new_contacts: parseInt(newResult.rows[0].count)
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Get all contacts
+exports.getContacts = async (req, res, next) => {
+  try {
+    const { tenant_id } = req.user;
+    const { list_id, search, status } = req.query;
+
+    let query = `
+      SELECT 
+        c.id, 
+        c.first_name, 
+        c.last_name,
+        c.email, 
+        c.phone, 
+        c.position,
+        c.is_vip,
+        c.created_at,
+        c.updated_at,
+        comp.name as company_name,
+        comp.id as company_id,
+        u.first_name || ' ' || u.last_name as owner_name,
+        COALESCE(
+          (SELECT array_agg(list_id) FROM contact_list_members WHERE contact_id = c.id),
+          ARRAY[]::uuid[]
+        ) as list_ids
+      FROM contacts c
+      LEFT JOIN companies comp ON c.company_id = comp.id
+      LEFT JOIN users u ON c.owner_id = u.id
+      WHERE c.tenant_id = $1
+    `;
+
+    const params = [tenant_id];
+    let paramIndex = 2;
+
+    // Filter by list
+    if (list_id) {
+      query += ` AND EXISTS (
+        SELECT 1 FROM contact_list_members 
+        WHERE contact_id = c.id AND list_id = $${paramIndex}
+      )`;
+      params.push(list_id);
+      paramIndex++;
+    }
+
+    // Search filter
+    if (search) {
+      query += ` AND (
+        c.first_name ILIKE $${paramIndex} OR 
+        c.last_name ILIKE $${paramIndex} OR 
+        c.email ILIKE $${paramIndex} OR
+        comp.name ILIKE $${paramIndex}
+      )`;
+      params.push(`%${search}%`);
+      paramIndex++;
+    }
+
+    query += ` ORDER BY c.created_at DESC`;
+
+    const result = await pool.query(query, params);
+
+    return res.json({
+      success: true,
+      count: result.rows.length,
+      data: result.rows,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Get single contact
+exports.getContact = async (req, res, next) => {
+  try {
+    const { tenant_id } = req.user;
+    const { id } = req.params;
+
+    const result = await pool.query(
+      `SELECT 
+        c.*, 
+        comp.name as company_name,
+        comp.id as company_id,
+        u.first_name || ' ' || u.last_name as owner_name,
+        COALESCE(
+          (SELECT array_agg(list_id) FROM contact_list_members WHERE contact_id = c.id),
+          ARRAY[]::uuid[]
+        ) as list_ids
+      FROM contacts c
+      LEFT JOIN companies comp ON c.company_id = comp.id
+      LEFT JOIN users u ON c.owner_id = u.id
+      WHERE c.id = $1 AND c.tenant_id = $2`,
+      [id, tenant_id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Contact not found',
+      });
+    }
+
+    return res.json({
+      success: true,
+      data: result.rows[0],
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Create contact
+exports.createContact = async (req, res, next) => {
+  try {
+    const { tenant_id, id: user_id } = req.user;
+    const {
+      first_name,
+      last_name,
+      email,
+      phone,
+      position,
+      company_id,
+      is_vip,
+      list_ids
+    } = req.body;
+
+    const result = await pool.query(
+      `INSERT INTO contacts (
+        tenant_id, first_name, last_name, email, phone, 
+        position, company_id, is_vip, owner_id
+      )
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+      RETURNING *`,
+      [tenant_id, first_name, last_name, email, phone, position, company_id, is_vip || false, user_id]
+    );
+
+    const contact = result.rows[0];
+
+    // Add to lists if provided
+    if (list_ids && list_ids.length > 0) {
+      for (const list_id of list_ids) {
+        await pool.query(
+          `INSERT INTO contact_list_members (list_id, contact_id) VALUES ($1, $2)`,
+          [list_id, contact.id]
+        );
+      }
+    }
+
+    await auditLogger({
+      tenant_id,
+      user_id,
+      action: 'CREATE',
+      entity_table: 'contacts',
+      entity_id: contact.id,
+      new_values: { first_name, last_name, email },
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: 'Contact created successfully',
+      data: contact,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Update contact
+exports.updateContact = async (req, res, next) => {
+  try {
+    const { tenant_id, id: user_id } = req.user;
+    const { id } = req.params;
+    const {
+      first_name,
+      last_name,
+      email,
+      phone,
+      position,
+      company_id,
+      is_vip
+    } = req.body;
+
+    const result = await pool.query(
+      `UPDATE contacts 
+       SET first_name = $1, last_name = $2, email = $3, phone = $4,
+           position = $5, company_id = $6, is_vip = $7, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $8 AND tenant_id = $9
+       RETURNING *`,
+      [first_name, last_name, email, phone, position, company_id, is_vip, id, tenant_id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Contact not found',
+      });
+    }
+
+    await auditLogger({
+      tenant_id,
+      user_id,
+      action: 'UPDATE',
+      entity_table: 'contacts',
+      entity_id: id,
+      new_values: { first_name, last_name, email },
+    });
+
+    return res.json({
+      success: true,
+      message: 'Contact updated successfully',
+      data: result.rows[0],
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Delete contact
+exports.deleteContact = async (req, res, next) => {
+  try {
+    const { tenant_id, id: user_id } = req.user;
+    const { id } = req.params;
+
+    const result = await pool.query(
+      `DELETE FROM contacts WHERE id = $1 AND tenant_id = $2 RETURNING *`,
+      [id, tenant_id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Contact not found',
+      });
+    }
+
+    await auditLogger({
+      tenant_id,
+      user_id,
+      action: 'DELETE',
+      entity_table: 'contacts',
+      entity_id: id,
+      old_values: result.rows[0],
+    });
+
+    return res.json({
+      success: true,
+      message: 'Contact deleted successfully',
+    });
+  } catch (error) {
+    next(error);
+  }
+};

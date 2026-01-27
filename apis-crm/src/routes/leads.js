@@ -1,0 +1,33 @@
+const express = require('express');
+const router = express.Router();
+const leadController = require('../controllers/leadController');
+const authMiddleware = require('../middleware/auth');
+const rbacMiddleware = require('../middleware/rbac');
+const setTenantContext = require('../middleware/tenantContext');
+const { validate, createLeadSchema, createPublicLeadSchema, convertLeadSchema } = require('../validators/schemas');
+
+// Public route for website lead creation (No auth required)
+router.post('/public/:tenant_id', validate(createPublicLeadSchema), leadController.createPublicLead);
+
+router.use(authMiddleware);
+router.use(setTenantContext);
+
+// Get all leads
+router.get('/', rbacMiddleware('view_leads'), leadController.getLeads);
+
+// Get single lead by ID
+router.get('/:id', rbacMiddleware('view_leads'), leadController.getLeadById);
+
+// STEP 11: Create Lead
+router.post('/', rbacMiddleware('create_lead'), validate(createLeadSchema), leadController.createLead);
+
+// Update lead status
+router.patch('/:id/status', rbacMiddleware('edit_lead'), leadController.updateLeadStatus);
+
+// STEP 12: Convert Lead 🔥
+router.post('/:id/convert', rbacMiddleware('convert_lead'), validate(convertLeadSchema), leadController.convertLead);
+
+// Bulk import leads
+router.post('/import', rbacMiddleware('create_lead'), leadController.bulkImportLeads);
+
+module.exports = router;

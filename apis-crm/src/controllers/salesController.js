@@ -1,0 +1,693 @@
+const pool = require('../config/database');
+const auditLogger = require('../utils/auditLogger');
+const { createActivity } = require('./activityController');
+
+// ========== STEP 9: Set Sales Goals ==========
+const setSalesGoal = async (req, res, next) => {
+  try {
+    const { user_id, pipeline_id, goal_amount, period_start, period_end } = req.body;
+    const { tenant_id } = req.user;
+
+    const result = await pool.query(
+      `INSERT INTO sales_goals (tenant_id, user_id, pipeline_id, goal_amount, period_start, period_end)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+      [tenant_id, user_id, pipeline_id, goal_amount, period_start, period_end]
+    );
+
+    return res.status(201).json({
+      success: true,
+      message: 'Sales goal set successfully',
+      data: { goal_id: result.rows[0].id },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ========== STEP 13: Create Deal ==========
+const createDeal = async (req, res, next) => {
+  try {
+    const { title, amount, contact_id, company_id, pipeline_id, stage_id, expected_close_date } = req.body;
+    const { tenant_id, id: user_id } = req.user;
+
+    const result = await pool.query(
+      `INSERT INTO deals 
+       (tenant_id, title, amount, contact_id, company_id, pipeline_id, stage_id, owner_id, expected_close_date, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'open') RETURNING id, title, amount`,
+      [tenant_id, title, amount || 0, contact_id, company_id, pipeline_id, stage_id, user_id, expected_close_date]
+    );
+
+    const deal = result.rows[0];
+
+    await auditLogger({
+      tenant_id,
+      user_id,
+      action: 'CREATE',
+      entity_table: 'deals',
+      entity_id: deal.id,
+      new_values: { title, amount },
+    });
+
+    await createActivity({
+      tenant_id,
+      user_id,
+      type: 'Note',
+      subject: 'Deal created',
+      description: `Deal "${deal.title}" created with amount ${deal.amount}.`,
+      deal_id: deal.id,
+      contact_id: deal.contact_id,
+      company_id: deal.company_id,
+    });
+
+
+    return res.status(201).json({
+      success: true,
+      message: 'Deal created successfully',
+      data: deal,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ========== STEP 14: Add Products to Deal ==========
+const addDealProducts = async (req, res, next) => {
+  const client = await pool.connect();
+
+  try {
+    const { id: deal_id } = req.params;
+    const { product_id, quantity, discount } = req.body;
+    const { tenant_id } = req.user;
+
+    await client.query('BEGIN');
+
+    const productResult = await client.query(
+      'SELECT unit_price FROM products WHERE id = $1 AND tenant_id = $2',
+      [product_id, tenant_id]
+    );
+
+    if (productResult.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: 'Product not found' });
+    }
+
+    const unit_price = productResult.rows[0].unit_price;
+
+    await client.query(
+      `INSERT INTO deal_products (deal_id, product_id, quantity, price_at_sale, discount)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [deal_id, product_id, quantity, unit_price, discount || 0]
+    );
+
+    const totalResult = await client.query(
+      `SELECT SUM(total_amount) as total FROM deal_products WHERE deal_id = $1`,
+      [deal_id]
+    );
+
+    const new_total = totalResult.rows[0].total || 0;
+
+    await client.query(
+      'UPDATE deals SET amount = $1 WHERE id = $2',
+      [new_total, deal_id]
+    );
+
+    await createActivity({
+      tenant_id,
+      user_id,
+      type: 'Note',
+      subject: `Deal stage changed: ${row.old_stage || 'N/A'} → ${row.new_stage}`,
+      description: note || `Stage moved from ${row.old_stage || 'N/A'} to ${row.new_stage}.`,
+      deal_id,
+    });
+
+    await client.query('COMMIT');
+
+    return res.status(201).json({
+      success: true,
+      message: 'Product added to deal',
+      data: { deal_total: new_total },
+    });
+  } catch (error) {
+    await client.query('ROLLBACK');
+    next(error);
+  } finally {
+    client.release();
+  }
+};
+
+// ========== STEP 16: Update Deal Stage ==========
+const updateDealStage = async (req, res, next) => {
+  try {
+    const { id: deal_id } = req.params;
+    const { new_stage_id } = req.body;
+    const { tenant_id, id: user_id } = req.user;
+
+    const oldResult = await pool.query(
+      'SELECT stage_id FROM deals WHERE id = $1 AND tenant_id = $2',
+      [deal_id, tenant_id]
+    );
+
+    if (oldResult.rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Deal not found' });
+    }
+
+    const old_stage_id = oldResult.rows[0].stage_id;
+
+    await pool.query(
+      'UPDATE deals SET stage_id = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2',
+      [new_stage_id, deal_id]
+    );
+
+    await auditLogger({
+      tenant_id,
+      user_id,
+      action: 'UPDATE',
+      entity_table: 'deals',
+      entity_id: deal_id,
+      old_values: { stage_id: old_stage_id },
+      new_values: { stage_id: new_stage_id },
+    });
+
+    return res.json({
+      success: true,
+      message: 'Deal stage updated',
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ========== GET ALL DEALS (Kanban View) ==========
+const getDeals = async (req, res, next) => {
+  try {
+    const { tenant_id } = req.user;
+    const { pipeline_id } = req.query;
+
+    // Get default pipeline if not specified
+    let pipelineFilter = '';
+    if (pipeline_id) {
+      pipelineFilter = 'AND d.pipeline_id = $2';
+    }
+
+    const result = await pool.query(
+      `SELECT 
+        d.id, d.title, d.amount, d.currency, d.priority, d.status,
+        d.expected_close_date, d.created_at, d.updated_at,
+        d.stage_id,
+        ps.name as stage_name,
+        ps.position as stage_position,
+        c.name as company_name,
+        co.first_name || ' ' || co.last_name as contact_name,
+        u.first_name || ' ' || u.last_name as owner_name,
+        u.avatar as owner_avatar
+      FROM deals d
+      LEFT JOIN pipeline_stages ps ON d.stage_id = ps.id
+      LEFT JOIN companies c ON d.company_id = c.id
+      LEFT JOIN contacts co ON d.contact_id = co.id
+      LEFT JOIN users u ON d.owner_id = u.id
+      WHERE d.tenant_id = $1 ${pipelineFilter}
+      ORDER BY ps.position, d.created_at DESC`,
+      pipeline_id ? [tenant_id, pipeline_id] : [tenant_id]
+    );
+
+    // Group deals by stage
+    const dealsByStage = {};
+    result.rows.forEach(deal => {
+      const stageId = deal.stage_id;
+      if (!dealsByStage[stageId]) {
+        dealsByStage[stageId] = [];
+      }
+      dealsByStage[stageId].push({
+        id: deal.id,
+        title: deal.title,
+        company: deal.company_name || 'No Company',
+        amount: parseFloat(deal.amount) || 0,
+        currency: deal.currency,
+        owner: deal.owner_name || 'Unassigned',
+        avatar: deal.owner_avatar || (deal.owner_name ? deal.owner_name.substring(0, 2).toUpperCase() : 'U'),
+        dueDate: deal.expected_close_date || null,
+        priority: deal.priority || 'medium',
+        status: deal.status,
+        stageName: deal.stage_name,
+      });
+    });
+
+    return res.json({
+      success: true,
+      data: dealsByStage,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ========== GET SINGLE DEAL ==========
+const getDealById = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { tenant_id } = req.user;
+
+    const result = await pool.query(
+      `SELECT 
+        d.*,
+        ps.name as stage_name,
+        p.name as pipeline_name,
+        c.name as company_name,
+        c.id as company_id,
+        co.first_name || ' ' || co.last_name as contact_name,
+        co.id as contact_id,
+        u.first_name || ' ' || u.last_name as owner_name,
+        u.avatar as owner_avatar
+      FROM deals d
+      LEFT JOIN pipeline_stages ps ON d.stage_id = ps.id
+      LEFT JOIN pipelines p ON d.pipeline_id = p.id
+      LEFT JOIN companies c ON d.company_id = c.id
+      LEFT JOIN contacts co ON d.contact_id = co.id
+      LEFT JOIN users u ON d.owner_id = u.id
+      WHERE d.id = $1 AND d.tenant_id = $2`,
+      [id, tenant_id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Deal not found' });
+    }
+
+    return res.json({
+      success: true,
+      data: result.rows[0],
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ========== UPDATE DEAL ==========
+const updateDeal = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { title, amount, priority, expected_close_date, contact_id, company_id } = req.body;
+    const { tenant_id, id: user_id } = req.user;
+
+    // Build dynamic update query
+    const updates = [];
+    const values = [];
+    let paramCount = 1;
+
+    if (title !== undefined) {
+      updates.push(`title = $${paramCount++}`);
+      values.push(title);
+    }
+    if (amount !== undefined) {
+      updates.push(`amount = $${paramCount++}`);
+      values.push(amount);
+    }
+    if (priority !== undefined) {
+      updates.push(`priority = $${paramCount++}`);
+      values.push(priority);
+    }
+    if (expected_close_date !== undefined) {
+      updates.push(`expected_close_date = $${paramCount++}`);
+      values.push(expected_close_date);
+    }
+    if (contact_id !== undefined) {
+      updates.push(`contact_id = $${paramCount++}`);
+      values.push(contact_id);
+    }
+    if (company_id !== undefined) {
+      updates.push(`company_id = $${paramCount++}`);
+      values.push(company_id);
+    }
+
+    if (updates.length === 0) {
+      return res.status(400).json({ success: false, message: 'No fields to update' });
+    }
+
+    updates.push(`updated_at = CURRENT_TIMESTAMP`);
+    values.push(id, tenant_id);
+
+    const result = await pool.query(
+      `UPDATE deals SET ${updates.join(', ')} 
+       WHERE id = $${paramCount++} AND tenant_id = $${paramCount++}
+       RETURNING *`,
+      values
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Deal not found' });
+    }
+
+    await auditLogger({
+      tenant_id,
+      user_id,
+      action: 'UPDATE',
+      entity_table: 'deals',
+      entity_id: id,
+      new_values: req.body,
+    });
+
+    return res.json({
+      success: true,
+      message: 'Deal updated successfully',
+      data: result.rows[0],
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ========== DELETE DEAL ==========
+const deleteDeal = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { tenant_id, id: user_id } = req.user;
+
+    const result = await pool.query(
+      'DELETE FROM deals WHERE id = $1 AND tenant_id = $2 RETURNING title',
+      [id, tenant_id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Deal not found' });
+    }
+
+    await auditLogger({
+      tenant_id,
+      user_id,
+      action: 'DELETE',
+      entity_table: 'deals',
+      entity_id: id,
+      old_values: { title: result.rows[0].title },
+    });
+
+    return res.json({
+      success: true,
+      message: 'Deal deleted successfully',
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ========== GET PIPELINES WITH STAGES ==========
+const getPipelines = async (req, res, next) => {
+  try {
+    const { tenant_id } = req.user;
+
+    const pipelinesResult = await pool.query(
+      `SELECT id, name, is_default, created_at
+       FROM pipelines
+       WHERE tenant_id = $1
+       ORDER BY is_default DESC, created_at ASC`,
+      [tenant_id]
+    );
+
+    const stagesResult = await pool.query(
+      `SELECT id, pipeline_id, name, win_probability, position
+       FROM pipeline_stages
+       WHERE tenant_id = $1
+       ORDER BY pipeline_id, position ASC`,
+      [tenant_id]
+    );
+
+    // Group stages by pipeline
+    const pipelines = pipelinesResult.rows.map(pipeline => ({
+      ...pipeline,
+      stages: stagesResult.rows
+        .filter(stage => stage.pipeline_id === pipeline.id)
+        .map(stage => ({
+          id: stage.id,
+          name: stage.name,
+          position: stage.position,
+          winProbability: stage.win_probability,
+        })),
+    }));
+
+    return res.json({
+      success: true,
+      data: pipelines,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ========== CREATE PIPELINE ==========
+const createPipeline = async (req, res, next) => {
+  try {
+    const { name, is_default } = req.body;
+    const { tenant_id, id: user_id } = req.user;
+
+    // If setting as default, unset other defaults first
+    if (is_default) {
+      await pool.query(
+        'UPDATE pipelines SET is_default = false WHERE tenant_id = $1',
+        [tenant_id]
+      );
+    }
+
+    const result = await pool.query(
+      `INSERT INTO pipelines (tenant_id, name, is_default)
+       VALUES ($1, $2, $3)
+       RETURNING *`,
+      [tenant_id, name, is_default || false]
+    );
+
+    // Log in audit trail
+    await auditLogger({
+      tenant_id,
+      user_id,
+      action: 'CREATE',
+      entity_table: 'pipelines',
+      entity_id: result.rows[0].id,
+      new_values: { name, is_default: is_default || false }
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: 'Pipeline created successfully',
+      data: result.rows[0],
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ========== UPDATE PIPELINE ==========
+const updatePipeline = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { name, is_default } = req.body;
+    const { tenant_id, id: user_id } = req.user;
+
+    // If setting as default, unset other defaults first
+    if (is_default) {
+      await pool.query(
+        'UPDATE pipelines SET is_default = false WHERE tenant_id = $1 AND id != $2',
+        [tenant_id, id]
+      );
+    }
+
+    const result = await pool.query(
+      `UPDATE pipelines 
+       SET name = COALESCE($1, name), 
+           is_default = COALESCE($2, is_default)
+       WHERE id = $3 AND tenant_id = $4
+       RETURNING *`,
+      [name, is_default, id, tenant_id]
+    );
+
+    if (result.rowCount === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Pipeline not found'
+      });
+    }
+
+    // Log in audit trail
+    await auditLogger({
+      tenant_id,
+      user_id,
+      action: 'UPDATE',
+      entity_table: 'pipelines',
+      entity_id: id,
+      new_values: { name, is_default }
+    });
+
+    return res.json({
+      success: true,
+      message: 'Pipeline updated successfully',
+      data: result.rows[0],
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ========== CREATE PIPELINE STAGE ==========
+const createPipelineStage = async (req, res, next) => {
+  try {
+    const { pipelineId } = req.params;
+    const { name, position, win_probability } = req.body;
+    const { tenant_id, id: user_id } = req.user;
+
+    // Get max position if not provided
+    let stagePosition = position;
+    if (stagePosition === undefined) {
+      const maxPosResult = await pool.query(
+        'SELECT COALESCE(MAX(position), -1) + 1 as next_pos FROM pipeline_stages WHERE pipeline_id = $1',
+        [pipelineId]
+      );
+      stagePosition = maxPosResult.rows[0].next_pos;
+    }
+
+    const result = await pool.query(
+      `INSERT INTO pipeline_stages (tenant_id, pipeline_id, name, position, win_probability)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING *`,
+      [tenant_id, pipelineId, name, stagePosition, win_probability || 0]
+    );
+
+    await auditLogger({
+      tenant_id,
+      user_id,
+      action: 'CREATE',
+      entity_table: 'pipeline_stages',
+      entity_id: result.rows[0].id,
+      new_values: { name, position: stagePosition },
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: 'Pipeline stage created successfully',
+      data: result.rows[0],
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ========== UPDATE PIPELINE STAGE ==========
+const updatePipelineStage = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { name, position, win_probability } = req.body;
+    const { tenant_id, id: user_id } = req.user;
+
+    // Build dynamic update query
+    const updates = [];
+    const values = [];
+    let paramCount = 1;
+
+    if (name !== undefined) {
+      updates.push(`name = $${paramCount++}`);
+      values.push(name);
+    }
+    if (position !== undefined) {
+      updates.push(`position = $${paramCount++}`);
+      values.push(position);
+    }
+    if (win_probability !== undefined) {
+      updates.push(`win_probability = $${paramCount++}`);
+      values.push(win_probability);
+    }
+
+    if (updates.length === 0) {
+      return res.status(400).json({ success: false, message: 'No fields to update' });
+    }
+
+    values.push(id, tenant_id);
+
+    const result = await pool.query(
+      `UPDATE pipeline_stages 
+       SET ${updates.join(', ')}
+       WHERE id = $${paramCount++} AND tenant_id = $${paramCount++}
+       RETURNING *`,
+      values
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Pipeline stage not found' });
+    }
+
+    await auditLogger({
+      tenant_id,
+      user_id,
+      action: 'UPDATE',
+      entity_table: 'pipeline_stages',
+      entity_id: id,
+      new_values: req.body,
+    });
+
+    return res.json({
+      success: true,
+      message: 'Pipeline stage updated successfully',
+      data: result.rows[0],
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ========== DELETE PIPELINE STAGE ==========
+const deletePipelineStage = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { tenant_id, id: user_id } = req.user;
+
+    // Check if there are any deals in this stage
+    const dealsCheck = await pool.query(
+      'SELECT COUNT(*) as count FROM deals WHERE stage_id = $1 AND tenant_id = $2',
+      [id, tenant_id]
+    );
+
+    if (parseInt(dealsCheck.rows[0].count) > 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Cannot delete stage with existing deals. Please move or delete the deals first.',
+      });
+    }
+
+    const result = await pool.query(
+      'DELETE FROM pipeline_stages WHERE id = $1 AND tenant_id = $2 RETURNING name, pipeline_id',
+      [id, tenant_id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Pipeline stage not found' });
+    }
+
+    await auditLogger({
+      tenant_id,
+      user_id,
+      action: 'DELETE',
+      entity_table: 'pipeline_stages',
+      entity_id: id,
+      old_values: { name: result.rows[0].name },
+    });
+
+    return res.json({
+      success: true,
+      message: 'Pipeline stage deleted successfully',
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ========== EXPORTS ==========
+module.exports = {
+  setSalesGoal,
+  createDeal,
+  addDealProducts,
+  updateDealStage,
+  getDeals,
+  getDealById,
+  updateDeal,
+  deleteDeal,
+  getPipelines,
+  createPipeline,
+  updatePipeline,
+  createPipelineStage,
+  updatePipelineStage,
+  deletePipelineStage,
+};

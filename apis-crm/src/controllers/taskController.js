@@ -1,0 +1,203 @@
+const pool = require('../config/database');
+const auditLogger = require('../utils/auditLogger');
+
+// ========== GET TASKS ==========
+const getTasks = async (req, res, next) => {
+    try {
+        const { tenant_id } = req.user;
+        const { status, priority, limit } = req.query;
+
+        let query = `
+      SELECT 
+        t.*,
+        u.first_name || ' ' || u.last_name as owner_name,
+        c.name as company_name
+      FROM tasks t
+      LEFT JOIN users u ON t.assigned_to = u.id
+      LEFT JOIN companies c ON t.company_id = c.id
+      WHERE t.tenant_id = $1
+    `;
+        const params = [tenant_id];
+        let paramCount = 2;
+
+        if (status) {
+            if (status === 'completed') {
+                query += ` AND t.status = 'done'`;
+            } else if (status === 'pending') {
+                query += ` AND t.status = 'todo'`;
+            } else {
+                query += ` AND t.status = $${paramCount++}`;
+                params.push(status);
+            }
+        }
+
+        if (priority && priority !== 'All') {
+            query += ` AND t.priority = $${paramCount++}`;
+            params.push(priority);
+        }
+
+        query += ` ORDER BY t.due_date ASC`;
+
+        if (limit) {
+            query += ` LIMIT $${paramCount++}`;
+            params.push(limit);
+        }
+
+        const result = await pool.query(query, params);
+
+        // Transform logic to match frontend expectations if needed, 
+        // but better to align frontend to API. 
+        // Frontend expects: completed: boolean. API has status: 'todo'|'done'.
+        const tasks = result.rows.map(row => ({
+            ...row,
+            completed: row.status === 'done',
+            date: row.due_date, // Map due_date to date for frontend
+            owner: row.owner_name || 'Unassigned',
+            company: row.company_name || 'No Company'
+        }));
+
+        return res.json({
+            success: true,
+            data: tasks,
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+// ========== CREATE TASK ==========
+const createTask = async (req, res, next) => {
+    try {
+        const { title, description, priority, date, assigned_to: req_assigned_to, company_id: req_company_id, company_name } = req.body;
+
+        const { tenant_id, id: user_id } = req.user;
+
+        // Use provided assigned_to or default to current user
+        let assigned_to = req_assigned_to || user_id;
+
+        // Use provided company_id
+        let company_id = req_company_id || null;
+
+        // If no company_id but company_name provided, try to find company_id
+        if (!company_id && company_name) {
+            const compRes = await pool.query('SELECT id FROM companies WHERE name ILIKE $1 AND tenant_id = $2', [company_name, tenant_id]);
+            if (compRes.rows.length > 0) company_id = compRes.rows[0].id;
+        }
+
+        const result = await pool.query(
+            `INSERT INTO tasks (tenant_id, title, description, priority, due_date, status, assigned_to, company_id, created_by)
+       VALUES ($1, $2, $3, $4, $5, 'todo', $6, $7, $8)
+       RETURNING *`,
+            [tenant_id, title, description, priority, date, assigned_to, company_id, user_id]
+        );
+
+        const match = result.rows[0];
+
+        await auditLogger({
+            tenant_id,
+            user_id,
+            action: 'CREATE',
+            entity_table: 'tasks',
+            entity_id: match.id,
+            new_values: { title, priority }
+        });
+
+        return res.status(201).json({
+            success: true,
+            message: 'Task created successfully',
+            data: {
+                ...match,
+                completed: false, // For frontend
+                owner: 'Me', // Temp, since we assigned to self
+                company: company_name || ''
+            }
+        });
+
+    } catch (error) {
+        next(error);
+    }
+};
+
+// ========== TOGGLE / UPDATE TASK ==========
+const updateTask = async (req, res, next) => {
+    try {
+        const { id } = req.params;
+        const { completed } = req.body; // Expecting boolean from frontend toggle
+        const { tenant_id, id: user_id } = req.user;
+
+        let status = undefined;
+        if (completed !== undefined) {
+            status = completed ? 'done' : 'todo';
+        }
+
+        const result = await pool.query(
+            `UPDATE tasks SET status = COALESCE($1, status), updated_at = CURRENT_TIMESTAMP
+             WHERE id = $2 AND tenant_id = $3
+             RETURNING *`,
+            [status, id, tenant_id]
+        );
+
+        if (result.rows.length === 0) {
+            return res.status(404).json({ success: false, message: 'Task not found' });
+        }
+
+        await auditLogger({
+            tenant_id,
+            user_id,
+            action: 'UPDATE',
+            entity_table: 'tasks',
+            entity_id: id,
+            new_values: { status }
+        });
+
+        return res.json({
+            success: true,
+            message: 'Task updated',
+            data: {
+                ...result.rows[0],
+                completed: result.rows[0].status === 'done'
+            }
+        });
+
+    } catch (error) {
+        next(error);
+    }
+}
+
+// ========== DELETE TASK ==========
+const deleteTask = async (req, res, next) => {
+    try {
+        const { id } = req.params;
+        const { tenant_id, id: user_id } = req.user;
+
+        const result = await pool.query(
+            'DELETE FROM tasks WHERE id = $1 AND tenant_id = $2 RETURNING id',
+            [id, tenant_id]
+        );
+
+        if (result.rows.length === 0) {
+            return res.status(404).json({ success: false, message: 'Task not found' });
+        }
+
+        await auditLogger({
+            tenant_id,
+            user_id,
+            action: 'DELETE',
+            entity_table: 'tasks',
+            entity_id: id,
+            old_values: { id }
+        });
+
+        return res.json({ success: true, message: 'Task deleted' });
+
+    } catch (error) {
+        next(error);
+    }
+}
+
+module.exports = {
+    getTasks,
+    createTask,
+    updateTask,
+    deleteTask
+};
