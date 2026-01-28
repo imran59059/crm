@@ -30,4 +30,10 @@ router.post('/:id/convert', rbacMiddleware('convert_lead'), validate(convertLead
 // Bulk import leads
 router.post('/import', rbacMiddleware('create_lead'), leadController.bulkImportLeads);
 
+// Bulk update leads status
+router.patch('/bulk-status', rbacMiddleware('edit_lead'), leadController.bulkUpdateLeadsStatus);
+
+// Bulk delete leads
+router.post('/bulk-delete', rbacMiddleware('delete_lead'), leadController.bulkDeleteLeads);
+
 module.exports = router;

@@ -26,12 +26,18 @@ export const leadsApi = {
     create: (data: CreateLeadInput) =>
         apiClient.post<{ success: boolean; data: { lead_id: string; first_name: string; last_name: string } }>('/leads', data),
 
-    updateStatus: (id: string, status: string, note?: string) =>
-        apiClient.patch<{ success: boolean; message: string }>(`/leads/${id}/status`, { status, note }),
+    updateStatus: (id: string, status: string, remarks?: string) =>
+        apiClient.patch<{ success: boolean; message: string }>(`/leads/${id}/status`, { status, remarks }),
 
     convert: (id: string, data: ConvertLeadInput) =>
         apiClient.post<ConvertLeadResponse>(`/leads/${id}/convert`, data),
 
     import: (leads: CreateLeadInput[]) =>
         apiClient.post<{ success: boolean; message: string; data: { count: number } }>('/leads/import', leads),
+
+    bulkUpdateStatus: (leadIds: string[], status: string, remarks?: string) =>
+        apiClient.patch<{ success: boolean; message: string }>('/leads/bulk-status', { lead_ids: leadIds, status, remarks }),
+
+    bulkDelete: (leadIds: string[]) =>
+        apiClient.post<{ success: boolean; message: string }>('/leads/bulk-delete', { lead_ids: leadIds }),
 }
