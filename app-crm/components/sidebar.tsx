@@ -57,9 +57,12 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
   const canManageRoles = hasPermission("manage_roles")
   const canViewAuditLogs = hasPermission("view_audit_logs")
   const canViewStages = hasPermission("view_stages") // View stages permission
+  const canViewReports = hasPermission("view_reports")
+
+  const isAdmin = user?.role === "Admin" || user?.role === "super_admin"
 
   // Show CRM menu if user has any CRM view permissions
-  const showCrmMenu = canViewContacts || canViewCompanies || canViewDeals || canViewLeads
+  const showCrmMenu = canViewContacts || canViewCompanies || canViewDeals || canViewLeads || isAdmin
 
   const getUserInitials = () => {
     if (user?.first_name && user?.last_name) {
@@ -197,38 +200,70 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
           </button>
         )}
 
-        {/* Automations */}
-        <button
-          onClick={() => handleNavClick("automations")}
-          className={cn(
-            "w-full px-4 py-3 flex items-center gap-3 text-sm font-medium transition-colors",
-            activeView === "automations"
-              ? "bg-sidebar-accent text-sidebar-accent-foreground"
-              : "text-sidebar-foreground hover:bg-sidebar-accent/50",
-            isCollapsed && "justify-center px-0"
-          )}
-          title={isCollapsed ? "Automations" : ""}
-        >
-          <Zap size={18} />
-          {!isCollapsed && "Automations"}
-        </button>
-
-        {/* Support */}
-        {canViewTickets && (
+        {/* Workflows */}
+        {(hasPermission("manage_workflows") || isAdmin) && (
           <button
-            onClick={() => handleNavClick("support")}
+            onClick={() => handleNavClick("workflows")}
             className={cn(
               "w-full px-4 py-3 flex items-center gap-3 text-sm font-medium transition-colors",
-              activeView === "support"
+              activeView === "workflows"
                 ? "bg-sidebar-accent text-sidebar-accent-foreground"
                 : "text-sidebar-foreground hover:bg-sidebar-accent/50",
               isCollapsed && "justify-center px-0"
             )}
-            title={isCollapsed ? "Support" : ""}
+            title={isCollapsed ? "Workflows" : ""}
+          >
+            <Zap size={18} />
+            {!isCollapsed && "Workflows"}
+          </button>
+        )}
+
+        {/* Tickets */}
+        {canViewTickets && (
+          <button
+            onClick={() => handleNavClick("tickets")}
+            className={cn(
+              "w-full px-4 py-3 flex items-center gap-3 text-sm font-medium transition-colors",
+              activeView === "tickets"
+                ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                : "text-sidebar-foreground hover:bg-sidebar-accent/50",
+              isCollapsed && "justify-center px-0"
+            )}
+            title={isCollapsed ? "Tickets" : ""}
           >
             <MessageSquare size={18} />
-            {!isCollapsed && "Support"}
+            {!isCollapsed && "Tickets"}
           </button>
+        )}
+
+        {/* Reports */}
+        {(canViewReports || isAdmin) && (
+          <div className="px-2 mt-2">
+            <button
+              onClick={() => toggleMenu("reports")}
+              className={cn(
+                "w-full px-2 py-3 flex items-center justify-between text-sm font-medium transition-colors",
+                "text-sidebar-foreground hover:bg-sidebar-accent/30",
+                isCollapsed && "justify-center px-0"
+              )}
+              title={isCollapsed ? "Reports" : ""}
+            >
+              <div className="flex items-center gap-3">
+                <BarChart3 size={18} />
+                {!isCollapsed && "Reports"}
+              </div>
+              {!isCollapsed && <ChevronDown size={16} className={cn("transition-transform", expandedMenu === "reports" && "rotate-180")} />}
+            </button>
+
+            {expandedMenu === "reports" && !isCollapsed && (
+              <div className="ml-2 space-y-1 mt-1">
+                <MenuItemSub label="Lead Source Performance" active={activeView === "lead-source-performance"} onClick={() => handleNavClick("lead-source-performance")} />
+                <MenuItemSub label="Deal Reports" active={activeView === "report-deals"} onClick={() => handleNavClick("report-deals")} />
+                <MenuItemSub label="Task Reports" active={activeView === "report-tasks"} onClick={() => handleNavClick("report-tasks")} />
+                <MenuItemSub label="Sales Performance" active={activeView === "report-sales"} onClick={() => handleNavClick("report-sales")} />
+              </div>
+            )}
+          </div>
         )}
 
         {/* Admin Section */}

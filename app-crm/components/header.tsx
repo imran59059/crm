@@ -25,6 +25,7 @@ export function Header({ currentView, isCollapsed, onToggle, isMobileMenuOpen, o
       "public-apis": "Public APIs",
       "scoring-rules": "Scoring Rules",
       "lead-statuses": "Lead Statuses",
+      "lead-source-performance": "Lead Source Performance"
     }
     return titles[currentView] || "CRM"
   }

@@ -17,6 +17,7 @@ import { PipelinesView } from "@/components/pipelines-view"
 import { PublicApisView } from "@/components/admin/public-apis-view"
 import { ScoringRulesView } from "@/components/admin/scoring-rules-view"
 import { LeadStatusesView } from "@/components/admin/lead-statuses-view"
+import { LeadSourceReport } from "@/components/lead-source-report"
 
 export default function DashboardPage() {
     const [activeView, setActiveView] = useState("home")
@@ -75,6 +76,7 @@ export default function DashboardPage() {
                         {activeView === "public-apis" && <PublicApisView />}
                         {activeView === "scoring-rules" && <ScoringRulesView />}
                         {activeView === "lead-statuses" && <LeadStatusesView />}
+                        {activeView === "lead-source-performance" && <LeadSourceReport />}
                     </main>
                 </div>
             </div>

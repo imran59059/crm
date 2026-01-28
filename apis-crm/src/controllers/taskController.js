@@ -122,7 +122,7 @@ const createTask = async (req, res, next) => {
 const updateTask = async (req, res, next) => {
     try {
         const { id } = req.params;
-        const { completed } = req.body; // Expecting boolean from frontend toggle
+        const { title, description, priority, date, assigned_to: req_assigned_to, company_id: req_company_id, completed } = req.body;
         const { tenant_id, id: user_id } = req.user;
 
         let status = undefined;
@@ -131,10 +131,18 @@ const updateTask = async (req, res, next) => {
         }
 
         const result = await pool.query(
-            `UPDATE tasks SET status = COALESCE($1, status), updated_at = CURRENT_TIMESTAMP
-             WHERE id = $2 AND tenant_id = $3
+            `UPDATE tasks SET 
+                title = COALESCE($1, title),
+                description = COALESCE($2, description),
+                priority = COALESCE($3, priority),
+                due_date = COALESCE($4, due_date),
+                assigned_to = COALESCE($5, assigned_to),
+                company_id = COALESCE($6, company_id),
+                status = COALESCE($7, status),
+                updated_at = CURRENT_TIMESTAMP
+             WHERE id = $8 AND tenant_id = $9
              RETURNING *`,
-            [status, id, tenant_id]
+            [title, description, priority, date, req_assigned_to, req_company_id, status, id, tenant_id]
         );
 
         if (result.rows.length === 0) {
@@ -147,7 +155,7 @@ const updateTask = async (req, res, next) => {
             action: 'UPDATE',
             entity_table: 'tasks',
             entity_id: id,
-            new_values: { status }
+            new_values: { title, priority, status }
         });
 
         return res.json({

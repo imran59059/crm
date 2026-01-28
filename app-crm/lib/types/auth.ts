@@ -66,3 +66,5 @@ export type Permission =
     | 'manage_products'
     | 'view_activities'
     | 'create_activities'
+    | 'manage_workflows'
+    | 'view_reports'
