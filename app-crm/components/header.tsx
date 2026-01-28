@@ -25,7 +25,15 @@ export function Header({ currentView, isCollapsed, onToggle, isMobileMenuOpen, o
       "public-apis": "Public APIs",
       "scoring-rules": "Scoring Rules",
       "lead-statuses": "Lead Statuses",
-      "lead-source-performance": "Lead Source Performance"
+      "lead-source-performance": "Lead Source Performance",
+      "settings": "Settings",
+      "marketing": "Marketing",
+      "workflows": "Workflows",
+      "tickets": "Tickets",
+      "audit": "Audit Logs",
+      "report-deals": "Deal Reports",
+      "report-tasks": "Task Reports",
+      "report-sales": "Sales Performance"
     }
     return titles[currentView] || "CRM"
   }

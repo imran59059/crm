@@ -36,7 +36,11 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
   }
 
   const handleNavClick = (view: string) => {
-    setActiveView(view)
+    if (view === "home") {
+      router.push("/dashboard")
+    } else {
+      router.push(`/${view}`)
+    }
   }
 
   const handleLogout = () => {

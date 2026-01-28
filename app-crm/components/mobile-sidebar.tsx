@@ -38,7 +38,11 @@ export function MobileSidebar({ activeView, setActiveView, isOpen, onClose }: Mo
     }
 
     const handleNavClick = (view: string) => {
-        setActiveView(view)
+        if (view === "home") {
+            router.push("/dashboard")
+        } else {
+            router.push(`/${view}`)
+        }
         onClose() // Close mobile menu after navigation
     }
 
