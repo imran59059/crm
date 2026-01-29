@@ -67,7 +67,7 @@ const agingTrendData = [
   { week: "Week 1", aged7Plus: 85, aged15Plus: 42 },
   { week: "Week 2", aged7Plus: 92, aged15Plus: 48 },
   { week: "Week 3", aged7Plus: 78, aged15Plus: 38 },
-  { week: "Week 4", week: "Week 4", aged7Plus: 88, aged15Plus: 45 },
+  { week: "Week 4", aged7Plus: 88, aged15Plus: 45 },
   { week: "Week 5", aged7Plus: 95, aged15Plus: 52 },
   { week: "Week 6", aged7Plus: 82, aged15Plus: 40 },
   { week: "Week 7", aged7Plus: 76, aged15Plus: 35 },
@@ -160,8 +160,8 @@ export function LeadAgingReport() {
     setSelectedStatuses(["All Statuses"])
   }
 
-  const hasActiveFilters = dateRange !== "Last 30 Days" || 
-    !selectedOwners.includes("All Owners") || 
+  const hasActiveFilters = dateRange !== "Last 30 Days" ||
+    !selectedOwners.includes("All Owners") ||
     !selectedSources.includes("All Sources") ||
     !selectedStatuses.includes("All Statuses")
 
@@ -317,8 +317,8 @@ export function LeadAgingReport() {
 
       {/* Mobile Filter Button */}
       <div className="md:hidden sticky top-0 z-30 bg-white border-b border-slate-200 px-4 py-3">
-        <Button 
-          variant="outline" 
+        <Button
+          variant="outline"
           className="w-full justify-between bg-transparent"
           onClick={() => setMobileFiltersOpen(true)}
         >
@@ -491,15 +491,15 @@ export function LeadAgingReport() {
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={agingBucketData} margin={{ top: 10, right: 10, left: 0, bottom: 20 }}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                <XAxis 
-                  dataKey="bucket" 
-                  axisLine={false} 
-                  tickLine={false} 
+                <XAxis
+                  dataKey="bucket"
+                  axisLine={false}
+                  tickLine={false}
                   tick={{ fontSize: 12, fill: "#64748b" }}
                 />
-                <YAxis 
-                  axisLine={false} 
-                  tickLine={false} 
+                <YAxis
+                  axisLine={false}
+                  tickLine={false}
                   tick={{ fontSize: 12, fill: "#64748b" }}
                 />
                 <Tooltip
@@ -541,11 +541,11 @@ export function LeadAgingReport() {
                 <BarChart data={agingByOwnerData} layout="vertical" margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
                   <CartesianGrid strokeDasharray="3 3" horizontal={true} vertical={false} stroke="#e2e8f0" />
                   <XAxis type="number" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: "#64748b" }} />
-                  <YAxis 
-                    dataKey="owner" 
-                    type="category" 
-                    axisLine={false} 
-                    tickLine={false} 
+                  <YAxis
+                    dataKey="owner"
+                    type="category"
+                    axisLine={false}
+                    tickLine={false}
                     tick={{ fontSize: 11, fill: "#64748b" }}
                     width={90}
                   />
@@ -580,10 +580,10 @@ export function LeadAgingReport() {
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={agingTrendData} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                  <XAxis 
-                    dataKey="week" 
-                    axisLine={false} 
-                    tickLine={false} 
+                  <XAxis
+                    dataKey="week"
+                    axisLine={false}
+                    tickLine={false}
                     tick={{ fontSize: 11, fill: "#64748b" }}
                   />
                   <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: "#64748b" }} />
@@ -594,19 +594,19 @@ export function LeadAgingReport() {
                       borderRadius: "8px",
                     }}
                   />
-                  <Line 
-                    type="monotone" 
-                    dataKey="aged7Plus" 
-                    name="7+ Days" 
-                    stroke="#f59e0b" 
+                  <Line
+                    type="monotone"
+                    dataKey="aged7Plus"
+                    name="7+ Days"
+                    stroke="#f59e0b"
                     strokeWidth={2}
                     dot={{ fill: "#f59e0b", strokeWidth: 0, r: 4 }}
                   />
-                  <Line 
-                    type="monotone" 
-                    dataKey="aged15Plus" 
-                    name="15+ Days" 
-                    stroke="#ef4444" 
+                  <Line
+                    type="monotone"
+                    dataKey="aged15Plus"
+                    name="15+ Days"
+                    stroke="#ef4444"
                     strokeWidth={2}
                     dot={{ fill: "#ef4444", strokeWidth: 0, r: 4 }}
                   />
@@ -630,7 +630,7 @@ export function LeadAgingReport() {
             <h3 className="text-base font-semibold text-slate-900 mb-4">Aging Insights</h3>
             <div className="space-y-3">
               {insights.map((insight, index) => (
-                <div 
+                <div
                   key={index}
                   className={cn(
                     "p-3 rounded-lg border",
@@ -693,8 +693,8 @@ export function LeadAgingReport() {
                   </thead>
                   <tbody>
                     {staleLeadsData.map((lead) => (
-                      <tr 
-                        key={lead.id} 
+                      <tr
+                        key={lead.id}
                         className={cn(
                           "border-b border-slate-100 hover:bg-slate-50 transition-colors",
                           lead.age >= 20 && "bg-red-50/50"
@@ -726,8 +726,8 @@ export function LeadAgingReport() {
               {/* Mobile Cards */}
               <div className="md:hidden p-4 space-y-3">
                 {staleLeadsData.map((lead) => (
-                  <div 
-                    key={lead.id} 
+                  <div
+                    key={lead.id}
                     className={cn(
                       "p-4 rounded-lg border",
                       lead.age >= 20 ? "bg-red-50 border-red-200" : "bg-white border-slate-200"

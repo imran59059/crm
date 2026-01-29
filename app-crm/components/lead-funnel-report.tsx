@@ -82,22 +82,29 @@ const stageTableData = [
   { stage: "Disqualified", entered: 412, exited: 412, dropOff: 0, avgTime: "N/A" },
 ]
 
+interface Insight {
+  type: "critical" | "warning" | "success"
+  title: string
+  description: string
+  action?: string
+}
+
 // Insights data
-const insights = [
+const insights: Insight[] = [
   {
-    type: "critical" as const,
+    type: "critical",
     title: "Highest drop-off between Contacted and Qualified",
     description: "37.5% of contacted leads are not qualifying. Review lead scoring criteria and follow-up timing.",
     action: "Review qualification criteria",
   },
   {
-    type: "warning" as const,
+    type: "warning",
     title: "Leads from Ads disqualify 2x faster",
     description: "Ad-sourced leads have a 28% disqualification rate vs 14% from Email campaigns.",
     action: "Audit ad targeting",
   },
   {
-    type: "success" as const,
+    type: "success",
     title: "Email leads show strong progression",
     description: "Leads from Email campaigns have a 52% qualification rate, highest among all sources.",
   },
@@ -527,7 +534,7 @@ export function LeadFunnelReport() {
                   <XAxis type="number" domain={[0, 100]} tickFormatter={(v) => `${v}%`} />
                   <YAxis type="category" dataKey="transition" width={120} tick={{ fontSize: 12 }} />
                   <Tooltip
-                    formatter={(value: number) => [`${value}%`, "Conversion Rate"]}
+                    formatter={(value: any) => [`${value}%`, "Conversion Rate"]}
                     contentStyle={{ borderRadius: 8, border: "1px solid #e2e8f0" }}
                   />
                   <Bar dataKey="rate" fill="#3b82f6" radius={[0, 4, 4, 0]} />

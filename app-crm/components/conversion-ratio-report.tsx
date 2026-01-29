@@ -1,11 +1,11 @@
 "use client"
 
 import { useState } from "react"
-import { 
-  TrendingUp, 
-  TrendingDown, 
-  Download, 
-  ChevronDown, 
+import {
+  TrendingUp,
+  TrendingDown,
+  Download,
+  ChevronDown,
   ChevronUp,
   Check,
   Bookmark,
@@ -156,6 +156,11 @@ export function ConversionRatioReport() {
       type: "warning" as const,
       title: "Conversion dipped in Week 8 for Email leads",
       description: "Review recent email campaigns and qualification criteria.",
+    },
+    {
+      type: "info" as const,
+      title: "LinkedIn leads convert 1.8x better than Ads",
+      description: "Consider reallocating ad budget to LinkedIn campaigns for higher ROI.",
     },
   ]
 
@@ -363,7 +368,7 @@ export function ConversionRatioReport() {
                 <X size={24} className="text-slate-500" />
               </button>
             </div>
-            
+
             {/* Date Range */}
             <div className="mb-4">
               <label className="block text-sm font-medium text-slate-700 mb-2">Date Range</label>
@@ -468,21 +473,21 @@ export function ConversionRatioReport() {
         <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-6">
           <h3 className="text-base font-semibold text-slate-900 mb-1">Conversion by Source</h3>
           <p className="text-sm text-slate-500 mb-6">Lead → Opportunity conversion percentage by lead source</p>
-          
+
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={conversionBySource} layout="vertical" margin={{ left: 20, right: 40 }}>
                 <CartesianGrid strokeDasharray="3 3" horizontal={true} vertical={false} stroke="#e2e8f0" />
-                <XAxis 
-                  type="number" 
-                  domain={[0, 100]} 
+                <XAxis
+                  type="number"
+                  domain={[0, 100]}
                   tickFormatter={(v) => `${v}%`}
                   tick={{ fontSize: 12, fill: "#64748b" }}
                   axisLine={{ stroke: "#e2e8f0" }}
                 />
-                <YAxis 
-                  type="category" 
-                  dataKey="source" 
+                <YAxis
+                  type="category"
+                  dataKey="source"
                   tick={{ fontSize: 12, fill: "#334155" }}
                   axisLine={false}
                   tickLine={false}
@@ -513,21 +518,21 @@ export function ConversionRatioReport() {
           <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-6">
             <h3 className="text-base font-semibold text-slate-900 mb-1">Conversion by Agent</h3>
             <p className="text-sm text-slate-500 mb-6">Individual agent conversion performance</p>
-            
+
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={conversionByAgent} layout="vertical" margin={{ left: 10, right: 40 }}>
                   <CartesianGrid strokeDasharray="3 3" horizontal={true} vertical={false} stroke="#e2e8f0" />
-                  <XAxis 
-                    type="number" 
-                    domain={[0, 100]} 
+                  <XAxis
+                    type="number"
+                    domain={[0, 100]}
                     tickFormatter={(v) => `${v}%`}
                     tick={{ fontSize: 12, fill: "#64748b" }}
                     axisLine={{ stroke: "#e2e8f0" }}
                   />
-                  <YAxis 
-                    type="category" 
-                    dataKey="agent" 
+                  <YAxis
+                    type="category"
+                    dataKey="agent"
                     tick={{ fontSize: 11, fill: "#334155" }}
                     axisLine={false}
                     tickLine={false}
@@ -556,18 +561,18 @@ export function ConversionRatioReport() {
           <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-6">
             <h3 className="text-base font-semibold text-slate-900 mb-1">Conversion Trend</h3>
             <p className="text-sm text-slate-500 mb-6">Weekly conversion rate trend</p>
-            
+
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={trendData} margin={{ left: 0, right: 20 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis 
-                    dataKey="period" 
+                  <XAxis
+                    dataKey="period"
                     tick={{ fontSize: 11, fill: "#64748b" }}
                     axisLine={{ stroke: "#e2e8f0" }}
                   />
-                  <YAxis 
-                    domain={[30, 50]} 
+                  <YAxis
+                    domain={[30, 50]}
                     tickFormatter={(v) => `${v}%`}
                     tick={{ fontSize: 12, fill: "#64748b" }}
                     axisLine={false}
@@ -582,10 +587,10 @@ export function ConversionRatioReport() {
                       boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)",
                     }}
                   />
-                  <Line 
-                    type="monotone" 
-                    dataKey="conversionRate" 
-                    stroke="#3b82f6" 
+                  <Line
+                    type="monotone"
+                    dataKey="conversionRate"
+                    stroke="#3b82f6"
                     strokeWidth={2}
                     dot={{ fill: "#3b82f6", strokeWidth: 0, r: 4 }}
                     activeDot={{ r: 6, fill: "#3b82f6" }}
@@ -599,7 +604,7 @@ export function ConversionRatioReport() {
         {/* Insights Panel */}
         <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-6">
           <h3 className="text-base font-semibold text-slate-900 mb-4">Performance Insights</h3>
-          
+
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {insights.map((insight, index) => (
               <div
@@ -685,8 +690,8 @@ export function ConversionRatioReport() {
                         <span className={cn(
                           "text-sm font-semibold",
                           row.conversionRate >= 55 ? "text-emerald-600" :
-                          row.conversionRate >= 45 ? "text-blue-600" :
-                          row.conversionRate >= 35 ? "text-amber-600" : "text-red-600"
+                            row.conversionRate >= 45 ? "text-blue-600" :
+                              row.conversionRate >= 35 ? "text-amber-600" : "text-red-600"
                         )}>
                           {row.conversionRate}%
                         </span>

@@ -222,21 +222,27 @@ export function TeamPerformanceReport() {
     },
   ]
 
-  const insights = [
+  interface Insight {
+    type: "success" | "coaching" | "trend"
+    title: string
+    description: string
+  }
+
+  const insights: Insight[] = [
     {
-      type: "success" as const,
+      type: "success",
       title: "Emily Davis leads in efficiency",
       description:
         "Fastest response time (0.9h) and highest conversion rate (35.8%). Great candidate for mentoring.",
     },
     {
-      type: "coaching" as const,
+      type: "coaching",
       title: "Amanda Lopez handles high volume",
       description:
         "Highest lead volume (212) but lower conversion (21.2%). May benefit from quality-focused coaching.",
     },
     {
-      type: "trend" as const,
+      type: "trend",
       title: "Team conversion improving",
       description:
         "Overall conversion rate increased 3.6% this period. Mid-month coaching session showed positive impact.",
@@ -585,7 +591,7 @@ export function TeamPerformanceReport() {
                     borderRadius: "8px",
                     boxShadow: "0 4px 6px -1px rgba(0,0,0,0.1)",
                   }}
-                  formatter={(value: number, _name: string, props: { payload: { fullName: string } }) => [
+                  formatter={(value: any, _name: string, props: any) => [
                     `${value} leads`,
                     props.payload.fullName,
                   ]}
@@ -640,7 +646,7 @@ export function TeamPerformanceReport() {
                       border: "1px solid #e2e8f0",
                       borderRadius: "8px",
                     }}
-                    formatter={(value: number) => [`${value}h`, "Response Time"]}
+                    formatter={(value: any) => [`${value}h`, "Response Time"]}
                   />
                   <Bar dataKey="responseTime" radius={[0, 4, 4, 0]}>
                     {responseTimeData.map((entry, index) => (
@@ -690,7 +696,7 @@ export function TeamPerformanceReport() {
                       border: "1px solid #e2e8f0",
                       borderRadius: "8px",
                     }}
-                    formatter={(value: number) => [`${value}%`]}
+                    formatter={(value: any) => [`${value}%`]}
                   />
                   <Legend wrapperStyle={{ fontSize: "12px" }} />
                   <Bar dataKey="conversion" name="Conversion Rate" fill="#3b82f6" radius={[4, 4, 0, 0]} />
@@ -730,7 +736,7 @@ export function TeamPerformanceReport() {
                       border: "1px solid #e2e8f0",
                       borderRadius: "8px",
                     }}
-                    formatter={(value: number) => [`${value}%`]}
+                    formatter={(value: any) => [`${value}%`]}
                   />
                   <Legend wrapperStyle={{ fontSize: "12px" }} />
                   <Line
