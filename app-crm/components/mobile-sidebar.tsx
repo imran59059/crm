@@ -239,9 +239,16 @@ export function MobileSidebar({ activeView, setActiveView, isOpen, onClose }: Mo
                                 {expandedMenu === "reports" && (
                                     <div className="ml-2 space-y-1 mt-1">
                                         <MenuItemSub label="Lead Source Performance" active={activeView === "lead-source-performance"} onClick={() => handleNavClick("lead-source-performance")} />
-                                        <MenuItemSub label="Deal Reports" active={activeView === "report-deals"} onClick={() => handleNavClick("report-deals")} />
-                                        <MenuItemSub label="Task Reports" active={activeView === "report-tasks"} onClick={() => handleNavClick("report-tasks")} />
-                                        <MenuItemSub label="Sales Performance" active={activeView === "report-sales"} onClick={() => handleNavClick("report-sales")} />
+                                        <MenuItemSub label="Lead Funnel Tracking" active={activeView === "lead-funnel-tracking"} onClick={() => handleNavClick("lead-funnel-tracking")} />
+                                        <MenuItemSub label="Conversion Ratio" active={activeView === "lead-conversion-ratio"} onClick={() => handleNavClick("lead-conversion-ratio")} />
+                                        <MenuItemSub label="Lead Aging" active={activeView === "lead-aging"} onClick={() => handleNavClick("lead-aging")} />
+                                        <MenuItemSub label="Operational Dashboard" active={activeView === "operational-dashboard"} onClick={() => handleNavClick("operational-dashboard")} />
+                                        <MenuItemSub label="MQL / SQL Qualification" active={activeView === "mql-sql-qualification"} onClick={() => handleNavClick("mql-sql-qualification")} />
+                                        <MenuItemSub label="Team / Agent Performance" active={activeView === "team-agent-performance"} onClick={() => handleNavClick("team-agent-performance")} />
+                                        <MenuItemSub label="Audit Trail" active={activeView === "audit-trail"} onClick={() => handleNavClick("audit-trail")} />
+                                        <MenuItemSub label="Revenue Tracking" active={activeView === "revenue-tracking"} onClick={() => handleNavClick("revenue-tracking")} />
+                                        <MenuItemSub label="Company Portfolio" active={activeView === "company-portfolio"} onClick={() => handleNavClick("company-portfolio")} />
+                                        <MenuItemSub label="Company Aging" active={activeView === "company-aging"} onClick={() => handleNavClick("company-aging")} />
                                     </div>
                                 )}
                             </div>
