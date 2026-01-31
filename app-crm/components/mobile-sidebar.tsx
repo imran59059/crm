@@ -90,9 +90,9 @@ export function MobileSidebar({ activeView, setActiveView, isOpen, onClose }: Mo
                     <div className="py-6 px-2 border-b border-sidebar-border flex items-center justify-start">
                         <div className="flex items-center justify-between gap-2">
                             <div className="flex items-center gap-2">
-                                <div className="w-12 h-12 rounded-lg flex-shrink-0">
+                                <div className="w-8 h-8 rounded-lg flex-shrink-0">
                                     <Image
-                                        src="/crm-favicon.jpg"
+                                        src="/images/vitwo-logo.png"
                                         alt="Logo"
                                         width={64}
                                         height={64}

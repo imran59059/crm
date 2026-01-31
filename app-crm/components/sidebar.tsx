@@ -87,9 +87,9 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
       {/* Logo */}
       <div className="py-6 px-2 border-b border-sidebar-border h-16 flex items-center">
         <div className="flex items-center gap-2">
-          <div className={cn("w-16 h-16 rounded-lg flex-shrink-0", isCollapsed ? "w-12 h-12" : "w-16 h-16")}>
+          <div className={cn("w-12 h-12 rounded-lg flex-shrink-0", isCollapsed ? "w-10 h-10" : "w-8 h-8")}>
             <Image
-              src="/crm-favicon.jpg"
+              src="/images/vitwo-logo.png"
               alt="Logo"
               width={64}
               height={64}

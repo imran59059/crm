@@ -6,6 +6,7 @@ import { ProtectedRoute } from "@/components/auth/protected-route"
 import { Sidebar } from "@/components/sidebar"
 import { MobileSidebar } from "@/components/mobile-sidebar"
 import { Header } from "@/components/header"
+import { Footer } from "@/components/footer"
 
 export default function DashboardLayout({
     children,
@@ -50,7 +51,7 @@ export default function DashboardLayout({
 
     return (
         <ProtectedRoute>
-            <div className="flex h-screen bg-background">
+            <div className="flex h-screen bg-background text-foreground">
                 <Sidebar
                     activeView={activeView}
                     setActiveView={() => { }} // No longer needed for state but kept for compatibility
@@ -71,7 +72,12 @@ export default function DashboardLayout({
                         onMobileMenuToggle={toggleMobileMenu}
                     />
                     <main className="flex-1 overflow-auto">
-                        {children}
+                        <div className="min-h-full flex flex-col">
+                            <div className="flex-1">
+                                {children}
+                            </div>
+                            <Footer />
+                        </div>
                     </main>
                 </div>
             </div>

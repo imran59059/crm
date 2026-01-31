@@ -64,6 +64,7 @@ app.use('/api/companies', companyRoutes);
 app.use('/api/scoring', scoringRoutes);
 app.use('/api/statuses', statusRoutes);
 app.use('/api/tasks', require('./routes/tasks'));
+app.use('/api/reports', require('./routes/reports'));
 
 // 404 Handler
 app.use((req, res) => {
