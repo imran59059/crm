@@ -26,6 +26,8 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { cn } from "@/lib/utils"
 import { reportsApi } from "@/lib/api/reports"
+import { statusApi, type LeadStatus } from "@/lib/api/statuses"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { toast } from "sonner"
 
 // ============================================
@@ -39,14 +41,20 @@ const sourceColors: Record<string, string> = {
   "Paid Ads": "#f59e0b",
   "Referral": "#8b5cf6",
   "Social Media": "#ec4899",
+  "Organic": "#06b6d4",
+  "Direct": "#f97316",
+  "Google": "#4285F4",
+  "Facebook": "#1877F2",
+  "website_contact_form": "#10b981",
+  "email campaign": "#b9b910ff",
+  "Internal": "#6366f1",
   "Other": "#64748b",
+  "Unknown": "#94a3b8"
 }
 
 const savedViews = ["Default View", "Marketing ROI", "Q4 Analysis", "Executive Summary"]
 const dateOptions = ["All Time", "Last 7 Days", "Last 30 Days", "Last 90 Days", "This Quarter", "This Year"]
-const sourceOptions = ["All Sources", "Email", "LinkedIn", "Website", "Paid Ads", "Referral"]
 const campaignOptions = ["All Campaigns", "Spring Launch", "Summer Sale", "Q4 Push", "Brand Awareness"]
-const ownerOptions = ["All Owners", "John Smith", "Sarah Johnson", "Mike Chen", "Emily Davis"]
 
 export function LeadSourceReport() {
   const [currentView, setCurrentView] = useState("Default View")
@@ -59,8 +67,13 @@ export function LeadSourceReport() {
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
 
   const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
   const [sourceData, setSourceData] = useState<any[]>([])
+  const [sourceOptions, setSourceOptions] = useState<string[]>(["All Sources"])
+  const [ownerOptions, setOwnerOptions] = useState<{ id: string, name: string }[]>([{ id: "All Owners", name: "All Owners" }])
   const [trendData, setTrendData] = useState<any[]>([])
+  const [leadStatuses, setLeadStatuses] = useState<LeadStatus[]>([])
+  const [selectedQualifiedStatus, setSelectedQualifiedStatus] = useState<string>("qualified")
   const getDateParams = (range: string) => {
     const end = new Date();
     let start = new Date();
@@ -92,17 +105,79 @@ export function LeadSourceReport() {
   };
 
   useEffect(() => {
-    fetchData()
-  }, [dateRange])
+    fetchStatuses()
+    fetchSources()
+    fetchOwners()
+  }, [])
 
-  const fetchData = async () => {
+  useEffect(() => {
+    fetchData('initial')
+  }, [dateRange, selectedSources, owner])
+
+  useEffect(() => {
+    // Skip initial fetch of status if it's the first render
+    if (!loading) {
+      fetchData('status')
+    }
+  }, [selectedQualifiedStatus])
+
+  const fetchSources = async () => {
     try {
-      setLoading(true)
+      const response = await reportsApi.getLeadsReport({ type: 'lead-sources' })
+      if (response.success && Array.isArray(response.data)) {
+        setSourceOptions(["All Sources", ...response.data])
+      }
+    } catch (error) {
+      console.error("Failed to fetch sources:", error)
+    }
+  }
+
+  const fetchOwners = async () => {
+    try {
+      const response = await reportsApi.getLeadsReport({ type: 'lead-owners' })
+      if (response.success && Array.isArray(response.data)) {
+        setOwnerOptions([{ id: "All Owners", name: "All Owners" }, ...response.data])
+      }
+    } catch (error) {
+      console.error("Failed to fetch owners:", error)
+    }
+  }
+  const fetchStatuses = async () => {
+    try {
+      const response = await statusApi.getStatuses()
+      setLeadStatuses(response.data)
+      // Try to find a default status that smells like "qualified"
+      const defaultStatus = response.data.find(s =>
+        s.value === "qualified" ||
+        s.label.toLowerCase().includes("qualif") ||
+        s.label.toLowerCase().includes("mql")
+      )
+      if (defaultStatus) {
+        setSelectedQualifiedStatus(defaultStatus.value)
+      } else if (response.data.length > 0) {
+        setSelectedQualifiedStatus(response.data[0].value)
+      }
+    } catch (error) {
+      console.error("Failed to fetch statuses:", error)
+    }
+  }
+
+  const fetchData = async (type: 'initial' | 'status' = 'initial') => {
+    try {
+      if (type === 'initial') {
+        setLoading(true)
+      } else {
+        setRefreshing(true)
+      }
+
       const dateParams = getDateParams(dateRange);
 
-      // Fetch Source Performance
+      // Fetch Source Performance (Always needed)
       const performanceRes = await reportsApi.getLeadsReport({
         type: 'source-performance',
+        qualifiedStatus: selectedQualifiedStatus,
+        sources: selectedSources,
+        owner: owner,
         ...dateParams
       })
       if (performanceRes.success) {
@@ -116,35 +191,36 @@ export function LeadSourceReport() {
         setSourceData(mappedData)
       }
 
-      // Fetch Trend Data
-      const trendRes = await reportsApi.getLeadsReport({
-        type: 'trend',
-        ...dateParams
-      })
-      if (trendRes.success) {
-        // Transform grouped data: [{date, source, count}] -> [{month, Source1, Source2, Total}]
-        const groupedMap = new Map()
-
-        trendRes.data.forEach((item: any) => {
-          const dateKey = new Date(item.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-          if (!groupedMap.has(dateKey)) {
-            groupedMap.set(dateKey, { month: dateKey, Total: 0 })
-          }
-          const entry = groupedMap.get(dateKey)
-          const count = parseInt(item.count) || 0
-          const source = item.source || 'Unknown'
-
-          entry[source] = (entry[source] || 0) + count
-          entry.Total += count
+      // ONLY fetch Trend Data on initial load or date change
+      if (type === 'initial') {
+        const trendRes = await reportsApi.getLeadsReport({
+          type: 'trend',
+          sources: selectedSources,
+          owner: owner,
+          ...dateParams
         })
-
-        setTrendData(Array.from(groupedMap.values()))
+        if (trendRes.success) {
+          const groupedMap = new Map()
+          trendRes.data.forEach((item: any) => {
+            const dateKey = new Date(item.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+            if (!groupedMap.has(dateKey)) {
+              groupedMap.set(dateKey, { month: dateKey, Total: 0 })
+            }
+            const entry = groupedMap.get(dateKey)
+            const count = parseInt(item.count) || 0
+            const source = item.source || 'Unknown'
+            entry[source] = (entry[source] || 0) + count
+            entry.Total += count
+          })
+          setTrendData(Array.from(groupedMap.values()))
+        }
       }
     } catch (error) {
       console.error("Failed to fetch report data:", error)
       toast.error("Failed to load report data")
     } finally {
       setLoading(false)
+      setRefreshing(false)
     }
   }
 
@@ -152,21 +228,137 @@ export function LeadSourceReport() {
   // CALCULATIONS
   // ============================================
 
-  const { totalLeads, totalQualified, totalConverted, qualifiedRate, conversionRate, bestSource } = useMemo(() => {
-    const totalLeads = sourceData.reduce((sum, d) => sum + d.leads, 0)
-    const totalQualified = sourceData.reduce((sum, d) => sum + d.qualified, 0)
-    const totalConverted = sourceData.reduce((sum, d) => sum + d.converted, 0)
-    const qualifiedRate = totalLeads > 0 ? ((totalQualified / totalLeads) * 100).toFixed(1) : "0.0"
-    const conversionRate = totalLeads > 0 ? ((totalConverted / totalLeads) * 100).toFixed(1) : "0.0"
+  const { totalLeads, totalQualified, totalConverted, qualifiedRate, conversionRate, bestSource, insights } = useMemo(() => {
+    const leadsSum = sourceData.reduce((sum: number, d: any) => sum + d.leads, 0)
+    const qualifiedSum = sourceData.reduce((sum: number, d: any) => sum + d.qualified, 0)
+    const convertedSum = sourceData.reduce((sum: number, d: any) => sum + d.converted, 0)
+    const qRate = leadsSum > 0 ? ((qualifiedSum / leadsSum) * 100).toFixed(1) : "0.0"
+    const cRate = leadsSum > 0 ? ((convertedSum / leadsSum) * 100).toFixed(1) : "0.0"
 
-    const bestSource = sourceData.length > 0 ? sourceData.reduce((best, current) => {
-      const currentRate = current.leads > 0 ? (current.converted / current.leads) * 100 : 0
-      const bestRate = best.leads > 0 ? (best.converted / best.leads) * 100 : 0
-      return currentRate > bestRate ? current : best
-    }) : { source: "N/A", converted: 0, leads: 0 }
+    const bestSrc = sourceData.length > 0 ? sourceData.reduce((best: any, current: any) => {
+      // 1. Priority: Absolute Converted Count (Actual Success)
+      if (current.converted > best.converted) return current
+      if (current.converted < best.converted) return best
 
-    return { totalLeads, totalQualified, totalConverted, qualifiedRate, conversionRate, bestSource }
-  }, [sourceData])
+      // 2. If tied on converted count, use Conversion Rate (Efficiency)
+      const currentRate = current.leads > 0 ? (current.converted / current.leads) : 0
+      const bestRate = best.leads > 0 ? (best.converted / best.leads) : 0
+      if (currentRate > bestRate) return current
+      if (currentRate < bestRate) return best
+
+      // 3. If still tied (e.g., both 0 conversions), use Qualified Count (Potential)
+      if (current.qualified > best.qualified) return current
+      if (current.qualified < best.qualified) return best
+
+      // 4. Finally, use Total Lead Volume
+      return current.leads > best.leads ? current : best
+    }) : { source: "N/A", converted: 0, qualified: 0, leads: 0 }
+
+    // Generate Insights
+    const generatedInsights: any[] = []
+
+    if (sourceData.length > 0) {
+      // 1. Success Insight: Highest Conversion Rate
+      const bestConv = [...sourceData].sort((a: any, b: any) => {
+        const rateA = a.leads > 0 ? a.converted / a.leads : 0
+        const rateB = b.leads > 0 ? b.converted / b.leads : 0
+        return rateB - rateA
+      })[0]
+
+      if (bestConv && bestConv.converted > 0) {
+        const rate = ((bestConv.converted / bestConv.leads) * 100).toFixed(1)
+        generatedInsights.push({
+          type: 'success',
+          title: `${bestConv.source} has highest conversion`,
+          message: `${bestConv.source} leads convert at ${rate}%, which is performing better than other channels.`,
+          action: `Optimize ${bestConv.source} →`
+        })
+      }
+
+      // 2. Warning Insight: High Volume, Low Conversion
+      const avgConvRate = leadsSum > 0 ? convertedSum / leadsSum : 0
+      const highVolLowConv = sourceData.find((s: any) =>
+        s.leads > (leadsSum / sourceData.length) &&
+        (s.leads > 0 ? s.converted / s.leads : 0) < (avgConvRate * 0.8)
+      )
+
+      if (highVolLowConv) {
+        generatedInsights.push({
+          type: 'warning',
+          title: `${highVolLowConv.source} has low conversion`,
+          message: `${highVolLowConv.source} generates high volume (${highVolLowConv.leads} leads) but only ${((highVolLowConv.converted / highVolLowConv.leads) * 100).toFixed(1)}% convert.`,
+          action: 'Audit targeting →'
+        })
+      }
+
+      // 3. Info Insight: Status Quality
+      const bestQuality = [...sourceData].sort((a: any, b: any) => {
+        const rateA = a.leads > 0 ? a.qualified / a.leads : 0
+        const rateB = b.leads > 0 ? b.qualified / b.leads : 0
+        return rateB - rateA
+      })[0]
+
+      if (bestQuality && bestQuality.qualified > 0) {
+        const selectedLabel = leadStatuses.find(s => s.value === selectedQualifiedStatus)?.label || "Qualified"
+        generatedInsights.push({
+          type: 'info',
+          title: `${bestQuality.source} shows consistent quality`,
+          message: `${bestQuality.source} leads have the highest ${selectedLabel} rate at ${((bestQuality.qualified / bestQuality.leads) * 100).toFixed(1)}%.`,
+        })
+      }
+
+      // 4. Nurture Insight: High Leads, Low Qualified
+      const needsNurture = sourceData.find((s: any) =>
+        s.leads > 5 &&
+        (s.leads > 0 ? s.qualified / s.leads : 0) < 0.3
+      )
+
+      if (needsNurture) {
+        generatedInsights.push({
+          type: 'slate',
+          title: `${needsNurture.source} needs nurturing`,
+          message: `High volume from ${needsNurture.source} but low qualification rate suggests adding lead scoring and nurture campaigns.`,
+        })
+      }
+    }
+
+    return {
+      totalLeads: leadsSum,
+      totalQualified: qualifiedSum,
+      totalConverted: convertedSum,
+      qualifiedRate: qRate,
+      conversionRate: cRate,
+      bestSource: bestSrc,
+      insights: generatedInsights
+    }
+  }, [sourceData, leadStatuses, selectedQualifiedStatus])
+
+  const getInsightIcon = (type: string) => {
+    switch (type) {
+      case 'success': return <TrendingUp size={12} className="text-emerald-600" />
+      case 'warning': return <AlertTriangle size={12} className="text-amber-600" />
+      case 'info': return <Info size={12} className="text-blue-600" />
+      default: return <Info size={12} className="text-slate-600" />
+    }
+  }
+
+  const getInsightStyles = (type: string) => {
+    switch (type) {
+      case 'success': return "bg-emerald-50 border-emerald-100 text-emerald-800"
+      case 'warning': return "bg-amber-50 border-amber-100 text-amber-800"
+      case 'info': return "bg-blue-50 border-blue-100 text-blue-800"
+      default: return "bg-slate-50 border-slate-200 text-slate-800"
+    }
+  }
+
+  const getInsightBg = (type: string) => {
+    switch (type) {
+      case 'success': return "bg-emerald-100"
+      case 'warning': return "bg-amber-100"
+      case 'info': return "bg-blue-100"
+      default: return "bg-slate-200"
+    }
+  }
 
   const getChartValue = (item: any) => {
     switch (chartMode) {
@@ -177,13 +369,13 @@ export function LeadSourceReport() {
   }
 
   const maxChartValue = useMemo(() => {
-    const values = sourceData.map(getChartValue)
+    const values = sourceData.map((item: any) => getChartValue(item))
     const max = values.length > 0 ? Math.max(...values) : 0
     return max === 0 ? 1 : max // Avoid division by zero
   }, [sourceData, chartMode])
 
   const pieTotal = useMemo(() =>
-    sourceData.reduce((sum, d) => sum + getChartValue(d), 0) || 1 // Avoid division by zero
+    sourceData.reduce((sum: number, d: any) => sum + getChartValue(d), 0) || 1 // Avoid division by zero
     , [sourceData, chartMode])
 
   const hasActiveFilters =
@@ -202,48 +394,7 @@ export function LeadSourceReport() {
   return (
     <div className="flex flex-col h-full bg-slate-50">
       {/* ============================================ */}
-      {/* PAGE HEADER */}
-      {/* ============================================ */}
-      <div className="bg-white border-b border-slate-200 px-4 md:px-6 py-4">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          <div>
-            {/* <h1 className="text-xl md:text-2xl font-semibold text-slate-900">Lead Source Performance</h1>
-            <p className="text-sm text-slate-500 mt-1">
-              Compare lead volume, quality, and conversions across acquisition channels
-            </p> */}
-          </div>
-          <div className="flex items-center gap-2">
-            {/* Saved Views Dropdown */}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" className="gap-2 bg-transparent">
-                  {currentView}
-                  <ChevronDown size={14} />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
-                {savedViews.map((view) => (
-                  <DropdownMenuItem
-                    key={view}
-                    onClick={() => setCurrentView(view)}
-                    className="cursor-pointer"
-                  >
-                    {view === currentView && <Check size={14} className="mr-2" />}
-                    {view !== currentView && <span className="w-5" />}
-                    {view}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
 
-            {/* Export Button */}
-            <Button variant="outline" size="sm" className="gap-2 bg-transparent">
-              <Download size={14} />
-              <span className="hidden sm:inline">Export</span>
-            </Button>
-          </div>
-        </div>
-      </div>
 
       {/* ============================================ */}
       {/* STICKY FILTER BAR - Desktop */}
@@ -336,18 +487,18 @@ export function LeadSourceReport() {
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" size="sm" className="gap-2 bg-transparent">
-                {owner}
+                {ownerOptions.find(o => o.id === owner)?.name || owner}
                 <ChevronDown size={14} />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-44">
               {ownerOptions.map((option) => (
                 <DropdownMenuItem
-                  key={option}
-                  onClick={() => setOwner(option)}
+                  key={option.id}
+                  onClick={() => setOwner(option.id)}
                   className="cursor-pointer"
                 >
-                  {option}
+                  {option.name}
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>
@@ -402,11 +553,43 @@ export function LeadSourceReport() {
 
             <div className="space-y-3">
               <div>
+                <label className="text-sm font-medium text-slate-700 mb-1.5 block">Lead Source</label>
+                <div className="grid grid-cols-2 gap-2">
+                  {sourceOptions.map((option) => (
+                    <button
+                      key={option}
+                      onClick={() => {
+                        if (option === "All Sources") {
+                          setSelectedSources(["All Sources"])
+                        } else {
+                          setSelectedSources(prev => {
+                            const filtered = prev.filter(s => s !== "All Sources")
+                            if (filtered.includes(option)) {
+                              const result = filtered.filter(s => s !== option)
+                              return result.length === 0 ? ["All Sources"] : result
+                            }
+                            return [...filtered, option]
+                          })
+                        }
+                      }}
+                      className={cn(
+                        "text-left px-3 py-2 text-xs rounded-lg border transition-colors",
+                        (selectedSources.includes(option) || (option === "All Sources" && selectedSources.includes("All Sources")))
+                          ? "bg-blue-50 border-blue-200 text-blue-700 font-medium"
+                          : "bg-white border-slate-200 text-slate-600"
+                      )}
+                    >
+                      {option}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div>
                 <label className="text-sm font-medium text-slate-700 mb-1.5 block">Date Range</label>
                 <select
                   value={dateRange}
                   onChange={(e) => setDateRange(e.target.value)}
-                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                 >
                   {dateOptions.map(opt => <option key={opt} value={opt}>{opt}</option>)}
                 </select>
@@ -426,9 +609,9 @@ export function LeadSourceReport() {
                 <select
                   value={owner}
                   onChange={(e) => setOwner(e.target.value)}
-                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                 >
-                  {ownerOptions.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                  {ownerOptions.map(opt => <option key={opt.id} value={opt.id}>{opt.name}</option>)}
                 </select>
               </div>
             </div>
@@ -478,16 +661,20 @@ export function LeadSourceReport() {
                 </div>
               </div>
 
-              {/* Qualified Leads % */}
+              {/* Dynamic Status Count % */}
               <div className="bg-white rounded-xl border border-slate-200 p-4">
                 <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium text-slate-500">Qualified Leads</span>
+                  <span className="text-sm font-medium text-slate-500">
+                    {leadStatuses.find(s => s.value === selectedQualifiedStatus)?.label || "Qualified"} Count
+                  </span>
                   <div className="w-9 h-9 rounded-lg bg-emerald-50 flex items-center justify-center">
                     <Target size={18} className="text-emerald-600" />
                   </div>
                 </div>
                 <div className="mt-2">
-                  <span className="text-2xl font-bold text-slate-900">{qualifiedRate}%</span>
+                  <span className="text-2xl font-bold text-slate-900">
+                    {totalLeads > 0 ? ((totalQualified / totalLeads) * 100).toFixed(1) : "0.0"}%
+                  </span>
                   <div className="flex items-center gap-1 mt-1">
                     <TrendingUp size={14} className="text-emerald-500" />
                     <span className="text-xs font-medium text-emerald-600">+3.2%</span>
@@ -526,7 +713,7 @@ export function LeadSourceReport() {
                   <span className="text-2xl font-bold text-slate-900">{bestSource.source}</span>
                   <div className="flex items-center gap-1 mt-1">
                     <span className="text-xs text-slate-500">
-                      {((bestSource.converted / bestSource.leads) * 100).toFixed(1)}% conversion rate
+                      {bestSource.leads > 0 ? ((bestSource.converted / bestSource.leads) * 100).toFixed(1) : "0.0"}% conversion rate
                     </span>
                   </div>
                 </div>
@@ -745,71 +932,30 @@ export function LeadSourceReport() {
                   <h3 className="text-base font-semibold text-slate-900">Key Insights</h3>
                 </div>
                 <div className="space-y-4">
-                  {/* Success Insight */}
-                  <div className="p-3 bg-emerald-50 border border-emerald-100 rounded-lg">
-                    <div className="flex items-start gap-2">
-                      <div className="w-5 h-5 rounded-full bg-emerald-100 flex items-center justify-center flex-shrink-0 mt-0.5">
-                        <TrendingUp size={12} className="text-emerald-600" />
-                      </div>
-                      <div>
-                        <p className="text-sm font-medium text-emerald-800">Referrals have highest conversion</p>
-                        <p className="text-xs text-emerald-700 mt-1">
-                          Referral leads convert at 45.2%, nearly 3x the average. Consider expanding referral programs.
-                        </p>
-                        <button className="text-xs font-medium text-emerald-700 hover:text-emerald-800 mt-2">
-                          Launch referral campaign →
-                        </button>
-                      </div>
+                  {insights.length === 0 ? (
+                    <div className="text-center py-8 text-slate-400">
+                      <p className="text-xs">No insights available for this period.</p>
                     </div>
-                  </div>
-
-                  {/* Warning Insight */}
-                  <div className="p-3 bg-amber-50 border border-amber-100 rounded-lg">
-                    <div className="flex items-start gap-2">
-                      <div className="w-5 h-5 rounded-full bg-amber-100 flex items-center justify-center flex-shrink-0 mt-0.5">
-                        <AlertTriangle size={12} className="text-amber-600" />
+                  ) : (
+                    insights.map((insight, idx) => (
+                      <div key={idx} className={cn("p-3 border rounded-lg", getInsightStyles(insight.type))}>
+                        <div className="flex items-start gap-2">
+                          <div className={cn("w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5", getInsightBg(insight.type))}>
+                            {getInsightIcon(insight.type)}
+                          </div>
+                          <div>
+                            <p className="text-sm font-medium">{insight.title}</p>
+                            <p className="text-xs mt-1 opacity-90">{insight.message}</p>
+                            {insight.action && (
+                              <button className="text-xs font-medium mt-2 hover:underline">
+                                {insight.action}
+                              </button>
+                            )}
+                          </div>
+                        </div>
                       </div>
-                      <div>
-                        <p className="text-sm font-medium text-amber-800">Paid Ads generating low-quality leads</p>
-                        <p className="text-xs text-amber-700 mt-1">
-                          Despite high volume (678 leads), Ads only convert at 9.9%. Review targeting and messaging.
-                        </p>
-                        <button className="text-xs font-medium text-amber-700 hover:text-amber-800 mt-2">
-                          Audit ad campaigns →
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Info Insight */}
-                  <div className="p-3 bg-blue-50 border border-blue-100 rounded-lg">
-                    <div className="flex items-start gap-2">
-                      <div className="w-5 h-5 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0 mt-0.5">
-                        <Info size={12} className="text-blue-600" />
-                      </div>
-                      <div>
-                        <p className="text-sm font-medium text-blue-800">LinkedIn shows consistent quality</p>
-                        <p className="text-xs text-blue-700 mt-1">
-                          LinkedIn leads have a 60.9% qualified rate with balanced volume and quality.
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Info Insight */}
-                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg">
-                    <div className="flex items-start gap-2">
-                      <div className="w-5 h-5 rounded-full bg-slate-200 flex items-center justify-center flex-shrink-0 mt-0.5">
-                        <Info size={12} className="text-slate-600" />
-                      </div>
-                      <div>
-                        <p className="text-sm font-medium text-slate-800">Website leads need nurturing</p>
-                        <p className="text-xs text-slate-600 mt-1">
-                          High volume but 41% qualification rate suggests adding lead scoring and nurture campaigns.
-                        </p>
-                      </div>
-                    </div>
-                  </div>
+                    ))
+                  )}
                 </div>
               </div>
             </div>
@@ -842,7 +988,26 @@ export function LeadSourceReport() {
                       <tr>
                         <th className="text-left text-xs font-semibold text-slate-600 px-4 py-3">Lead Source</th>
                         <th className="text-right text-xs font-semibold text-slate-600 px-4 py-3">Total Leads</th>
-                        <th className="text-right text-xs font-semibold text-slate-600 px-4 py-3">Qualified</th>
+                        <th className="text-right text-xs font-semibold text-slate-600 px-4 py-3">
+                          <div className="flex flex-col items-end gap-1">
+                            <div className="flex items-center gap-1.5 mr-1">
+                              {refreshing && <Loader2 size={10} className="animate-spin text-blue-500" />}
+                              {/* <span className="text-[10px] text-slate-500 font-medium">Metric Status</span> */}
+                            </div>
+                            <Select value={selectedQualifiedStatus} onValueChange={setSelectedQualifiedStatus} disabled={refreshing}>
+                              <SelectTrigger className="h-7 w-[130px] text-[10px] bg-white border-slate-200">
+                                <SelectValue placeholder="Select Status" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {leadStatuses.map(status => (
+                                  <SelectItem key={status.id} value={status.value} className="text-[11px]">
+                                    {status.label}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        </th>
                         <th className="text-right text-xs font-semibold text-slate-600 px-4 py-3">Conversion Rate</th>
                         <th className="text-right text-xs font-semibold text-slate-600 px-4 py-3">Opportunities</th>
                       </tr>

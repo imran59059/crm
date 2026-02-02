@@ -25,6 +25,9 @@ const app = express();
 // Middleware
 app.use(cors({
   origin: [
+    'https://alpha.crm.wazo.one',
+    'https://www.alpha.crm.wazo.one',
+    'https://main.d3a1d5ganvrhmx.amplifyapp.com',
     'http://localhost:3000',
     'http://192.168.1.17:3000',
     'http://192.168.1.17:5000',

@@ -154,46 +154,6 @@ export function LeadFunnelReport() {
 
   return (
     <div className="min-h-screen bg-slate-50">
-      {/* Page Header */}
-      <div className="bg-white border-b border-slate-200 px-4 md:px-6 py-4">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          <div>
-            {/* <h1 className="text-xl md:text-2xl font-semibold text-slate-900">Lead Funnel Tracking</h1>
-            <p className="text-sm text-slate-500 mt-1">Track lead movement and drop-offs across qualification stages</p> */}
-          </div>
-          <div className="flex items-center gap-3">
-            {/* Saved Views Dropdown */}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" className="gap-2 bg-transparent">
-                  <Bookmark size={14} />
-                  <span className="hidden sm:inline">{currentView}</span>
-                  <ChevronDown size={14} />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
-                {savedViews.map((view) => (
-                  <DropdownMenuItem
-                    key={view}
-                    onClick={() => setCurrentView(view)}
-                    className="cursor-pointer"
-                  >
-                    {view === currentView && <Check size={14} className="mr-2" />}
-                    {view !== currentView && <span className="mr-6" />}
-                    {view}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-
-            {/* Export Button */}
-            <Button variant="outline" className="gap-2 bg-transparent">
-              <Download size={14} />
-              <span className="hidden sm:inline">Export</span>
-            </Button>
-          </div>
-        </div>
-      </div>
 
       {/* Sticky Filter Bar - Desktop */}
       <div className="hidden md:block sticky top-0 z-30 bg-white border-b border-slate-200 px-6 py-3">
