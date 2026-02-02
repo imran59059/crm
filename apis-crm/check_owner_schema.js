@@ -2,14 +2,17 @@ const { Pool } = require('pg');
 const pool = new Pool({ host: 'localhost', port: 5432, database: 'crm_4', user: 'postgres', password: '123456' });
 async function work() {
     try {
-        const res = await pool.query("SELECT column_name FROM information_schema.columns WHERE table_name = 'users'");
-        console.log('Columns in users:', res.rows.map(r => r.column_name));
+        const actCols = await pool.query("SELECT column_name, data_type FROM information_schema.columns WHERE table_name = 'activities' ORDER BY ordinal_position");
+        console.log('Activities columns:', actCols.rows);
 
-        const tables = await pool.query("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'");
-        console.log('Tables:', tables.rows.map(r => r.table_name));
+        const auditCols = await pool.query("SELECT column_name, data_type FROM information_schema.columns WHERE table_name = 'audit_logs' ORDER BY ordinal_position");
+        console.log('Audit Logs columns:', auditCols.rows);
 
-        const sample = await pool.query("SELECT owner_id, owner_name FROM leads WHERE owner_id IS NOT NULL LIMIT 1");
-        console.log('Sample lead owner:', sample.rows[0]);
+        const sampleAct = await pool.query("SELECT * FROM activities LIMIT 3");
+        console.log('Sample Activities:', sampleAct.rows);
+
+        const sampleAudit = await pool.query("SELECT * FROM audit_logs LIMIT 3");
+        console.log('Sample Audit Logs:', sampleAudit.rows);
 
     } catch (e) {
         console.error(e);

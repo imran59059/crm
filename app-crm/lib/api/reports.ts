@@ -1,6 +1,6 @@
 import { apiClient } from './client';
 
-export type LeadReportType = 'source-performance' | 'aging' | 'status-distribution' | 'trend' | 'summary' | 'lead-sources' | 'lead-owners';
+export type LeadReportType = 'source-performance' | 'aging' | 'status-distribution' | 'trend' | 'summary' | 'lead-sources' | 'lead-owners' | 'funnel';
 
 export interface LeadReportParams {
     type: LeadReportType;

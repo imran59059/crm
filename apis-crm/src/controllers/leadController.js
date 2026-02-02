@@ -514,6 +514,7 @@ const bulkUpdateLeadsStatus = async (req, res, next) => {
 
         const isDisqualified = status === 'disqualified' || status === 'lost';
 
+        // Update leads
         await pool.query(
             `UPDATE leads SET 
                 status = $1, 
@@ -524,13 +525,17 @@ const bulkUpdateLeadsStatus = async (req, res, next) => {
             [status, isDisqualified ? remarks : null, isDisqualified ? new Date() : null, lead_ids, tenant_id]
         );
 
-        await auditLogger({
-            tenant_id,
-            user_id,
-            action: 'BULK_UPDATE_STATUS',
-            entity_table: 'leads',
-            new_values: { lead_ids, status, disqualification_reason: remarks }
-        });
+        // Individual Audit Logs for tracking
+        for (const lead_id of lead_ids) {
+            await auditLogger({
+                tenant_id,
+                user_id,
+                action: 'UPDATE',
+                entity_table: 'leads',
+                entity_id: lead_id,
+                new_values: { status, disqualification_reason: remarks }
+            });
+        }
 
         res.json({
             success: true,
