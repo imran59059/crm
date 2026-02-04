@@ -24,6 +24,7 @@ const getLeadStatuses = async (req, res, next) => {
             label: row.custom_label || row.label,
             value: row.value,
             color: row.custom_color || row.color,
+            category: row.status_category,
             order_index: row.order_index,
             is_active: row.tenant_id === null ? (row.override_active !== false) : row.is_active,
             is_global: row.tenant_id === null,
@@ -40,14 +41,14 @@ const getLeadStatuses = async (req, res, next) => {
 const createLeadStatus = async (req, res, next) => {
     try {
         const { tenant_id } = req.user;
-        const { label, color, order_index } = req.body;
+        const { label, color, order_index, category } = req.body;
         const value = label.toLowerCase().replace(/[^a-z0-9]/g, '_');
 
         const result = await pool.query(
-            `INSERT INTO lead_statuses (tenant_id, label, value, color, order_index)
-             VALUES ($1, $2, $3, $4, $5)
+            `INSERT INTO lead_statuses (tenant_id, label, value, color, order_index, status_category)
+             VALUES ($1, $2, $3, $4, $5, $6)
              RETURNING *`,
-            [tenant_id, label, value, color, order_index || 0]
+            [tenant_id, label, value, color, order_index || 0, category || 'OPEN']
         );
 
         res.status(201).json({ success: true, data: result.rows[0] });
@@ -63,7 +64,7 @@ const updateLeadStatus = async (req, res, next) => {
     try {
         const { id } = req.params;
         const { tenant_id } = req.user;
-        const { label, color, order_index, is_active } = req.body;
+        const { label, color, order_index, is_active, category } = req.body;
 
         // Check if it's a tenant status or global status
         const statusRes = await pool.query('SELECT * FROM lead_statuses WHERE id = $1', [id]);
@@ -94,9 +95,10 @@ const updateLeadStatus = async (req, res, next) => {
                     color = COALESCE($2, color), 
                     order_index = COALESCE($3, order_index),
                     is_active = COALESCE($4, is_active),
+                    status_category = COALESCE($5, status_category),
                     updated_at = CURRENT_TIMESTAMP
-                 WHERE id = $5 AND tenant_id = $6`,
-                [label, color, order_index, is_active, id, tenant_id]
+                 WHERE id = $6 AND tenant_id = $7`,
+                [label, color, order_index, is_active, category, id, tenant_id]
             );
         } else {
             return res.status(403).json({ success: false, message: 'Unauthorized' });

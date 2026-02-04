@@ -13,6 +13,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { statusApi, type LeadStatus } from "@/lib/api/statuses"
 import { cn } from "@/lib/utils"
 
+const STATUS_CATEGORIES = [
+    { value: 'OPEN', label: 'New / Open', description: 'Leads that haven\'t been touched yet.' },
+    { value: 'WORKING', label: 'Working / In Progress', description: 'Active engagement with the lead.' },
+    { value: 'ON_HOLD_NURTURING', label: 'On Hold / Nurturing', description: 'Waiting for a later date to follow up.' },
+    { value: 'UNQUALIFIED', label: 'Unqualified', description: 'Contacted but not currently a fit.' },
+    { value: 'DISQUALIFIED', label: 'Disqualified (Dead)', description: 'Bad data or completely not interested.' },
+    { value: 'CONVERTED', label: 'Converted (Success)', description: 'Lead specialized and ready for a Deal.' },
+] as const;
+
 export function LeadStatusesView() {
     const [statuses, setStatuses] = useState<LeadStatus[]>([])
     const [isLoading, setIsLoading] = useState(true)
@@ -24,6 +33,7 @@ export function LeadStatusesView() {
     const [newStatus, setNewStatus] = useState({
         label: "",
         color: "#64748b",
+        category: "OPEN",
         position: "last", // "first", "last", or "after:[id]"
     })
 
@@ -67,11 +77,12 @@ export function LeadStatusesView() {
             await statusApi.createStatus({
                 label: newStatus.label,
                 color: newStatus.color,
+                category: newStatus.category as any,
                 order_index
             })
             toast.success("Status created successfully")
             setIsOpen(false)
-            setNewStatus({ label: "", color: "#64748b", position: "last" })
+            setNewStatus({ label: "", color: "#64748b", category: "OPEN", position: "last" })
             fetchStatuses()
         } catch (error) {
             console.error("Failed to create status:", error)
@@ -177,6 +188,27 @@ export function LeadStatusesView() {
                                 </div>
                             </div>
                             <div className="grid gap-2">
+                                <Label htmlFor="category">Category (System Mapping)</Label>
+                                <Select
+                                    value={newStatus.category}
+                                    onValueChange={(val) => setNewStatus({ ...newStatus, category: val })}
+                                >
+                                    <SelectTrigger>
+                                        <SelectValue placeholder="Map to a system category" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {STATUS_CATEGORIES.map(cat => (
+                                            <SelectItem key={cat.value} value={cat.value}>
+                                                <div className="flex flex-col">
+                                                    <span>{cat.label}</span>
+                                                    <span className="text-[10px] text-muted-foreground">{cat.description}</span>
+                                                </div>
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            <div className="grid gap-2">
                                 <Label htmlFor="position">Position</Label>
                                 <Select
                                     value={newStatus.position}
@@ -255,6 +287,9 @@ export function LeadStatusesView() {
                                                 />
                                                 <span className="text-xs text-muted-foreground font-mono uppercase tracking-tighter">
                                                     {status.color}
+                                                </span>
+                                                <span className="text-[10px] px-2 py-0.5 rounded bg-slate-100 text-slate-500 font-medium">
+                                                    {STATUS_CATEGORIES.find(c => c.value === status.category)?.label || status.category || 'NO CATEGORY'}
                                                 </span>
                                             </div>
                                         </div>

@@ -1,6 +1,9 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect, useMemo, useCallback } from "react"
+import { Loader2 } from "lucide-react"
+import { reportsApi } from "@/lib/api/reports"
+import { toast } from "sonner"
 import {
   TrendingUp,
   TrendingDown,
@@ -39,54 +42,8 @@ import {
   Legend,
 } from "recharts"
 
-// Conversion data by source - sorted by conversion rate
-const conversionBySource = [
-  { source: "Referral", leads: 124, opportunities: 78, conversionRate: 62.9 },
-  { source: "LinkedIn", leads: 256, opportunities: 142, conversionRate: 55.5 },
-  { source: "Email", leads: 342, opportunities: 168, conversionRate: 49.1 },
-  { source: "Website", leads: 489, opportunities: 196, conversionRate: 40.1 },
-  { source: "Ads", leads: 678, opportunities: 189, conversionRate: 27.9 },
-].sort((a, b) => b.conversionRate - a.conversionRate)
-
-// Conversion data by agent - sorted by conversion rate
-const conversionByAgent = [
-  { agent: "Sarah Johnson", leads: 245, opportunities: 156, conversionRate: 63.7 },
-  { agent: "John Smith", leads: 312, opportunities: 178, conversionRate: 57.1 },
-  { agent: "Emily Davis", leads: 198, opportunities: 98, conversionRate: 49.5 },
-  { agent: "Mike Chen", leads: 287, opportunities: 134, conversionRate: 46.7 },
-  { agent: "Alex Wilson", leads: 256, opportunities: 112, conversionRate: 43.8 },
-].sort((a, b) => b.conversionRate - a.conversionRate)
-
-// Trend data over time
-const trendData = [
-  { period: "Week 1", conversionRate: 35.2 },
-  { period: "Week 2", conversionRate: 38.1 },
-  { period: "Week 3", conversionRate: 36.8 },
-  { period: "Week 4", conversionRate: 41.2 },
-  { period: "Week 5", conversionRate: 39.5 },
-  { period: "Week 6", conversionRate: 42.8 },
-  { period: "Week 7", conversionRate: 44.1 },
-  { period: "Week 8", conversionRate: 38.4 },
-]
-
-// Detailed table data
-const tableData = [
-  { source: "Referral", agent: "Sarah Johnson", leads: 45, opportunities: 32, conversionRate: 71.1 },
-  { source: "LinkedIn", agent: "Sarah Johnson", leads: 68, opportunities: 42, conversionRate: 61.8 },
-  { source: "LinkedIn", agent: "John Smith", leads: 89, opportunities: 52, conversionRate: 58.4 },
-  { source: "Email", agent: "John Smith", leads: 112, opportunities: 61, conversionRate: 54.5 },
-  { source: "Referral", agent: "Emily Davis", leads: 38, opportunities: 22, conversionRate: 57.9 },
-  { source: "Website", agent: "Mike Chen", leads: 156, opportunities: 62, conversionRate: 39.7 },
-  { source: "Ads", agent: "Alex Wilson", leads: 198, opportunities: 54, conversionRate: 27.3 },
-  { source: "Email", agent: "Emily Davis", leads: 87, opportunities: 38, conversionRate: 43.7 },
-  { source: "Website", agent: "Alex Wilson", leads: 134, opportunities: 48, conversionRate: 35.8 },
-  { source: "Ads", agent: "Mike Chen", leads: 245, opportunities: 68, conversionRate: 27.8 },
-]
-
 const savedViews = ["Default View", "By Source Focus", "Agent Comparison", "Weekly Trend"]
 const dateRanges = ["Last 7 Days", "Last 30 Days", "Last 90 Days", "This Quarter", "Custom"]
-const sources = ["All Sources", "Email", "LinkedIn", "Website", "Referral", "Ads"]
-const agents = ["All Agents", "Sarah Johnson", "John Smith", "Emily Davis", "Mike Chen", "Alex Wilson"]
 
 export function ConversionRatioReport() {
   const [currentView, setCurrentView] = useState("Default View")
@@ -96,19 +53,99 @@ export function ConversionRatioReport() {
   const [tableExpanded, setTableExpanded] = useState(false)
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
 
+  const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
+  const [conversionBySource, setConversionBySource] = useState<any[]>([])
+  const [conversionByAgent, setConversionByAgent] = useState<any[]>([])
+  const [trendData, setTrendData] = useState<any[]>([])
+  const [tableData, setTableData] = useState<any[]>([])
+  const [sourceOptions, setSourceOptions] = useState<string[]>(["All Sources"])
+  const [agentOptions, setAgentOptions] = useState<{ id: string, name: string }[]>([{ id: "All Agents", name: "All Agents" }])
+
+  const getDateParams = (range: string) => {
+    const end = new Date();
+    let start = new Date();
+    switch (range) {
+      case "Last 7 Days": start.setDate(end.getDate() - 7); break;
+      case "Last 30 Days": start.setDate(end.getDate() - 30); break;
+      case "Last 90 Days": start.setDate(end.getDate() - 90); break;
+      case "This Quarter": start.setMonth(end.getMonth() - 3); break;
+      case "This Year": start = new Date(end.getFullYear(), 0, 1); break;
+      default: return {};
+    }
+    return { startDate: start.toISOString(), endDate: end.toISOString() };
+  };
+
+  const fetchMetadata = async () => {
+    try {
+      const [sourcesRes, ownersRes] = await Promise.all([
+        reportsApi.getLeadsReport({ type: 'lead-sources' }),
+        reportsApi.getLeadsReport({ type: 'lead-owners' })
+      ])
+      if (sourcesRes.success) setSourceOptions(["All Sources", ...sourcesRes.data])
+      if (ownersRes.success) setAgentOptions([{ id: "All Agents", name: "All Agents" }, ...ownersRes.data])
+    } catch (e) {
+      console.error(e)
+    }
+  }
+
+  const fetchData = async () => {
+    try {
+      setRefreshing(true)
+      const dateParams = getDateParams(dateRange)
+      const commonParams = {
+        sources: selectedSources,
+        owner: selectedAgents[0] === 'All Agents' ? undefined : selectedAgents[0],
+        ...dateParams
+      }
+
+      const [perfRes, trendRes] = await Promise.all([
+        reportsApi.getLeadsReport({ type: 'conversion-performance', ...commonParams }),
+        reportsApi.getLeadsReport({ type: 'conversion-trend', ...commonParams })
+      ])
+
+      if (perfRes.success) {
+        setConversionBySource(perfRes.data.bySource || [])
+        setConversionByAgent(perfRes.data.byAgent || [])
+        setTableData(perfRes.data.bySourceAndAgent || [])
+      }
+      if (trendRes.success) {
+        setTrendData(trendRes.data || [])
+      }
+    } catch (e) {
+      toast.error("Failed to load conversion data")
+    } finally {
+      setLoading(false)
+      setRefreshing(false)
+    }
+  }
+
+  useEffect(() => {
+    fetchMetadata()
+    fetchData()
+  }, [])
+
+  useEffect(() => {
+    fetchData()
+  }, [dateRange, selectedSources, selectedAgents])
+
   // Calculate overall metrics
-  const totalLeads = conversionBySource.reduce((sum, s) => sum + s.leads, 0)
-  const totalOpportunities = conversionBySource.reduce((sum, s) => sum + s.opportunities, 0)
-  const overallConversion = ((totalOpportunities / totalLeads) * 100).toFixed(1)
-  const bestSource = conversionBySource[0]
-  const bestAgent = conversionByAgent[0]
-  const lowestSegment = conversionBySource[conversionBySource.length - 1]
+  const stats = useMemo(() => {
+    const totalL = conversionBySource.reduce((sum, s) => sum + s.leads, 0)
+    const totalO = conversionBySource.reduce((sum, s) => sum + s.opportunities, 0)
+    const overall = totalL > 0 ? ((totalO / totalL) * 100).toFixed(1) : "0.0"
+    const bestSrc = conversionBySource.length > 0 ? [...conversionBySource].sort((a, b) => b.conversionRate - a.conversionRate)[0] : null
+    const bestAgt = conversionByAgent.length > 0 ? [...conversionByAgent].sort((a, b) => b.conversionRate - a.conversionRate)[0] : null
+    const worstSrc = conversionBySource.length > 0 ? [...conversionBySource].sort((a, b) => a.conversionRate - b.conversionRate)[0] : null
+
+    return { totalL, totalO, overall, bestSrc, bestAgt, worstSrc }
+  }, [conversionBySource, conversionByAgent])
 
   // KPI data
-  const kpiCards = [
+  const kpiCards = useMemo(() => [
     {
       label: "Overall Conversion",
-      value: `${overallConversion}%`,
+      value: `${stats.overall}%`,
       change: { value: 4.2, isPositive: true },
       icon: <Target size={20} className="text-blue-600" />,
       bgColor: "bg-blue-50",
@@ -116,53 +153,77 @@ export function ConversionRatioReport() {
     },
     {
       label: "Best Source",
-      value: bestSource.source,
-      subValue: `${bestSource.conversionRate}%`,
+      value: stats.bestSrc?.source || "N/A",
+      subValue: stats.bestSrc ? `${stats.bestSrc.conversionRate}%` : "0%",
       icon: <TrendingUp size={20} className="text-emerald-600" />,
       bgColor: "bg-emerald-50",
       borderColor: "border-emerald-100",
     },
     {
       label: "Best Agent",
-      value: bestAgent.agent.split(" ")[0],
-      subValue: `${bestAgent.conversionRate}%`,
+      value: stats.bestAgt?.agent?.split(" ")[0] || "N/A",
+      subValue: stats.bestAgt ? `${stats.bestAgt.conversionRate}%` : "0%",
       icon: <User size={20} className="text-violet-600" />,
       bgColor: "bg-violet-50",
       borderColor: "border-violet-100",
     },
     {
       label: "Lowest Segment",
-      value: lowestSegment.source,
-      subValue: `${lowestSegment.conversionRate}%`,
+      value: stats.worstSrc?.source || "N/A",
+      subValue: stats.worstSrc ? `${stats.worstSrc.conversionRate}%` : "0%",
       icon: <AlertTriangle size={20} className="text-amber-600" />,
       bgColor: "bg-amber-50",
       borderColor: "border-amber-100",
     },
-  ]
+  ], [stats])
 
   // Insights data
-  const insights = [
-    {
-      type: "success" as const,
-      title: "LinkedIn leads convert 1.8x better than Ads",
-      description: "Consider reallocating ad budget to LinkedIn campaigns for higher ROI.",
-    },
-    {
-      type: "success" as const,
-      title: "Sarah Johnson consistently outperforms team average",
-      description: "63.7% conversion rate. Schedule knowledge sharing session with the team.",
-    },
-    {
-      type: "warning" as const,
-      title: "Conversion dipped in Week 8 for Email leads",
-      description: "Review recent email campaigns and qualification criteria.",
-    },
-    {
-      type: "info" as const,
-      title: "LinkedIn leads convert 1.8x better than Ads",
-      description: "Consider reallocating ad budget to LinkedIn campaigns for higher ROI.",
-    },
-  ]
+  const insights = useMemo(() => {
+    const generated = []
+
+    if (stats.bestSrc) {
+      generated.push({
+        type: "success" as const,
+        title: `${stats.bestSrc.source} is your top performing source`,
+        description: `With a ${stats.bestSrc.conversionRate}% conversion rate, it outperforms the overall average of ${stats.overall}%.`,
+      })
+    }
+
+    if (stats.bestAgt) {
+      generated.push({
+        type: "success" as const,
+        title: `${stats.bestAgt.agent.split(' ')[0]} is leading in conversions`,
+        description: `${stats.bestAgt.agent} has successfully converted ${stats.bestAgt.opportunities} opportunities this period.`,
+      })
+    }
+
+    if (parseFloat(stats.overall) < 10 && stats.totalL > 5) {
+      generated.push({
+        type: "warning" as const,
+        title: "Low overall conversion rate",
+        description: "Your team is converting less than 10% of leads. Consider reviewing lead quality or sales pitch.",
+      })
+    }
+
+    if (stats.worstSrc && stats.worstSrc.conversionRate < 5 && stats.worstSrc.leads > 5) {
+      generated.push({
+        type: "warning" as const,
+        title: `Low ROI from ${stats.worstSrc.source}`,
+        description: `Conversion rate is only ${stats.worstSrc.conversionRate}%. Audit this source for lead quality.`,
+      })
+    }
+
+    // Default info if data is sparse
+    if (generated.length === 0) {
+      generated.push({
+        type: "info" as const,
+        title: "Waiting for more data",
+        description: "Insights will appear here once more leads are converted and historical data is collected.",
+      })
+    }
+
+    return generated
+  }, [stats])
 
   const getBarColor = (rate: number) => {
     if (rate >= 55) return "#10b981"
@@ -195,50 +256,7 @@ export function ConversionRatioReport() {
 
   return (
     <div className="min-h-screen bg-slate-50">
-      {/* Page Header */}
-      <div className="bg-white border-b border-slate-200 px-4 sm:px-6 py-4">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h1 className="text-xl sm:text-2xl font-semibold text-slate-900">
-              Conversion Ratio Analytics
-            </h1>
-            <p className="text-sm text-slate-500 mt-1">
-              Analyze Lead → Opportunity conversion by source, agent, and time
-            </p>
-          </div>
-          <div className="flex items-center gap-3">
-            {/* Saved Views Dropdown */}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors">
-                  <Bookmark size={16} />
-                  <span className="hidden sm:inline">{currentView}</span>
-                  <ChevronDown size={16} />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
-                {savedViews.map((view) => (
-                  <DropdownMenuItem
-                    key={view}
-                    onClick={() => setCurrentView(view)}
-                    className="cursor-pointer"
-                  >
-                    {view === currentView && <Check size={16} className="mr-2" />}
-                    {view !== currentView && <span className="mr-6" />}
-                    {view}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
 
-            {/* Export Button */}
-            <button className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 transition-colors">
-              <Download size={16} />
-              <span className="hidden sm:inline">Export</span>
-            </button>
-          </div>
-        </div>
-      </div>
 
       {/* Sticky Filter Bar - Desktop */}
       <div className="hidden md:block sticky top-0 z-30 bg-white border-b border-slate-200 px-6 py-3">
@@ -273,10 +291,11 @@ export function ConversionRatioReport() {
               <button className="flex items-center gap-2 px-3 py-2 text-sm text-slate-700 bg-slate-50 border border-slate-200 rounded-lg hover:bg-slate-100 transition-colors">
                 Source: {selectedSources.includes("All Sources") ? "All" : `${selectedSources.length} selected`}
                 <ChevronDown size={14} />
+                {refreshing && <Loader2 size={12} className="animate-spin ml-1 text-blue-500" />}
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-44">
-              {sources.map((source) => (
+            <DropdownMenuContent align="start" className="w-44 max-h-[300px] overflow-y-auto">
+              {sourceOptions.map((source) => (
                 <DropdownMenuItem
                   key={source}
                   onClick={(e) => {
@@ -305,23 +324,23 @@ export function ConversionRatioReport() {
                 <ChevronDown size={14} />
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-48">
-              {agents.map((agent) => (
+            <DropdownMenuContent align="start" className="w-48 max-h-[300px] overflow-y-auto">
+              {agentOptions.map((agent) => (
                 <DropdownMenuItem
-                  key={agent}
+                  key={agent.id}
                   onClick={(e) => {
                     e.preventDefault()
-                    toggleAgent(agent)
+                    toggleAgent(agent.id)
                   }}
                   className="cursor-pointer"
                 >
                   <div className={cn(
                     "w-4 h-4 mr-2 border rounded flex items-center justify-center",
-                    selectedAgents.includes(agent) ? "bg-blue-600 border-blue-600" : "border-slate-300"
+                    selectedAgents.includes(agent.id) ? "bg-blue-600 border-blue-600" : "border-slate-300"
                   )}>
-                    {selectedAgents.includes(agent) && <Check size={12} className="text-white" />}
+                    {selectedAgents.includes(agent.id) && <Check size={12} className="text-white" />}
                   </div>
-                  {agent}
+                  {agent.name}
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>
@@ -387,7 +406,7 @@ export function ConversionRatioReport() {
             <div className="mb-4">
               <label className="block text-sm font-medium text-slate-700 mb-2">Lead Sources</label>
               <div className="space-y-2">
-                {sources.map((source) => (
+                {sourceOptions.map((source) => (
                   <label key={source} className="flex items-center gap-2">
                     <input
                       type="checkbox"
@@ -405,15 +424,15 @@ export function ConversionRatioReport() {
             <div className="mb-6">
               <label className="block text-sm font-medium text-slate-700 mb-2">Sales Agents</label>
               <div className="space-y-2">
-                {agents.map((agent) => (
-                  <label key={agent} className="flex items-center gap-2">
+                {agentOptions.map((agent) => (
+                  <label key={agent.id} className="flex items-center gap-2">
                     <input
                       type="checkbox"
-                      checked={selectedAgents.includes(agent)}
-                      onChange={() => toggleAgent(agent)}
+                      checked={selectedAgents.includes(agent.id)}
+                      onChange={() => toggleAgent(agent.id)}
                       className="w-4 h-4 rounded border-slate-300 text-blue-600"
                     />
-                    <span className="text-sm text-slate-700">{agent}</span>
+                    <span className="text-sm text-slate-700">{agent.name}</span>
                   </label>
                 ))}
               </div>
@@ -431,278 +450,287 @@ export function ConversionRatioReport() {
 
       {/* Main Content */}
       <div className="p-4 sm:p-6 space-y-6">
-        {/* KPI Summary Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {kpiCards.map((kpi, index) => (
-            <div
-              key={index}
-              className={cn(
-                "p-4 rounded-xl border",
-                kpi.bgColor,
-                kpi.borderColor
-              )}
-            >
-              <div className="flex items-start justify-between">
-                <div>
-                  <p className="text-xs font-medium text-slate-500 uppercase tracking-wide mb-1">
-                    {kpi.label}
-                  </p>
-                  <p className="text-2xl font-bold text-slate-900">{kpi.value}</p>
-                  {kpi.subValue && (
-                    <p className="text-sm font-semibold text-slate-600 mt-0.5">{kpi.subValue}</p>
+        {loading ? (
+          <div className="flex flex-col items-center justify-center h-64 gap-3">
+            <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+            <p className="text-slate-500 text-sm font-medium">Analyzing conversion data...</p>
+          </div>
+        ) : (
+          <>
+            {/* KPI Summary Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {kpiCards.map((kpi, index) => (
+                <div
+                  key={index}
+                  className={cn(
+                    "p-4 rounded-xl border",
+                    kpi.bgColor,
+                    kpi.borderColor
                   )}
-                  {kpi.change && (
-                    <div className={cn(
-                      "flex items-center gap-1 mt-1 text-xs font-medium",
-                      kpi.change.isPositive ? "text-emerald-600" : "text-red-600"
-                    )}>
-                      {kpi.change.isPositive ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
-                      {kpi.change.value}% vs last period
-                    </div>
-                  )}
-                </div>
-                <div className="p-2 rounded-lg bg-white/80">
-                  {kpi.icon}
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* Primary Chart: Conversion by Source */}
-        <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-6">
-          <h3 className="text-base font-semibold text-slate-900 mb-1">Conversion by Source</h3>
-          <p className="text-sm text-slate-500 mb-6">Lead → Opportunity conversion percentage by lead source</p>
-
-          <div className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={conversionBySource} layout="vertical" margin={{ left: 20, right: 40 }}>
-                <CartesianGrid strokeDasharray="3 3" horizontal={true} vertical={false} stroke="#e2e8f0" />
-                <XAxis
-                  type="number"
-                  domain={[0, 100]}
-                  tickFormatter={(v) => `${v}%`}
-                  tick={{ fontSize: 12, fill: "#64748b" }}
-                  axisLine={{ stroke: "#e2e8f0" }}
-                />
-                <YAxis
-                  type="category"
-                  dataKey="source"
-                  tick={{ fontSize: 12, fill: "#334155" }}
-                  axisLine={false}
-                  tickLine={false}
-                  width={80}
-                />
-                <Tooltip
-                  formatter={(value: number) => [`${value}%`, "Conversion Rate"]}
-                  contentStyle={{
-                    backgroundColor: "#fff",
-                    border: "1px solid #e2e8f0",
-                    borderRadius: "8px",
-                    boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)",
-                  }}
-                />
-                <Bar dataKey="conversionRate" radius={[0, 4, 4, 0]} maxBarSize={32}>
-                  {conversionBySource.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={getBarColor(entry.conversionRate)} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-
-        {/* Secondary Charts Row */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Conversion by Agent (Horizontal Bar) */}
-          <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-6">
-            <h3 className="text-base font-semibold text-slate-900 mb-1">Conversion by Agent</h3>
-            <p className="text-sm text-slate-500 mb-6">Individual agent conversion performance</p>
-
-            <div className="h-64">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={conversionByAgent} layout="vertical" margin={{ left: 10, right: 40 }}>
-                  <CartesianGrid strokeDasharray="3 3" horizontal={true} vertical={false} stroke="#e2e8f0" />
-                  <XAxis
-                    type="number"
-                    domain={[0, 100]}
-                    tickFormatter={(v) => `${v}%`}
-                    tick={{ fontSize: 12, fill: "#64748b" }}
-                    axisLine={{ stroke: "#e2e8f0" }}
-                  />
-                  <YAxis
-                    type="category"
-                    dataKey="agent"
-                    tick={{ fontSize: 11, fill: "#334155" }}
-                    axisLine={false}
-                    tickLine={false}
-                    width={90}
-                  />
-                  <Tooltip
-                    formatter={(value: number) => [`${value}%`, "Conversion Rate"]}
-                    contentStyle={{
-                      backgroundColor: "#fff",
-                      border: "1px solid #e2e8f0",
-                      borderRadius: "8px",
-                      boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)",
-                    }}
-                  />
-                  <Bar dataKey="conversionRate" radius={[0, 4, 4, 0]} maxBarSize={28}>
-                    {conversionByAgent.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={getBarColor(entry.conversionRate)} />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-
-          {/* Conversion Trend Over Time (Line Chart) */}
-          <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-6">
-            <h3 className="text-base font-semibold text-slate-900 mb-1">Conversion Trend</h3>
-            <p className="text-sm text-slate-500 mb-6">Weekly conversion rate trend</p>
-
-            <div className="h-64">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={trendData} margin={{ left: 0, right: 20 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis
-                    dataKey="period"
-                    tick={{ fontSize: 11, fill: "#64748b" }}
-                    axisLine={{ stroke: "#e2e8f0" }}
-                  />
-                  <YAxis
-                    domain={[30, 50]}
-                    tickFormatter={(v) => `${v}%`}
-                    tick={{ fontSize: 12, fill: "#64748b" }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <Tooltip
-                    formatter={(value: number) => [`${value}%`, "Conversion Rate"]}
-                    contentStyle={{
-                      backgroundColor: "#fff",
-                      border: "1px solid #e2e8f0",
-                      borderRadius: "8px",
-                      boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)",
-                    }}
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="conversionRate"
-                    stroke="#3b82f6"
-                    strokeWidth={2}
-                    dot={{ fill: "#3b82f6", strokeWidth: 0, r: 4 }}
-                    activeDot={{ r: 6, fill: "#3b82f6" }}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-        </div>
-
-        {/* Insights Panel */}
-        <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-6">
-          <h3 className="text-base font-semibold text-slate-900 mb-4">Performance Insights</h3>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {insights.map((insight, index) => (
-              <div
-                key={index}
-                className={cn(
-                  "p-4 rounded-lg border",
-                  insight.type === "success" && "bg-emerald-50 border-emerald-100",
-                  insight.type === "warning" && "bg-amber-50 border-amber-100",
-                  insight.type === "info" && "bg-blue-50 border-blue-100"
-                )}
-              >
-                <div className="flex items-start gap-3">
-                  <div className={cn(
-                    "p-1.5 rounded-full",
-                    insight.type === "success" && "bg-emerald-100",
-                    insight.type === "warning" && "bg-amber-100",
-                    insight.type === "info" && "bg-blue-100"
-                  )}>
-                    {insight.type === "success" && <CheckCircle2 size={16} className="text-emerald-600" />}
-                    {insight.type === "warning" && <AlertTriangle size={16} className="text-amber-600" />}
-                    {insight.type === "info" && <Lightbulb size={16} className="text-blue-600" />}
-                  </div>
-                  <div>
-                    <p className={cn(
-                      "text-sm font-semibold",
-                      insight.type === "success" && "text-emerald-800",
-                      insight.type === "warning" && "text-amber-800",
-                      insight.type === "info" && "text-blue-800"
-                    )}>
-                      {insight.title}
-                    </p>
-                    <p className={cn(
-                      "text-xs mt-1",
-                      insight.type === "success" && "text-emerald-700",
-                      insight.type === "warning" && "text-amber-700",
-                      insight.type === "info" && "text-blue-700"
-                    )}>
-                      {insight.description}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Collapsible Data Table */}
-        <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-          <button
-            onClick={() => setTableExpanded(!tableExpanded)}
-            className="w-full flex items-center justify-between p-4 sm:p-6 hover:bg-slate-50 transition-colors"
-          >
-            <div>
-              <h3 className="text-base font-semibold text-slate-900 text-left">Detailed Performance Data</h3>
-              <p className="text-sm text-slate-500 text-left">View conversion breakdown by source and agent</p>
-            </div>
-            <div className="flex items-center gap-2 text-sm text-slate-500">
-              <span>{tableData.length} records</span>
-              {tableExpanded ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
-            </div>
-          </button>
-
-          {tableExpanded && (
-            <div className="border-t border-slate-200 overflow-x-auto">
-              <table className="w-full">
-                <thead className="bg-slate-50">
-                  <tr>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">Source</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">Agent</th>
-                    <th className="px-4 py-3 text-right text-xs font-semibold text-slate-600 uppercase tracking-wider">Leads</th>
-                    <th className="px-4 py-3 text-right text-xs font-semibold text-slate-600 uppercase tracking-wider">Opportunities</th>
-                    <th className="px-4 py-3 text-right text-xs font-semibold text-slate-600 uppercase tracking-wider">Conversion %</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {tableData.map((row, index) => (
-                    <tr key={index} className="hover:bg-slate-50">
-                      <td className="px-4 py-3 text-sm text-slate-900">{row.source}</td>
-                      <td className="px-4 py-3 text-sm text-slate-700">{row.agent}</td>
-                      <td className="px-4 py-3 text-sm text-slate-700 text-right">{row.leads.toLocaleString()}</td>
-                      <td className="px-4 py-3 text-sm text-slate-700 text-right">{row.opportunities.toLocaleString()}</td>
-                      <td className="px-4 py-3 text-right">
-                        <span className={cn(
-                          "text-sm font-semibold",
-                          row.conversionRate >= 55 ? "text-emerald-600" :
-                            row.conversionRate >= 45 ? "text-blue-600" :
-                              row.conversionRate >= 35 ? "text-amber-600" : "text-red-600"
+                >
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <p className="text-xs font-medium text-slate-500 uppercase tracking-wide mb-1">
+                        {kpi.label}
+                      </p>
+                      <p className="text-2xl font-bold text-slate-900">{kpi.value}</p>
+                      {kpi.subValue && (
+                        <p className="text-sm font-semibold text-slate-600 mt-0.5">{kpi.subValue}</p>
+                      )}
+                      {kpi.change && (
+                        <div className={cn(
+                          "flex items-center gap-1 mt-1 text-xs font-medium",
+                          kpi.change.isPositive ? "text-emerald-600" : "text-red-600"
                         )}>
-                          {row.conversionRate}%
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                          {kpi.change.isPositive ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
+                          {kpi.change.value}% vs last period
+                        </div>
+                      )}
+                    </div>
+                    <div className="p-2 rounded-lg bg-white/80">
+                      {kpi.icon}
+                    </div>
+                  </div>
+                </div>
+              ))}
             </div>
-          )}
-        </div>
+
+            {/* Primary Chart: Conversion by Source */}
+            <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-6">
+              <h3 className="text-base font-semibold text-slate-900 mb-1">Conversion by Source</h3>
+              <p className="text-sm text-slate-500 mb-6">Lead → Opportunity conversion percentage by lead source</p>
+
+              <div className="h-72">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={conversionBySource} layout="vertical" margin={{ left: 20, right: 40 }}>
+                    <CartesianGrid strokeDasharray="3 3" horizontal={true} vertical={false} stroke="#e2e8f0" />
+                    <XAxis
+                      type="number"
+                      domain={[0, 100]}
+                      tickFormatter={(v) => `${v}%`}
+                      tick={{ fontSize: 12, fill: "#64748b" }}
+                      axisLine={{ stroke: "#e2e8f0" }}
+                    />
+                    <YAxis
+                      type="category"
+                      dataKey="source"
+                      tick={{ fontSize: 12, fill: "#334155" }}
+                      axisLine={false}
+                      tickLine={false}
+                      width={80}
+                    />
+                    <Tooltip
+                      formatter={(value: number) => [`${value}%`, "Conversion Rate"]}
+                      contentStyle={{
+                        backgroundColor: "#fff",
+                        border: "1px solid #e2e8f0",
+                        borderRadius: "8px",
+                        boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)",
+                      }}
+                    />
+                    <Bar dataKey="conversionRate" radius={[0, 4, 4, 0]} maxBarSize={32}>
+                      {conversionBySource.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={getBarColor(entry.conversionRate)} />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+
+            {/* Secondary Charts Row */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* Conversion by Agent (Horizontal Bar) */}
+              <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-6">
+                <h3 className="text-base font-semibold text-slate-900 mb-1">Conversion by Agent</h3>
+                <p className="text-sm text-slate-500 mb-6">Individual agent conversion performance</p>
+
+                <div className="h-64">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={conversionByAgent} layout="vertical" margin={{ left: 10, right: 40 }}>
+                      <CartesianGrid strokeDasharray="3 3" horizontal={true} vertical={false} stroke="#e2e8f0" />
+                      <XAxis
+                        type="number"
+                        domain={[0, 100]}
+                        tickFormatter={(v) => `${v}%`}
+                        tick={{ fontSize: 12, fill: "#64748b" }}
+                        axisLine={{ stroke: "#e2e8f0" }}
+                      />
+                      <YAxis
+                        type="category"
+                        dataKey="agent"
+                        tick={{ fontSize: 11, fill: "#334155" }}
+                        axisLine={false}
+                        tickLine={false}
+                        width={90}
+                      />
+                      <Tooltip
+                        formatter={(value: number) => [`${value}%`, "Conversion Rate"]}
+                        contentStyle={{
+                          backgroundColor: "#fff",
+                          border: "1px solid #e2e8f0",
+                          borderRadius: "8px",
+                          boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)",
+                        }}
+                      />
+                      <Bar dataKey="conversionRate" radius={[0, 4, 4, 0]} maxBarSize={28}>
+                        {conversionByAgent.map((entry, index) => (
+                          <Cell key={`cell-${index}`} fill={getBarColor(entry.conversionRate)} />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+
+              {/* Conversion Trend Over Time (Line Chart) */}
+              <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-6">
+                <h3 className="text-base font-semibold text-slate-900 mb-1">Conversion Trend</h3>
+                <p className="text-sm text-slate-500 mb-6">Weekly conversion rate trend</p>
+
+                <div className="h-64">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart data={trendData} margin={{ left: 0, right: 20 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                      <XAxis
+                        dataKey="period"
+                        tick={{ fontSize: 11, fill: "#64748b" }}
+                        axisLine={{ stroke: "#e2e8f0" }}
+                      />
+                      <YAxis
+                        domain={[30, 50]}
+                        tickFormatter={(v) => `${v}%`}
+                        tick={{ fontSize: 12, fill: "#64748b" }}
+                        axisLine={false}
+                        tickLine={false}
+                      />
+                      <Tooltip
+                        formatter={(value: number) => [`${value}%`, "Conversion Rate"]}
+                        contentStyle={{
+                          backgroundColor: "#fff",
+                          border: "1px solid #e2e8f0",
+                          borderRadius: "8px",
+                          boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)",
+                        }}
+                      />
+                      <Line
+                        type="monotone"
+                        dataKey="conversionRate"
+                        stroke="#3b82f6"
+                        strokeWidth={2}
+                        dot={{ fill: "#3b82f6", strokeWidth: 0, r: 4 }}
+                        activeDot={{ r: 6, fill: "#3b82f6" }}
+                      />
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            </div>
+
+            {/* Insights Panel */}
+            <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-6">
+              <h3 className="text-base font-semibold text-slate-900 mb-4">Performance Insights</h3>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {insights.map((insight, index) => (
+                  <div
+                    key={index}
+                    className={cn(
+                      "p-4 rounded-lg border",
+                      insight.type === "success" && "bg-emerald-50 border-emerald-100",
+                      insight.type === "warning" && "bg-amber-50 border-amber-100",
+                      insight.type === "info" && "bg-blue-50 border-blue-100"
+                    )}
+                  >
+                    <div className="flex items-start gap-3">
+                      <div className={cn(
+                        "p-1.5 rounded-full",
+                        insight.type === "success" && "bg-emerald-100",
+                        insight.type === "warning" && "bg-amber-100",
+                        insight.type === "info" && "bg-blue-100"
+                      )}>
+                        {insight.type === "success" && <CheckCircle2 size={16} className="text-emerald-600" />}
+                        {insight.type === "warning" && <AlertTriangle size={16} className="text-amber-600" />}
+                        {insight.type === "info" && <Lightbulb size={16} className="text-blue-600" />}
+                      </div>
+                      <div>
+                        <p className={cn(
+                          "text-sm font-semibold",
+                          insight.type === "success" && "text-emerald-800",
+                          insight.type === "warning" && "text-amber-800",
+                          insight.type === "info" && "text-blue-800"
+                        )}>
+                          {insight.title}
+                        </p>
+                        <p className={cn(
+                          "text-xs mt-1",
+                          insight.type === "success" && "text-emerald-700",
+                          insight.type === "warning" && "text-amber-700",
+                          insight.type === "info" && "text-blue-700"
+                        )}>
+                          {insight.description}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Collapsible Data Table */}
+            <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+              <button
+                onClick={() => setTableExpanded(!tableExpanded)}
+                className="w-full flex items-center justify-between p-4 sm:p-6 hover:bg-slate-50 transition-colors"
+              >
+                <div>
+                  <h3 className="text-base font-semibold text-slate-900 text-left">Detailed Performance Data</h3>
+                  <p className="text-sm text-slate-500 text-left">View conversion breakdown by source and agent</p>
+                </div>
+                <div className="flex items-center gap-2 text-sm text-slate-500">
+                  <span>{tableData.length} records</span>
+                  {tableExpanded ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
+                </div>
+              </button>
+
+              {tableExpanded && (
+                <div className="border-t border-slate-200 overflow-x-auto">
+                  <table className="w-full">
+                    <thead className="bg-slate-50">
+                      <tr>
+                        <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">Source</th>
+                        <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">Agent</th>
+                        <th className="px-4 py-3 text-right text-xs font-semibold text-slate-600 uppercase tracking-wider">Leads</th>
+                        <th className="px-4 py-3 text-right text-xs font-semibold text-slate-600 uppercase tracking-wider">Opportunities</th>
+                        <th className="px-4 py-3 text-right text-xs font-semibold text-slate-600 uppercase tracking-wider">Conversion %</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {tableData.map((row: any, index: number) => (
+                        <tr key={index} className="hover:bg-slate-50">
+                          <td className="px-4 py-3 text-sm text-slate-900 font-medium">{row.source || "Unknown"}</td>
+                          <td className="px-4 py-3 text-sm text-slate-700">{row.agent}</td>
+                          <td className="px-4 py-3 text-sm text-slate-700 text-right">{row.leads.toLocaleString()}</td>
+                          <td className="px-4 py-3 text-sm text-slate-700 text-right">{row.opportunities.toLocaleString()}</td>
+                          <td className="px-4 py-3 text-right">
+                            <span className={cn(
+                              "text-sm font-semibold",
+                              row.conversionRate >= 50 ? "text-emerald-600" :
+                                row.conversionRate >= 30 ? "text-blue-600" :
+                                  row.conversionRate >= 15 ? "text-amber-600" : "text-red-600"
+                            )}>
+                              {row.conversionRate}%
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </>
+        )}
       </div>
     </div>
   )

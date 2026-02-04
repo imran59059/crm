@@ -87,6 +87,7 @@ export function LeadsView() {
         status: "",
         remarks: "",
     })
+    const [targetConvertedStatus, setTargetConvertedStatus] = useState<string | null>(null)
 
     useEffect(() => {
         fetchLeads()
@@ -178,12 +179,27 @@ export function LeadsView() {
         }
     }
 
-    const handleUpdateStatus = async (leadId: string, newStatus: string, remarks?: string) => {
-        if (!remarks && (newStatus === "disqualified" || newStatus === "lost")) {
+    const handleUpdateStatus = async (leadId: string, newStatusValue: string, remarks?: string) => {
+        const targetStatus = statuses.find(s => s.value === newStatusValue)
+        const isTerminalLost = targetStatus?.category === 'DISQUALIFIED' || targetStatus?.category === 'UNQUALIFIED'
+        const isConverted = targetStatus?.category === 'CONVERTED'
+
+        // If status category is CONVERTED, trigger the full conversion flow
+        if (isConverted) {
+            const lead = leads.find(l => l.id === leadId)
+            if (lead) {
+                setSelectedLead(lead)
+                setTargetConvertedStatus(newStatusValue)
+                setShowConvertDialog(true)
+                return
+            }
+        }
+
+        if (!remarks && isTerminalLost) {
             setDisqualificationModal({
                 isOpen: true,
                 leadIds: [leadId],
-                status: newStatus,
+                status: targetStatus?.label || newStatusValue,
                 remarks: "",
             })
             return
@@ -191,12 +207,12 @@ export function LeadsView() {
 
         try {
             setUpdatingLeadId(leadId)
-            await leadsApi.updateStatus(leadId, newStatus, remarks)
+            await leadsApi.updateStatus(leadId, newStatusValue, remarks)
             toast.success("Lead status updated")
 
             // Optimistic local update
             setLeads(prev => prev.map(lead =>
-                lead.id === leadId ? { ...lead, status: newStatus as any } : lead
+                lead.id === leadId ? { ...lead, status: newStatusValue as any } : lead
             ))
             setDisqualificationModal(prev => ({ ...prev, isOpen: false }))
         } catch (error) {
@@ -213,10 +229,12 @@ export function LeadsView() {
         try {
             await leadsApi.convert(selectedLead.id, {
                 conversion_note: "Lead converted to contact",
+                status: targetConvertedStatus || undefined
             })
             toast.success("Lead converted successfully")
             setShowConvertDialog(false)
             setSelectedLead(null)
+            setTargetConvertedStatus(null)
             fetchLeads()
         } catch (error) {
             toast.error("Failed to convert lead")
@@ -309,14 +327,17 @@ export function LeadsView() {
         }
     }
 
-    const handleBulkStatusUpdate = async (newStatus: string, remarks?: string) => {
+    const handleBulkStatusUpdate = async (newStatusValue: string, remarks?: string) => {
         if (selectedLeads.size === 0) return
 
-        if (!remarks && (newStatus === "disqualified" || newStatus === "lost")) {
+        const targetStatus = statuses.find(s => s.value === newStatusValue)
+        const isTerminalLost = targetStatus?.category === 'DISQUALIFIED' || targetStatus?.category === 'UNQUALIFIED'
+
+        if (!remarks && isTerminalLost) {
             setDisqualificationModal({
                 isOpen: true,
                 leadIds: Array.from(selectedLeads),
-                status: newStatus,
+                status: targetStatus?.label || newStatusValue,
                 remarks: "",
             })
             return
@@ -324,7 +345,7 @@ export function LeadsView() {
 
         try {
             setIsBulkLoading(true)
-            await leadsApi.bulkUpdateStatus(Array.from(selectedLeads), newStatus, remarks)
+            await leadsApi.bulkUpdateStatus(Array.from(selectedLeads), newStatusValue, remarks)
             toast.success(`Successfully updated ${selectedLeads.size} leads`)
             setSelectedLeads(new Set())
             fetchLeads()
@@ -590,9 +611,14 @@ export function LeadsView() {
                                                     key={status.id}
                                                     onClick={() => handleBulkStatusUpdate(status.value)}
                                                 >
-                                                    <div className="flex items-center gap-2">
-                                                        <div className="w-2 h-2 rounded-full" style={{ backgroundColor: status.color }} />
-                                                        {status.label}
+                                                    <div className="flex items-center gap-2 w-full justify-between">
+                                                        <div className="flex items-center gap-2">
+                                                            <div className="w-2 h-2 rounded-full" style={{ backgroundColor: status.color }} />
+                                                            {status.label}
+                                                        </div>
+                                                        {status.category === 'CONVERTED' && (
+                                                            <UserCheck className="h-3.5 w-3.5 text-emerald-600" />
+                                                        )}
                                                     </div>
                                                 </DropdownMenuItem>
                                             ))}
@@ -717,10 +743,11 @@ export function LeadsView() {
                     <tbody className="divide-y divide-border">
                         {filteredLeads.map((lead) => {
                             const statusObj = statuses.find(s => s.value === lead.status)
-                            const statusLabel = lead.status === "converted" ? "Converted" : (statusObj?.label || lead.status)
-                            // Use statusObj.color or generate a class if hex
-                            const statusStyle = lead.status === "converted"
-                                ? "bg-blue-100 text-blue-800 border-blue-200"
+                            const isConverted = statusObj?.category === 'CONVERTED' || lead.status === 'converted'
+                            const statusLabel = statusObj?.label || lead.status
+
+                            const statusStyle = isConverted
+                                ? "bg-emerald-100 text-emerald-800 border-emerald-200"
                                 : statusObj ? { backgroundColor: `${statusObj.color}15`, color: statusObj.color, borderColor: `${statusObj.color}30` }
                                     : undefined
 
@@ -761,7 +788,7 @@ export function LeadsView() {
                                         </div>
                                     </td>
                                     <td className="px-4 py-3">
-                                        {lead.status === "converted" ? (
+                                        {isConverted ? (
                                             <Badge
                                                 variant="outline"
                                                 onClick={(e) => e.stopPropagation()}
@@ -798,24 +825,17 @@ export function LeadsView() {
                                                             onClick={() => handleUpdateStatus(lead.id, status.value)}
                                                             disabled={lead.status === status.value}
                                                         >
-                                                            <div className="flex items-center gap-2">
-                                                                <div className="w-2 h-2 rounded-full" style={{ backgroundColor: status.color }} />
-                                                                {status.label}
+                                                            <div className="flex items-center gap-2 w-full justify-between">
+                                                                <div className="flex items-center gap-2">
+                                                                    <div className="w-2 h-2 rounded-full" style={{ backgroundColor: status.color }} />
+                                                                    {status.label}
+                                                                </div>
+                                                                {status.category === 'CONVERTED' && (
+                                                                    <UserCheck className="h-3.5 w-3.5 text-emerald-600" />
+                                                                )}
                                                             </div>
                                                         </DropdownMenuItem>
                                                     ))}
-                                                    <DropdownMenuSeparator />
-                                                    <DropdownMenuItem
-                                                        onClick={() => {
-                                                            setSelectedLead(lead)
-                                                            setShowConvertDialog(true)
-                                                        }}
-                                                    >
-                                                        <div className="flex items-center gap-2">
-                                                            <UserCheck className="h-3.5 w-3.5" />
-                                                            Convert to Contact
-                                                        </div>
-                                                    </DropdownMenuItem>
                                                 </DropdownMenuContent>
                                             </DropdownMenu>
                                         )}
@@ -870,16 +890,6 @@ export function LeadsView() {
                                                     </Button>
                                                 </DropdownMenuTrigger>
                                                 <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-                                                    <DropdownMenuItem
-                                                        onClick={() => {
-                                                            setSelectedLead(lead)
-                                                            setShowConvertDialog(true)
-                                                        }}
-                                                        disabled={lead.status === "converted"}
-                                                    >
-                                                        <UserCheck className="h-4 w-4 mr-2" />
-                                                        Convert to Contact
-                                                    </DropdownMenuItem>
                                                     <DropdownMenuItem>
                                                         <Edit2 className="h-4 w-4 mr-2" />
                                                         Edit Lead
@@ -911,9 +921,10 @@ export function LeadsView() {
                 <div className="space-y-3">
                     {filteredLeads.map((lead) => {
                         const statusObj = statuses.find(s => s.value === lead.status)
-                        const statusLabel = lead.status === "converted" ? "Converted" : (statusObj?.label || lead.status)
-                        const statusStyle = lead.status === "converted"
-                            ? "bg-blue-100 text-blue-800 border-blue-200"
+                        const isConverted = statusObj?.category === 'CONVERTED' || lead.status === 'converted'
+                        const statusLabel = statusObj?.label || lead.status
+                        const statusStyle = isConverted
+                            ? "bg-emerald-100 text-emerald-800 border-emerald-200"
                             : statusObj ? { backgroundColor: `${statusObj.color}15`, color: statusObj.color, borderColor: `${statusObj.color}30` }
                                 : DEFAULT_STATUS_COLOR
 
@@ -951,14 +962,9 @@ export function LeadsView() {
                                             <DropdownMenuItem
                                                 onClick={() => {
                                                     setSelectedLead(lead)
-                                                    setShowConvertDialog(true)
+                                                    setShowCreateDialog(true)
                                                 }}
-                                                disabled={lead.status === "converted"}
                                             >
-                                                <UserCheck className="h-4 w-4 mr-2" />
-                                                Convert to Contact
-                                            </DropdownMenuItem>
-                                            <DropdownMenuItem>
                                                 <Edit2 className="h-4 w-4 mr-2" />
                                                 Edit Lead
                                             </DropdownMenuItem>
@@ -991,7 +997,7 @@ export function LeadsView() {
 
                                 {/* Status and Source */}
                                 <div className="flex items-center gap-2 flex-wrap">
-                                    {lead.status === "converted" ? (
+                                    {isConverted ? (
                                         <Badge
                                             variant="outline"
                                             className={cn(
@@ -1027,24 +1033,17 @@ export function LeadsView() {
                                                         onClick={() => handleUpdateStatus(lead.id, status.value)}
                                                         disabled={lead.status === status.value}
                                                     >
-                                                        <div className="flex items-center gap-2">
-                                                            <div className="w-2 h-2 rounded-full" style={{ backgroundColor: status.color }} />
-                                                            {status.label}
+                                                        <div className="flex items-center gap-2 w-full justify-between">
+                                                            <div className="flex items-center gap-2">
+                                                                <div className="w-2 h-2 rounded-full" style={{ backgroundColor: status.color }} />
+                                                                {status.label}
+                                                            </div>
+                                                            {status.category === 'CONVERTED' && (
+                                                                <UserCheck className="h-3.5 w-3.5 text-emerald-600" />
+                                                            )}
                                                         </div>
                                                     </DropdownMenuItem>
                                                 ))}
-                                                <DropdownMenuSeparator />
-                                                <DropdownMenuItem
-                                                    onClick={() => {
-                                                        setSelectedLead(lead)
-                                                        setShowConvertDialog(true)
-                                                    }}
-                                                >
-                                                    <div className="flex items-center gap-2">
-                                                        <UserCheck className="h-3.5 w-3.5" />
-                                                        Convert to Contact
-                                                    </div>
-                                                </DropdownMenuItem>
                                             </DropdownMenuContent>
                                         </DropdownMenu>
                                     )}
@@ -1475,6 +1474,7 @@ export function LeadsView() {
                     currentIndex={selectedLeadIndex}
                     onNavigate={handleNavigateLead}
                     onUpdate={fetchLeads}
+                    onConvert={() => setShowConvertDialog(true)}
                 />
             )}
         </div>

@@ -14,9 +14,10 @@ interface LeadDetailsProps {
     currentIndex: number
     onNavigate: (index: number) => void
     onUpdate?: () => void
+    onConvert?: () => void
 }
 
-export function LeadDetails({ lead, onClose, allLeads, currentIndex, onNavigate, onUpdate }: LeadDetailsProps) {
+export function LeadDetails({ lead, onClose, allLeads, currentIndex, onNavigate, onUpdate, onConvert }: LeadDetailsProps) {
     const [activeTab, setActiveTab] = useState("overview")
     const [expandedSections, setExpandedSections] = useState<string[]>(["information"])
 
@@ -103,7 +104,12 @@ export function LeadDetails({ lead, onClose, allLeads, currentIndex, onNavigate,
 
                     {/* Actions */}
                     <div className="flex items-center gap-1">
-                        <button className="p-2 hover:bg-muted rounded-lg transition-colors text-muted-foreground" title="Convert">
+                        <button
+                            className="p-2 hover:bg-muted rounded-lg transition-colors text-muted-foreground disabled:opacity-30"
+                            title="Convert to Contact"
+                            onClick={onConvert}
+                            disabled={lead.status === 'converted'}
+                        >
                             <UserCheck size={20} />
                         </button>
                         <button className="p-2 hover:bg-muted rounded-lg transition-colors text-muted-foreground" title="More">

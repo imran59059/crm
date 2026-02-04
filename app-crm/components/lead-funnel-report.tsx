@@ -130,9 +130,18 @@ export function LeadFunnelReport() {
         status: status,
         ...getDateParams(dateRange)
       }
-      const res = await reportsApi.getLeadsReport(params)
-      if (res.success && res.data.stages) {
-        setFunnelStages(res.data.stages)
+
+      const [funnelRes, trendRes] = await Promise.all([
+        reportsApi.getLeadsReport(params),
+        reportsApi.getLeadsReport({ ...params, type: 'funnel-trend' })
+      ])
+
+      if (funnelRes.success && funnelRes.data.stages) {
+        setFunnelStages(funnelRes.data.stages)
+      }
+
+      if (trendRes.success && trendRes.data) {
+        setTrendData(trendRes.data)
       }
     } catch (e) {
       toast.error("Failed to load funnel data")
@@ -142,11 +151,41 @@ export function LeadFunnelReport() {
     }
   }
 
+  const formatDuration = (days: number | string | null) => {
+    if (days === null || days === "N/A" || isNaN(Number(days))) return "—";
+    const totalSeconds = Math.round(Number(days) * 24 * 60 * 60);
+    if (totalSeconds < 1) return "< 1s";
+
+    const d = Math.floor(totalSeconds / (24 * 3600));
+    const h = Math.floor((totalSeconds % (24 * 3600)) / 3600);
+    const m = Math.floor((totalSeconds % 3600) / 60);
+    const s = totalSeconds % 60;
+
+    const parts = [];
+    if (d > 0) parts.push(`${d}d`);
+    if (h > 0) parts.push(`${h}h`);
+    if (m > 0) parts.push(`${m}m`);
+    if (d === 0 && h === 0 && m === 0 && s > 0) parts.push(`${s}s`);
+
+    return parts.join(" ") || "—";
+  }
+
   // Calculate KPIs
   const totalLeads = useMemo(() => funnelStages[0]?.count || 0, [funnelStages])
-  const qualifiedLeads = useMemo(() => funnelStages.find((s: any) => s.id === "qualified" || s.id === "converted" || s.id === "won")?.count || 0, [funnelStages])
-  const disqualifiedLeads = useMemo(() => funnelStages.find((s: any) => s.id === "disqualified" || s.id === "lost")?.count || 0, [funnelStages])
+
+  // Total Qualified: WORKING + CONVERTED categories
+  const qualifiedLeads = useMemo(() => {
+    // Actually, in a funnel, everyone who REACHED 'Working' is qualified.
+    // Let's find the count of the first stage with category WORKING or CONVERTED
+    const firstQualifiedStage = funnelStages.find(s => s.category === 'WORKING' || s.category === 'CONVERTED')
+    return firstQualifiedStage ? firstQualifiedStage.count : 0
+  }, [funnelStages])
+
+  const wonLeads = useMemo(() => funnelStages.find((s: any) => s.is_won)?.count || 0, [funnelStages])
+  const disqualifiedLeads = useMemo(() => funnelStages.find((s: any) => s.is_lost)?.count || 0, [funnelStages])
+
   const qualificationRate = useMemo(() => totalLeads > 0 ? ((qualifiedLeads / totalLeads) * 100).toFixed(1) : "0.0", [totalLeads, qualifiedLeads])
+  const conversionRate = useMemo(() => totalLeads > 0 ? ((wonLeads / totalLeads) * 100).toFixed(1) : "0.0", [totalLeads, wonLeads])
   const disqualificationRate = useMemo(() => totalLeads > 0 ? ((disqualifiedLeads / totalLeads) * 100).toFixed(1) : "0.0", [totalLeads, disqualifiedLeads])
 
   // Derive Table Data and Drops
@@ -214,18 +253,18 @@ export function LeadFunnelReport() {
     }
 
     // 3. Overall Health
-    if (parseFloat(qualificationRate) > 40) {
+    if (parseFloat(conversionRate) > 20) {
       generated.push({
         type: "success",
-        title: "Healthy funnel qualification rate",
-        description: `Your overall qualification rate of ${qualificationRate}% is above target benchmarks.`,
+        title: "Healthy funnel conversion rate",
+        description: `Your overall conversion rate of ${conversionRate}% is above target benchmarks.`,
       })
-    } else if (parseFloat(qualificationRate) < 15 && totalLeads > 10) {
+    } else if (parseFloat(conversionRate) < 5 && totalLeads > 10) {
       generated.push({
         type: "warning",
-        title: "Low qualification rate detected",
-        description: `Only ${qualificationRate}% of leads are qualifying. You may need to revisit your lead sources or scoring.`,
-        action: "Audit lead sources"
+        title: "Low conversion rate detected",
+        description: `Only ${conversionRate}% of leads are winning. Highly consider reviewing your sales follow-up process.`,
+        action: "Audit sales process"
       })
     }
 
@@ -474,12 +513,12 @@ export function LeadFunnelReport() {
                 </div>
               </div>
 
-              {/* Qualification Rate */}
+              {/* Conversion Rate */}
               <div className="bg-white rounded-lg border border-slate-200 p-4">
                 <div className="flex items-start justify-between">
                   <div>
-                    <p className="text-sm text-slate-500">Qualification Rate</p>
-                    <p className="text-2xl font-semibold text-slate-900 mt-1">{qualificationRate}%</p>
+                    <p className="text-sm text-slate-500">Won / Conversion Rate</p>
+                    <p className="text-2xl font-semibold text-slate-900 mt-1">{conversionRate}%</p>
                     <div className="flex items-center gap-1 mt-2">
                       <TrendingUp size={14} className="text-emerald-500" />
                       <span className="text-xs text-emerald-600 font-medium">+2.1%</span>
@@ -527,65 +566,66 @@ export function LeadFunnelReport() {
               </div>
             </div>
 
-            {/* Primary Visualization - Lead Lifecycle Funnel */}
             <div className="bg-white rounded-lg border border-slate-200 p-5">
               <h3 className="text-base font-semibold text-slate-900 mb-6">Lead Lifecycle Funnel</h3>
 
               <div className="flex flex-col items-center space-y-1">
-                {[...funnelStages].sort((a, b) => b.count - a.count).map((stage, index, sortedArr) => {
-                  const maxCountVal = sortedArr[0]?.count || 1
-                  const nextStage = index < sortedArr.length - 1 ? sortedArr[index + 1] : null
-                  const dropOff = nextStage
-                    ? (stage.count > 0 ? (((stage.count - nextStage.count) / stage.count) * 100).toFixed(1) : "0.0")
-                    : null
+                {funnelStages
+                  .filter(s => !s.is_lost) // Don't show 'Lost' in the middle of the funnel flow
+                  .map((stage, index, sortedArr) => {
+                    const maxCountVal = sortedArr[0]?.count || 1
+                    const nextStage = index < sortedArr.length - 1 ? sortedArr[index + 1] : null
+                    const dropOff = nextStage
+                      ? (stage.count > 0 ? (((stage.count - nextStage.count) / stage.count) * 100).toFixed(1) : "0.0")
+                      : null
 
-                  return (
-                    <div key={stage.id} className="w-full max-w-3xl">
-                      {/* Stage bar */}
-                      <div className="flex items-center gap-4">
-                        <div className="w-24 md:w-32 shrink-0 text-right">
-                          <p className="text-sm font-medium text-slate-700">{stage.label}</p>
-                        </div>
-                        <div className="flex-1 flex justify-center">
-                          <div
-                            className="h-14 md:h-16 rounded-lg transition-all duration-500 flex items-center justify-center relative overflow-hidden"
-                            style={{
-                              width: `${Math.max((stage.count / maxCountVal) * 100, 5)}%`,
-                              backgroundColor: stage.color,
-                              minWidth: stage.count > 0 ? "60px" : "40px"
-                            }}
-                          >
-                            <span className="text-white text-sm md:text-base font-semibold z-10">
-                              {stage.count.toLocaleString()}
-                            </span>
+                    return (
+                      <div key={stage.id} className="w-full max-w-3xl">
+                        {/* Stage bar */}
+                        <div className="flex items-center gap-4">
+                          <div className="w-24 md:w-32 shrink-0 text-right">
+                            <p className="text-sm font-medium text-slate-700">{stage.label}</p>
+                          </div>
+                          <div className="flex-1 flex justify-center">
+                            <div
+                              className="h-14 md:h-16 rounded-lg transition-all duration-500 flex items-center justify-center relative overflow-hidden"
+                              style={{
+                                width: `${Math.max((stage.count / maxCountVal) * 100, 5)}%`,
+                                backgroundColor: stage.color,
+                                minWidth: stage.count > 0 ? "60px" : "40px"
+                              }}
+                            >
+                              <span className="text-white text-sm md:text-base font-semibold z-10">
+                                {stage.count.toLocaleString()}
+                              </span>
+                            </div>
+                          </div>
+                          <div className="w-20 md:w-24 shrink-0">
+                            <p className="text-sm font-semibold text-slate-700">
+                              {((stage.count / maxCountVal) * 100).toFixed(1)}%
+                            </p>
+                            <p className="text-xs text-slate-400">of total</p>
                           </div>
                         </div>
-                        <div className="w-20 md:w-24 shrink-0">
-                          <p className="text-sm font-semibold text-slate-700">
-                            {((stage.count / maxCountVal) * 100).toFixed(1)}%
-                          </p>
-                          <p className="text-xs text-slate-400">of total</p>
-                        </div>
+
+                        {/* Drop-off indicator (Shown below the bar) */}
+                        {nextStage && (
+                          <div className="flex items-center justify-center py-2">
+                            <div className="flex items-center gap-2 px-3 py-1 bg-slate-50 rounded-full">
+                              <ArrowDown size={12} className="text-slate-400" />
+                              <span className={cn(
+                                "text-xs font-medium",
+                                Number(dropOff) > 100 ? "text-red-500" : (Number(dropOff) > 0 ? "text-amber-500" : "text-slate-400")
+                              )}>
+                                {dropOff}%
+                              </span>
+                              <span className="text-xs text-slate-400">drop-off</span>
+                            </div>
+                          </div>
+                        )}
                       </div>
-
-                      {/* Drop-off indicator (Shown below the bar) */}
-                      {nextStage && (
-                        <div className="flex items-center justify-center py-2">
-                          <div className="flex items-center gap-2 px-3 py-1 bg-slate-50 rounded-full">
-                            <ArrowDown size={12} className="text-slate-400" />
-                            <span className={cn(
-                              "text-xs font-medium",
-                              Number(dropOff) > 100 ? "text-red-500" : (Number(dropOff) > 0 ? "text-amber-500" : "text-slate-400")
-                            )}>
-                              {dropOff}%
-                            </span>
-                            <span className="text-xs text-slate-400">drop-off</span>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )
-                })}
+                    )
+                  })}
               </div>
 
               {/* Funnel Summary */}
@@ -634,7 +674,7 @@ export function LeadFunnelReport() {
                       <YAxis tick={{ fontSize: 12 }} />
                       <Tooltip contentStyle={{ borderRadius: 8, border: "1px solid #e2e8f0" }} />
                       <Legend />
-                      {funnelStages.slice(0, 4).map((stage: any) => (
+                      {funnelStages.map((stage: any) => (
                         <Area
                           key={stage.id}
                           type="monotone"
@@ -729,7 +769,9 @@ export function LeadFunnelReport() {
                                 {row.dropOff > 0 ? `${row.dropOff}%` : "—"}
                               </span>
                             </td>
-                            <td className="px-5 py-4 text-sm text-slate-600 text-right">{row.avgTime}</td>
+                            <td className="px-5 py-4 text-sm text-slate-600 text-right font-medium">
+                              {formatDuration(row.avgTime)}
+                            </td>
                           </tr>
                         ))}
                       </tbody>
@@ -760,7 +802,7 @@ export function LeadFunnelReport() {
                           </div>
                           <div>
                             <p className="text-slate-400">Avg Time</p>
-                            <p className="font-medium text-slate-700">{row.avgTime}</p>
+                            <p className="font-medium text-slate-700">{formatDuration(row.avgTime)}</p>
                           </div>
                         </div>
                       </div>

@@ -320,7 +320,7 @@ const convertLead = async (req, res, next) => {
     try {
         const { id: lead_id } = req.params;
         const { tenant_id, id: user_id } = req.user;
-        const { create_deal, list_id, conversion_note } = req.body;
+        const { create_deal, list_id, conversion_note, status: custom_status } = req.body;
 
         await client.query('BEGIN');
 
@@ -375,9 +375,9 @@ const convertLead = async (req, res, next) => {
 
         // 4. Update Lead
         await client.query(
-            `UPDATE leads SET status = 'converted', updated_at = CURRENT_TIMESTAMP
-       WHERE id = $1`,
-            [lead_id]
+            `UPDATE leads SET status = $1, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $2`,
+            [custom_status || 'converted', lead_id]
         );
 
         // 5. Add to list if provided

@@ -59,6 +59,7 @@ export interface ConvertLeadInput {
     create_deal?: boolean
     list_id?: string
     conversion_note?: string
+    status?: string
 }
 
 export interface LeadsResponse {

@@ -16,8 +16,23 @@ SET standard_conforming_strings = on;
 SELECT pg_catalog.set_config('search_path', '', false);
 SET check_function_bodies = false;
 SET xmloption = content;
-SET client_min_messages = warning;
 SET row_security = off;
+
+--
+-- Name: status_category_enum; Type: TYPE; Schema: public; Owner: postgres
+--
+
+CREATE TYPE public.status_category_enum AS ENUM (
+    'OPEN',
+    'WORKING',
+    'DISQUALIFIED',
+    'CONVERTED',
+    'ON_HOLD_NURTURING',
+    'UNQUALIFIED'
+);
+
+
+ALTER TYPE public.status_category_enum OWNER TO postgres;
 
 --
 -- Name: pgcrypto; Type: EXTENSION; Schema: -; Owner: -
@@ -52,11 +67,16 @@ ALTER FUNCTION public.current_tenant_id() OWNER TO postgres;
 
 CREATE FUNCTION public.update_scoring_framework_configs_updated_at() RETURNS trigger
     LANGUAGE plpgsql
-    AS $$
-BEGIN
-    NEW.updated_at = CURRENT_TIMESTAMP;
-    RETURN NEW;
-END;
+    AS $$
+
+BEGIN
+
+    NEW.updated_at = CURRENT_TIMESTAMP;
+
+    RETURN NEW;
+
+END;
+
 $$;
 
 
@@ -68,11 +88,16 @@ ALTER FUNCTION public.update_scoring_framework_configs_updated_at() OWNER TO pos
 
 CREATE FUNCTION public.update_updated_at_column() RETURNS trigger
     LANGUAGE plpgsql
-    AS $$
-BEGIN
-    NEW.updated_at = CURRENT_TIMESTAMP;
-    RETURN NEW;
-END;
+    AS $$
+
+BEGIN
+
+    NEW.updated_at = CURRENT_TIMESTAMP;
+
+    RETURN NEW;
+
+END;
+
 $$;
 
 
@@ -382,6 +407,8 @@ CREATE TABLE public.lead_statuses (
     color character varying(20) DEFAULT '#64748b'::character varying,
     order_index integer DEFAULT 0,
     is_active boolean DEFAULT true,
+    status_category public.status_category_enum DEFAULT 'OPEN'::public.status_category_enum,
+
     created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
     updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP
 );

@@ -15,7 +15,8 @@ import {
   Lightbulb,
   AlertTriangle,
   Info,
-  Loader2
+  Loader2,
+  UserCheck
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
@@ -23,6 +24,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  DropdownMenuSeparator
 } from "@/components/ui/dropdown-menu"
 import { cn } from "@/lib/utils"
 import { reportsApi } from "@/lib/api/reports"
@@ -142,21 +144,13 @@ export function LeadSourceReport() {
       console.error("Failed to fetch owners:", error)
     }
   }
+
   const fetchStatuses = async () => {
     try {
       const response = await statusApi.getStatuses()
       setLeadStatuses(response.data)
-      // Try to find a default status that smells like "qualified"
-      const defaultStatus = response.data.find(s =>
-        s.value === "qualified" ||
-        s.label.toLowerCase().includes("qualif") ||
-        s.label.toLowerCase().includes("mql")
-      )
-      if (defaultStatus) {
-        setSelectedQualifiedStatus(defaultStatus.value)
-      } else if (response.data.length > 0) {
-        setSelectedQualifiedStatus(response.data[0].value)
-      }
+      // Set to system default by default
+      setSelectedQualifiedStatus("system_default")
     } catch (error) {
       console.error("Failed to fetch statuses:", error)
     }
@@ -175,7 +169,7 @@ export function LeadSourceReport() {
       // Fetch Source Performance (Always needed)
       const performanceRes = await reportsApi.getLeadsReport({
         type: 'source-performance',
-        qualifiedStatus: selectedQualifiedStatus,
+        qualifiedStatus: selectedQualifiedStatus === 'system_default' ? undefined : selectedQualifiedStatus,
         sources: selectedSources,
         owner: owner,
         ...dateParams
@@ -665,7 +659,7 @@ export function LeadSourceReport() {
               <div className="bg-white rounded-xl border border-slate-200 p-4">
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-medium text-slate-500">
-                    {leadStatuses.find(s => s.value === selectedQualifiedStatus)?.label || "Qualified"} Count
+                    Qualified Leads
                   </span>
                   <div className="w-9 h-9 rounded-lg bg-emerald-50 flex items-center justify-center">
                     <Target size={18} className="text-emerald-600" />
@@ -799,130 +793,7 @@ export function LeadSourceReport() {
                   </div>
                 </div>
 
-                {/* Secondary Charts Row */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                  {/* Pie Chart - Lead Distribution */}
-                  <div className="bg-white rounded-xl border border-slate-200 p-5">
-                    <h3 className="text-base font-semibold text-slate-900 mb-4">Lead Distribution by Source</h3>
-                    <div className="flex flex-col items-center">
-                      {/* Simple Donut Chart */}
-                      {/* Simple Donut Chart */}
-                      <div className="relative w-40 h-40 mb-4">
-                        <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
-                          {(() => {
-                            let cumulativePercent = 0
-                            return sourceData.map((item) => {
-                              const value = Number(getChartValue(item)) || 0
-                              if (value === 0) return null
-                              const percent = (value / pieTotal) * 100
-                              const strokeDasharray = `${percent} ${100 - percent}`
-                              const strokeDashoffset = -cumulativePercent
-                              cumulativePercent += percent
-                              return (
-                                <circle
-                                  key={item.source}
-                                  cx="50"
-                                  cy="50"
-                                  r="40"
-                                  fill="none"
-                                  stroke={sourceColors[item.source] || "#94a3b8"}
-                                  strokeWidth="20"
-                                  strokeDasharray={strokeDasharray}
-                                  strokeDashoffset={strokeDashoffset}
-                                  pathLength="100"
-                                  className="transition-all duration-500"
-                                />
-                              )
-                            })
-                          })()}
-                        </svg>
-                        <div className="absolute inset-0 flex items-center justify-center">
-                          <div className="text-center">
-                            <div className="text-2xl font-bold text-slate-900">{Math.round(pieTotal === 1 && sourceData.length === 0 ? 0 : pieTotal).toLocaleString()}</div>
-                            <div className="text-xs text-slate-500">Total</div>
-                          </div>
-                        </div>
-                      </div>
-                      {/* Legend */}
-                      <div className="grid grid-cols-2 gap-x-6 gap-y-2 w-full overflow-y-auto max-h-32 pr-2">
-                        {sourceData.map((item) => {
-                          const value = Number(getChartValue(item)) || 0
-                          const percent = pieTotal > 0 ? ((value / pieTotal) * 100).toFixed(1) : "0.0"
-                          return (
-                            <div key={item.source} className="flex items-center gap-2 text-sm">
-                              <div
-                                className="w-2.5 h-2.5 rounded-sm flex-shrink-0"
-                                style={{ backgroundColor: sourceColors[item.source] || "#94a3b8" }}
-                              />
-                              <span className="text-slate-600 truncate max-w-[80px]">{item.source}</span>
-                              <span className="text-slate-400 ml-auto">{percent}%</span>
-                            </div>
-                          )
-                        })}
-                      </div>
-                    </div>
-                  </div>
 
-                  {/* Line Chart - Trend Over Time */}
-                  <div className="bg-white rounded-xl border border-slate-200 p-5">
-                    <h3 className="text-base font-semibold text-slate-900 mb-4">Lead Trend Over Time</h3>
-                    <div className="relative h-48">
-                      {/* Y-axis labels */}
-                      <div className="absolute left-0 top-0 bottom-6 w-8 flex flex-col justify-between text-xs text-slate-400">
-                        <span>80</span>
-                        <span>60</span>
-                        <span>40</span>
-                        <span>20</span>
-                        <span>0</span>
-                      </div>
-                      {/* Chart area */}
-                      <div className="ml-10 h-full pb-6">
-                        <svg viewBox="0 0 500 160" className="w-full h-full" preserveAspectRatio="none">
-                          {/* Grid lines */}
-                          {[0, 40, 80, 120, 160].map((y) => (
-                            <line key={y} x1="0" y1={y} x2="500" y2={y} stroke="#e2e8f0" strokeWidth="1" />
-                          ))}
-                          {/* Lines for each source */}
-                          {Object.keys(sourceColors).map((source) => {
-                            if (!trendData.length) return null
-                            const points = trendData.map((d, i) => {
-                              const x = trendData.length > 1 ? (i / (trendData.length - 1)) * 480 + 10 : 250
-                              // Dynamic scaling for Y axis - finding max trend value
-                              const maxVal = Math.max(...trendData.map(v => Object.values(v).filter(val => typeof val === 'number').reduce((a, b) => Math.max(a as number, b as number), 0) as number), 10)
-                              const y = 160 - ((d[source as keyof typeof d] as number || 0) / maxVal) * 140 - 10
-                              return `${x},${y}`
-                            }).join(" ")
-                            return (
-                              <polyline
-                                key={source}
-                                points={points}
-                                fill="none"
-                                stroke={sourceColors[source]}
-                                strokeWidth="2"
-                                className="transition-all duration-500"
-                              />
-                            )
-                          })}
-                        </svg>
-                        {/* X-axis labels */}
-                        <div className="flex justify-between text-xs text-slate-400 mt-1">
-                          {trendData.map((d) => (
-                            <span key={d.month}>{d.month}</span>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                    {/* Compact legend */}
-                    <div className="flex flex-wrap gap-3 mt-2">
-                      {Object.entries(sourceColors).map(([source, color]) => (
-                        <div key={source} className="flex items-center gap-1.5 text-xs">
-                          <div className="w-2 h-2 rounded-full" style={{ backgroundColor: color }} />
-                          <span className="text-slate-500">{source}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
               </div>
 
               {/* Insight Panel - 1 col on XL */}
@@ -959,7 +830,130 @@ export function LeadSourceReport() {
                 </div>
               </div>
             </div>
+            {/* Secondary Charts Row */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* Pie Chart - Lead Distribution */}
+              <div className="bg-white rounded-xl border border-slate-200 p-5">
+                <h3 className="text-base font-semibold text-slate-900 mb-4">Lead Distribution by Source</h3>
+                <div className="flex flex-col items-center">
+                  {/* Simple Donut Chart */}
+                  {/* Simple Donut Chart */}
+                  <div className="relative w-40 h-40 mb-4">
+                    <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
+                      {(() => {
+                        let cumulativePercent = 0
+                        return sourceData.map((item) => {
+                          const value = Number(getChartValue(item)) || 0
+                          if (value === 0) return null
+                          const percent = (value / pieTotal) * 100
+                          const strokeDasharray = `${percent} ${100 - percent}`
+                          const strokeDashoffset = -cumulativePercent
+                          cumulativePercent += percent
+                          return (
+                            <circle
+                              key={item.source}
+                              cx="50"
+                              cy="50"
+                              r="40"
+                              fill="none"
+                              stroke={sourceColors[item.source] || "#94a3b8"}
+                              strokeWidth="20"
+                              strokeDasharray={strokeDasharray}
+                              strokeDashoffset={strokeDashoffset}
+                              pathLength="100"
+                              className="transition-all duration-500"
+                            />
+                          )
+                        })
+                      })()}
+                    </svg>
+                    <div className="absolute inset-0 flex items-center justify-center">
+                      <div className="text-center">
+                        <div className="text-2xl font-bold text-slate-900">{Math.round(pieTotal === 1 && sourceData.length === 0 ? 0 : pieTotal).toLocaleString()}</div>
+                        <div className="text-xs text-slate-500">Total</div>
+                      </div>
+                    </div>
+                  </div>
+                  {/* Legend */}
+                  <div className="grid grid-cols-2 gap-x-6 gap-y-2 w-full overflow-y-auto max-h-32 pr-2">
+                    {sourceData.map((item) => {
+                      const value = Number(getChartValue(item)) || 0
+                      const percent = pieTotal > 0 ? ((value / pieTotal) * 100).toFixed(1) : "0.0"
+                      return (
+                        <div key={item.source} className="flex items-center gap-2 text-sm">
+                          <div
+                            className="w-2.5 h-2.5 rounded-sm flex-shrink-0"
+                            style={{ backgroundColor: sourceColors[item.source] || "#94a3b8" }}
+                          />
+                          <span className="text-slate-600 truncate max-w-[80px]">{item.source}</span>
+                          <span className="text-slate-400 ml-auto">{percent}%</span>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              </div>
 
+              {/* Line Chart - Trend Over Time */}
+              <div className="bg-white rounded-xl border border-slate-200 p-5">
+                <h3 className="text-base font-semibold text-slate-900 mb-4">Lead Trend Over Time</h3>
+                <div className="relative h-48">
+                  {/* Y-axis labels */}
+                  <div className="absolute left-0 top-0 bottom-6 w-8 flex flex-col justify-between text-xs text-slate-400">
+                    <span>80</span>
+                    <span>60</span>
+                    <span>40</span>
+                    <span>20</span>
+                    <span>0</span>
+                  </div>
+                  {/* Chart area */}
+                  <div className="ml-10 h-full pb-6">
+                    <svg viewBox="0 0 500 160" className="w-full h-full" preserveAspectRatio="none">
+                      {/* Grid lines */}
+                      {[0, 40, 80, 120, 160].map((y) => (
+                        <line key={y} x1="0" y1={y} x2="500" y2={y} stroke="#e2e8f0" strokeWidth="1" />
+                      ))}
+                      {/* Lines for each source */}
+                      {Object.keys(sourceColors).map((source) => {
+                        if (!trendData.length) return null
+                        const points = trendData.map((d, i) => {
+                          const x = trendData.length > 1 ? (i / (trendData.length - 1)) * 480 + 10 : 250
+                          // Dynamic scaling for Y axis - finding max trend value
+                          const maxVal = Math.max(...trendData.map(v => Object.values(v).filter(val => typeof val === 'number').reduce((a, b) => Math.max(a as number, b as number), 0) as number), 10)
+                          const y = 160 - ((d[source as keyof typeof d] as number || 0) / maxVal) * 140 - 10
+                          return `${x},${y}`
+                        }).join(" ")
+                        return (
+                          <polyline
+                            key={source}
+                            points={points}
+                            fill="none"
+                            stroke={sourceColors[source]}
+                            strokeWidth="2"
+                            className="transition-all duration-500"
+                          />
+                        )
+                      })}
+                    </svg>
+                    {/* X-axis labels */}
+                    <div className="flex justify-between text-xs text-slate-400 mt-1">
+                      {trendData.map((d) => (
+                        <span key={d.month}>{d.month}</span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+                {/* Compact legend */}
+                <div className="flex flex-wrap gap-3 mt-2">
+                  {Object.entries(sourceColors).map(([source, color]) => (
+                    <div key={source} className="flex items-center gap-1.5 text-xs">
+                      <div className="w-2 h-2 rounded-full" style={{ backgroundColor: color }} />
+                      <span className="text-slate-500">{source}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
             {/* ============================================ */}
             {/* COLLAPSIBLE DATA TABLE */}
             {/* ============================================ */}
@@ -988,26 +982,7 @@ export function LeadSourceReport() {
                       <tr>
                         <th className="text-left text-xs font-semibold text-slate-600 px-4 py-3">Lead Source</th>
                         <th className="text-right text-xs font-semibold text-slate-600 px-4 py-3">Total Leads</th>
-                        <th className="text-right text-xs font-semibold text-slate-600 px-4 py-3">
-                          <div className="flex flex-col items-end gap-1">
-                            <div className="flex items-center gap-1.5 mr-1">
-                              {refreshing && <Loader2 size={10} className="animate-spin text-blue-500" />}
-                              {/* <span className="text-[10px] text-slate-500 font-medium">Metric Status</span> */}
-                            </div>
-                            <Select value={selectedQualifiedStatus} onValueChange={setSelectedQualifiedStatus} disabled={refreshing}>
-                              <SelectTrigger className="h-7 w-[130px] text-[10px] bg-white border-slate-200">
-                                <SelectValue placeholder="Select Status" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {leadStatuses.map(status => (
-                                  <SelectItem key={status.id} value={status.value} className="text-[11px]">
-                                    {status.label}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          </div>
-                        </th>
+                        <th className="text-right text-xs font-semibold text-slate-600 px-4 py-3">Qualified</th>
                         <th className="text-right text-xs font-semibold text-slate-600 px-4 py-3">Conversion Rate</th>
                         <th className="text-right text-xs font-semibold text-slate-600 px-4 py-3">Opportunities</th>
                       </tr>
