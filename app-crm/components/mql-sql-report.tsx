@@ -1,6 +1,4 @@
-"use client"
-
-import { useState } from "react"
+import { useState, useEffect, useCallback } from "react"
 import {
   BarChart,
   Bar,
@@ -36,8 +34,12 @@ import {
   Lightbulb,
   AlertTriangle,
   XCircle,
+  Loader2,
+  RefreshCw,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { reportsApi } from "@/lib/api/reports"
+import { toast } from "sonner"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -53,58 +55,9 @@ import {
 } from "@/components/ui/select"
 import { Button } from "@/components/ui/button"
 
-// Qualification distribution data
-const qualificationDistribution = [
-  { name: "SQL", value: 678, color: "#10b981", description: "Sales Qualified Leads" },
-  { name: "MQL", value: 556, color: "#3b82f6", description: "Marketing Qualified Leads" },
-  { name: "Unqualified", value: 1216, color: "#e2e8f0", description: "Did not meet criteria" },
-]
-
-// Qualification by source
-const qualificationBySource = [
-  { source: "Referral", mql: 46, sql: 78, total: 124 },
-  { source: "LinkedIn", mql: 67, sql: 89, total: 256 },
-  { source: "Email", mql: 89, sql: 98, total: 342 },
-  { source: "Website", mql: 107, sql: 94, total: 489 },
-  { source: "Paid Ads", mql: 122, sql: 67, total: 678 },
-]
-
-// Qualification trend over time
-const qualificationTrend = [
-  { week: "Week 1", mql: 145, sql: 78, unqualified: 234 },
-  { week: "Week 2", mql: 156, sql: 89, unqualified: 267 },
-  { week: "Week 3", mql: 134, sql: 95, unqualified: 245 },
-  { week: "Week 4", mql: 167, sql: 102, unqualified: 289 },
-  { week: "Week 5", mql: 189, sql: 118, unqualified: 312 },
-  { week: "Week 6", mql: 178, sql: 125, unqualified: 298 },
-  { week: "Week 7", mql: 201, sql: 134, unqualified: 334 },
-  { week: "Week 8", mql: 198, sql: 142, unqualified: 321 },
-]
-
-// Qualification rules summary
-const qualificationRules = [
-  { rule: "Budget Confirmed", mqlWeight: 20, sqlRequired: true, passRate: 72 },
-  { rule: "Decision Maker Identified", mqlWeight: 25, sqlRequired: true, passRate: 65 },
-  { rule: "Timeline Defined", mqlWeight: 15, sqlRequired: true, passRate: 58 },
-  { rule: "Engaged with 3+ Touchpoints", mqlWeight: 20, sqlRequired: false, passRate: 81 },
-  { rule: "Company Size > 50", mqlWeight: 10, sqlRequired: false, passRate: 89 },
-  { rule: "Industry Match", mqlWeight: 10, sqlRequired: false, passRate: 76 },
-]
-
-// Table data
-const tableData = [
-  { source: "Referral", total: 124, mql: 46, mqlRate: 37.1, sql: 78, sqlRate: 62.9, conversionRate: 169.6 },
-  { source: "LinkedIn", total: 256, mql: 67, mqlRate: 26.2, sql: 89, sqlRate: 34.8, conversionRate: 132.8 },
-  { source: "Email", total: 342, mql: 89, mqlRate: 26.0, sql: 98, sqlRate: 28.7, conversionRate: 110.1 },
-  { source: "Website", total: 489, mql: 107, mqlRate: 21.9, sql: 94, sqlRate: 19.2, conversionRate: 87.9 },
-  { source: "Paid Ads", total: 678, mql: 122, mqlRate: 18.0, sql: 67, sqlRate: 9.9, conversionRate: 54.9 },
-]
-
 const savedViews = ["Default View", "High SQL Focus", "Marketing Review", "Weekly Snapshot"]
 const dateRanges = ["Last 7 Days", "Last 30 Days", "Last 90 Days", "This Quarter", "Custom"]
-const leadSources = ["All Sources", "Referral", "LinkedIn", "Email", "Website", "Paid Ads"]
 const campaigns = ["All Campaigns", "Q4 Push", "Product Launch", "Webinar Series", "Content Marketing"]
-const owners = ["All Owners", "Sarah Chen", "Mike Johnson", "Emily Davis", "Alex Thompson"]
 
 export function MqlSqlReport() {
   const [currentView, setCurrentView] = useState("Default View")
@@ -115,11 +68,63 @@ export function MqlSqlReport() {
   const [tableExpanded, setTableExpanded] = useState(false)
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
 
-  // Calculate totals
-  const totalLeads = qualificationDistribution.reduce((sum, item) => sum + item.value, 0)
-  const sqlCount = qualificationDistribution.find(d => d.name === "SQL")?.value || 0
-  const mqlCount = qualificationDistribution.find(d => d.name === "MQL")?.value || 0
-  const mqlToSqlConversion = ((sqlCount / (mqlCount + sqlCount)) * 100).toFixed(1)
+  const [leadSources, setLeadSources] = useState<string[]>(["All Sources"])
+  const [owners, setOwners] = useState<any[]>(["All Owners"])
+  const [reportData, setReportData] = useState<any>(null)
+  const [isLoading, setIsLoading] = useState(true)
+  const [isRefreshing, setIsRefreshing] = useState(false)
+
+  const fetchData = useCallback(async (isRefresh = false) => {
+    try {
+      if (isRefresh) setIsRefreshing(true)
+      else setIsLoading(true)
+
+      const [res, sourcesRes, ownersRes] = await Promise.all([
+        reportsApi.getLeadsReport({
+          type: 'mql-sql-summary',
+          sources: selectedSources,
+          owner: owner === 'All Owners' ? undefined : owner,
+          dateRange
+        }),
+        reportsApi.getLeadsReport({ type: 'lead-sources' }),
+        reportsApi.getLeadsReport({ type: 'lead-owners' })
+      ])
+
+      setReportData(res.data)
+      if (sourcesRes.data) setLeadSources(["All Sources", ...sourcesRes.data])
+      if (ownersRes.data) setOwners(["All Owners", ...ownersRes.data.map((o: any) => o.id)])
+    } catch (error) {
+      console.error("Failed to fetch MQL/SQL data:", error)
+      toast.error("Failed to load report data")
+    } finally {
+      setIsLoading(false)
+      setIsRefreshing(false)
+    }
+  }, [selectedSources, owner, dateRange])
+
+  useEffect(() => {
+    fetchData()
+  }, [fetchData])
+
+  // Extract data for UI
+  const qualificationDistribution = reportData?.distribution || []
+  const qualificationBySource = reportData?.sourceBreakdown || []
+  const qualificationTrend = reportData?.trend || []
+  const qualificationRules = reportData?.rules || []
+
+  const tableData = qualificationBySource.map((s: any) => ({
+    source: s.source,
+    total: parseInt(s.total),
+    mql: parseInt(s.mql),
+    mqlRate: s.total > 0 ? ((s.mql / s.total) * 100).toFixed(1) : "0.0",
+    sql: parseInt(s.sql),
+    sqlRate: s.total > 0 ? ((s.sql / s.total) * 100).toFixed(1) : "0.0"
+  }))
+
+  const totalLeads = qualificationDistribution.reduce((sum: number, item: any) => sum + item.value, 0)
+  const sqlCount = qualificationDistribution.find((d: any) => d.name === "SQL")?.value || 0
+  const mqlCount = qualificationDistribution.find((d: any) => d.name === "MQL")?.value || 0
+  const mqlToSqlConversion = (mqlCount + sqlCount) > 0 ? ((sqlCount / (mqlCount + sqlCount)) * 100).toFixed(1) : "0.0"
 
   const toggleSource = (source: string) => {
     if (source === "All Sources") {
@@ -139,10 +144,21 @@ export function MqlSqlReport() {
     setOwner("All Owners")
   }
 
-  const hasActiveFilters = dateRange !== "Last 30 Days" || 
-    !selectedSources.includes("All Sources") || 
+  const hasActiveFilters = dateRange !== "Last 30 Days" ||
+    !selectedSources.includes("All Sources") ||
     campaign !== "All Campaigns" ||
     owner !== "All Owners"
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen bg-slate-50">
+        <div className="flex flex-col items-center gap-3">
+          <Loader2 className="h-8 w-8 animate-spin text-slate-400" />
+          <p className="text-sm text-slate-500 font-medium">Loading qualification metrics...</p>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -175,7 +191,17 @@ export function MqlSqlReport() {
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
-            <Button className="gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-2 text-slate-500 h-9"
+              onClick={() => fetchData(true)}
+              disabled={isRefreshing}
+            >
+              <RefreshCw size={14} className={cn(isRefreshing && "animate-spin")} />
+              <span className="hidden sm:inline">Refresh</span>
+            </Button>
+            <Button className="gap-2 h-9">
               <Download size={16} />
               <span className="hidden sm:inline">Export</span>
             </Button>
@@ -430,7 +456,7 @@ export function MqlSqlReport() {
           <div className="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-5">
             <h3 className="text-sm font-semibold text-slate-900 mb-1">Lead Qualification Distribution</h3>
             <p className="text-xs text-slate-500 mb-6">Breakdown of leads by qualification status</p>
-            
+
             <div className="flex flex-col md:flex-row items-center gap-8">
               {/* Donut Chart */}
               <div className="w-64 h-64">
@@ -477,7 +503,7 @@ export function MqlSqlReport() {
                     className={cn(
                       "flex items-center justify-between p-3 rounded-lg",
                       item.name === "SQL" ? "bg-emerald-50" :
-                      item.name === "MQL" ? "bg-blue-50" : "bg-slate-50"
+                        item.name === "MQL" ? "bg-blue-50" : "bg-slate-50"
                     )}
                   >
                     <div className="flex items-center gap-3">
@@ -486,14 +512,14 @@ export function MqlSqlReport() {
                         <p className={cn(
                           "text-sm font-medium",
                           item.name === "SQL" ? "text-emerald-800" :
-                          item.name === "MQL" ? "text-blue-800" : "text-slate-700"
+                            item.name === "MQL" ? "text-blue-800" : "text-slate-700"
                         )}>
                           {item.name}
                         </p>
                         <p className={cn(
                           "text-xs",
                           item.name === "SQL" ? "text-emerald-600" :
-                          item.name === "MQL" ? "text-blue-600" : "text-slate-500"
+                            item.name === "MQL" ? "text-blue-600" : "text-slate-500"
                         )}>
                           {item.description}
                         </p>
@@ -503,14 +529,14 @@ export function MqlSqlReport() {
                       <p className={cn(
                         "text-lg font-semibold",
                         item.name === "SQL" ? "text-emerald-700" :
-                        item.name === "MQL" ? "text-blue-700" : "text-slate-600"
+                          item.name === "MQL" ? "text-blue-700" : "text-slate-600"
                       )}>
                         {item.value.toLocaleString()}
                       </p>
                       <p className={cn(
                         "text-xs",
                         item.name === "SQL" ? "text-emerald-600" :
-                        item.name === "MQL" ? "text-blue-600" : "text-slate-500"
+                          item.name === "MQL" ? "text-blue-600" : "text-slate-500"
                       )}>
                         {((item.value / totalLeads) * 100).toFixed(1)}%
                       </p>
@@ -702,7 +728,7 @@ export function MqlSqlReport() {
                             className={cn(
                               "h-full rounded-full",
                               rule.passRate >= 75 ? "bg-emerald-500" :
-                              rule.passRate >= 60 ? "bg-blue-500" : "bg-amber-500"
+                                rule.passRate >= 60 ? "bg-blue-500" : "bg-amber-500"
                             )}
                             style={{ width: `${rule.passRate}%` }}
                           />
@@ -754,7 +780,7 @@ export function MqlSqlReport() {
                         <span className={cn(
                           "text-sm font-medium",
                           row.sqlRate >= 30 ? "text-emerald-600" :
-                          row.sqlRate >= 20 ? "text-blue-600" : "text-amber-600"
+                            row.sqlRate >= 20 ? "text-blue-600" : "text-amber-600"
                         )}>
                           {row.sqlRate}%
                         </span>

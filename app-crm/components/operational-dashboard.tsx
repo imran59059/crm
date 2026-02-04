@@ -1,6 +1,4 @@
-"use client"
-
-import { useState } from "react"
+import { useState, useEffect, useCallback } from "react"
 import {
   TrendingUp,
   TrendingDown,
@@ -19,6 +17,8 @@ import {
   Lightbulb,
   AlertTriangle,
   ArrowUpRight,
+  Loader2,
+  RefreshCw,
 } from "lucide-react"
 import {
   DropdownMenu,
@@ -28,78 +28,10 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-
-// Lead volume data
-const volumeData = {
-  today: 47,
-  todayChange: 12.5,
-  week: 312,
-  weekChange: 8.2,
-  month: 1284,
-  monthChange: -3.1,
-}
-
-// Lead inflow trend data (hourly for today, daily for week/month)
-const inflowTrendData = [
-  { period: "8 AM", leads: 5 },
-  { period: "9 AM", leads: 8 },
-  { period: "10 AM", leads: 12 },
-  { period: "11 AM", leads: 9 },
-  { period: "12 PM", leads: 6 },
-  { period: "1 PM", leads: 7 },
-  { period: "2 PM", leads: 11 },
-  { period: "3 PM", leads: 14 },
-  { period: "4 PM", leads: 10 },
-  { period: "5 PM", leads: 8 },
-]
-
-// Open vs Closed status
-const statusOverview = {
-  open: {
-    total: 856,
-    breakdown: [
-      { status: "New", count: 234, color: "bg-blue-500" },
-      { status: "Contacted", count: 412, color: "bg-indigo-500" },
-      { status: "Qualified", count: 210, color: "bg-purple-500" },
-    ],
-  },
-  closed: {
-    total: 428,
-    breakdown: [
-      { status: "Converted", count: 312, color: "bg-emerald-500" },
-      { status: "Disqualified", count: 116, color: "bg-slate-400" },
-    ],
-  },
-}
-
-// Open leads breakdown by status
-const openLeadsBreakdown = [
-  { status: "New", count: 234, percent: 27.3 },
-  { status: "Contacted", count: 412, percent: 48.1 },
-  { status: "Qualified", count: 210, percent: 24.5 },
-]
-
-// Operational insights
-const insights = [
-  {
-    type: "positive",
-    title: "Lead inflow up 22%",
-    description: "Lead inflow is 22% higher than last week's average.",
-  },
-  {
-    type: "info",
-    title: "Contacted stage concentration",
-    description: "48% of open leads are in Contacted stage - consider follow-up actions.",
-  },
-  {
-    type: "positive",
-    title: "Mid-week campaign success",
-    description: "Closed leads increased 35% after Wednesday's email campaign.",
-  },
-]
+import { reportsApi } from "@/lib/api/reports"
+import { toast } from "sonner"
 
 const savedViews = ["Default View", "Today Focus", "Weekly Summary", "Pipeline Health"]
-const leadSources = ["All Sources", "Website", "LinkedIn", "Referral", "Email Campaign", "Trade Show"]
 const campaigns = ["All Campaigns", "Q1 Outreach", "Product Launch", "Webinar Series", "Newsletter"]
 
 export function OperationalDashboard() {
@@ -108,6 +40,41 @@ export function OperationalDashboard() {
   const [selectedSources, setSelectedSources] = useState<string[]>(["All Sources"])
   const [selectedCampaign, setSelectedCampaign] = useState("All Campaigns")
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
+  const [leadSources, setLeadSources] = useState<string[]>(["All Sources"])
+  const [data, setData] = useState<any>(null)
+  const [isLoading, setIsLoading] = useState(true)
+  const [isRefreshing, setIsRefreshing] = useState(false)
+
+  const fetchData = useCallback(async (isRefresh = false) => {
+    try {
+      if (isRefresh) setIsRefreshing(true)
+      else setIsLoading(true)
+
+      const [summaryRes, sourcesRes] = await Promise.all([
+        reportsApi.getLeadsReport({
+          type: 'operational-summary',
+          sources: selectedSources,
+          dateRange: dateRange as any,
+        }),
+        reportsApi.getLeadsReport({ type: 'lead-sources' })
+      ])
+
+      setData(summaryRes.data)
+      if (sourcesRes.data) {
+        setLeadSources(["All Sources", ...sourcesRes.data])
+      }
+    } catch (error) {
+      console.error("Failed to fetch operational data:", error)
+      toast.error("Failed to load dashboard data")
+    } finally {
+      setIsLoading(false)
+      setIsRefreshing(false)
+    }
+  }, [selectedSources, dateRange])
+
+  useEffect(() => {
+    fetchData()
+  }, [fetchData])
 
   const toggleSource = (source: string) => {
     if (source === "All Sources") {
@@ -123,53 +90,87 @@ export function OperationalDashboard() {
     }
   }
 
-  const maxInflow = Math.max(...inflowTrendData.map((d) => d.leads))
+  // Calculate formatted data for UI
+  const kpis = data?.kpis || {}
+  const trend = data?.trend || []
+  const statusBreakdown = data?.statusBreakdown || []
+
+  const volumeData = {
+    today: parseInt(kpis.today || 0),
+    todayChange: kpis.yesterday > 0 ? Math.round(((kpis.today - kpis.yesterday) / kpis.yesterday) * 100) : 0,
+    week: parseInt(kpis.week || 0),
+    weekChange: kpis.last_week > 0 ? Math.round(((kpis.week - kpis.last_week) / kpis.last_week) * 100) : 0,
+    month: parseInt(kpis.month || 0),
+    monthChange: kpis.last_month > 0 ? Math.round(((kpis.month - kpis.last_month) / kpis.last_month) * 100) : 0,
+  }
+
+  const statusOverview = {
+    open: {
+      total: statusBreakdown.filter((s: any) => s.category !== 'CONVERTED' && s.category !== 'DISQUALIFIED').reduce((acc: number, s: any) => acc + parseInt(s.count), 0),
+      breakdown: statusBreakdown
+        .filter((s: any) => s.category !== 'CONVERTED' && s.category !== 'DISQUALIFIED')
+        .map((s: any) => ({
+          status: s.status,
+          count: parseInt(s.count),
+          color: s.color || '#3b82f6'
+        }))
+    },
+    closed: {
+      total: statusBreakdown.filter((s: any) => s.category === 'CONVERTED' || s.category === 'DISQUALIFIED').reduce((acc: number, s: any) => acc + parseInt(s.count), 0),
+      breakdown: statusBreakdown
+        .filter((s: any) => s.category === 'CONVERTED' || s.category === 'DISQUALIFIED')
+        .map((s: any) => ({
+          status: s.status,
+          count: parseInt(s.count),
+          color: s.color || '#94a3b8'
+        }))
+    }
+  }
+
+  const openLeadsBreakdown = statusOverview.open.breakdown.map((s: any) => ({
+    status: s.status,
+    count: s.count,
+    percent: statusOverview.open.total > 0 ? Math.round((s.count / statusOverview.open.total) * 100) : 0,
+    color: s.color
+  }))
+
+  const maxInflow = Math.max(...trend.map((d: any) => parseInt(d.leads)), 1)
   const totalOpenClosed = statusOverview.open.total + statusOverview.closed.total
-  const openPercent = ((statusOverview.open.total / totalOpenClosed) * 100).toFixed(1)
-  const closedPercent = ((statusOverview.closed.total / totalOpenClosed) * 100).toFixed(1)
+  const openPercent = totalOpenClosed > 0 ? ((statusOverview.open.total / totalOpenClosed) * 100).toFixed(1) : "0.0"
+  const closedPercent = totalOpenClosed > 0 ? ((statusOverview.closed.total / totalOpenClosed) * 100).toFixed(1) : "0.0"
+
+  // Simple automated insights
+  const insights = [
+    {
+      type: volumeData.todayChange >= 0 ? "positive" : "warning",
+      title: `Leads ${volumeData.todayChange >= 0 ? 'up' : 'down'} ${Math.abs(volumeData.todayChange)}%`,
+      description: `Today's lead inflow is ${Math.abs(volumeData.todayChange)}% ${volumeData.todayChange >= 0 ? 'higher' : 'lower'} than yesterday.`,
+    },
+    statusOverview.open.total > 10 ? {
+      type: "info",
+      title: "Pipeline Status Concentration",
+      description: `${openLeadsBreakdown[0]?.status || 'Active'} stage has ${openLeadsBreakdown[0]?.percent || 0}% of open leads.`,
+    } : null,
+    statusOverview.closed.total > 0 ? {
+      type: "positive",
+      title: "Conversion Snapshot",
+      description: `You have ${statusOverview.closed.total} total closed leads in the system.`,
+    } : null,
+  ].filter(Boolean) as any[]
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen bg-slate-50">
+        <div className="flex flex-col items-center gap-3">
+          <Loader2 className="h-8 w-8 animate-spin text-slate-400" />
+          <p className="text-sm text-slate-500 font-medium">Loading operational snapshot...</p>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="min-h-screen bg-slate-50">
-      {/* Page Header */}
-      <div className="bg-white border-b border-slate-200 px-4 sm:px-6 py-4">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h1 className="text-xl sm:text-2xl font-semibold text-slate-900">Operational Dashboard</h1>
-            <p className="text-sm text-slate-500 mt-1">Real-time snapshot of lead inflow and pipeline status</p>
-          </div>
-          <div className="flex items-center gap-3">
-            {/* Saved Views Dropdown */}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" className="gap-2 bg-transparent">
-                  <Bookmark size={16} />
-                  <span className="hidden sm:inline">{currentView}</span>
-                  <ChevronDown size={16} />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
-                {savedViews.map((view) => (
-                  <DropdownMenuItem
-                    key={view}
-                    onClick={() => setCurrentView(view)}
-                    className="cursor-pointer"
-                  >
-                    {view === currentView && <Check size={16} className="mr-2" />}
-                    {view !== currentView && <span className="mr-6" />}
-                    {view}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-
-            {/* Export Button */}
-            <Button variant="outline" className="gap-2 bg-transparent">
-              <Download size={16} />
-              <span className="hidden sm:inline">Export</span>
-            </Button>
-          </div>
-        </div>
-      </div>
 
       {/* Sticky Filter Bar */}
       <div className="sticky top-0 z-30 bg-white border-b border-slate-200 px-4 sm:px-6 py-3">
@@ -252,6 +253,19 @@ export function OperationalDashboard() {
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
+
+          <div className="ml-auto">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="gap-2 text-slate-500"
+              onClick={() => fetchData(true)}
+              disabled={isRefreshing}
+            >
+              <RefreshCw size={14} className={cn(isRefreshing && "animate-spin")} />
+              <span className="hidden sm:inline">Refresh</span>
+            </Button>
+          </div>
         </div>
 
         {/* Mobile Filter Button */}
@@ -477,10 +491,10 @@ export function OperationalDashboard() {
 
               {/* Area fill */}
               <path
-                d={`M 0 225 ${inflowTrendData
-                  .map((d, i) => {
-                    const x = (i / (inflowTrendData.length - 1)) * 800
-                    const y = 225 - (d.leads / maxInflow) * 180
+                d={`M 0 225 ${trend
+                  .map((d: any, i: number) => {
+                    const x = (i / (trend.length - 1)) * 800
+                    const y = 225 - (parseInt(d.leads) / maxInflow) * 180
                     return `L ${x} ${y}`
                   })
                   .join(" ")} L 800 225 Z`}
@@ -489,10 +503,10 @@ export function OperationalDashboard() {
 
               {/* Line */}
               <path
-                d={`M ${inflowTrendData
-                  .map((d, i) => {
-                    const x = (i / (inflowTrendData.length - 1)) * 800
-                    const y = 225 - (d.leads / maxInflow) * 180
+                d={`M ${trend
+                  .map((d: any, i: number) => {
+                    const x = (i / (trend.length - 1)) * 800
+                    const y = 225 - (parseInt(d.leads) / maxInflow) * 180
                     return `${i === 0 ? "" : "L "}${x} ${y}`
                   })
                   .join(" ")}`}
@@ -504,9 +518,9 @@ export function OperationalDashboard() {
               />
 
               {/* Data points */}
-              {inflowTrendData.map((d, i) => {
-                const x = (i / (inflowTrendData.length - 1)) * 800
-                const y = 225 - (d.leads / maxInflow) * 180
+              {trend.map((d: any, i: number) => {
+                const x = (i / (trend.length - 1)) * 800
+                const y = 225 - (parseInt(d.leads) / maxInflow) * 180
                 return (
                   <circle
                     key={i}
@@ -530,7 +544,7 @@ export function OperationalDashboard() {
 
             {/* X-axis labels */}
             <div className="absolute bottom-0 left-0 right-0 flex justify-between px-2">
-              {inflowTrendData.map((d, i) => (
+              {trend.map((d: any, i: number) => (
                 <span key={i} className="text-xs text-slate-400">
                   {d.period}
                 </span>
@@ -580,11 +594,11 @@ export function OperationalDashboard() {
               <div className="text-sm">
                 <p className="text-slate-500 mb-1">Open includes:</p>
                 <div className="space-y-1">
-                  {statusOverview.open.breakdown.map((item) => (
+                  {statusOverview.open.breakdown.map((item: any) => (
                     <div key={item.status} className="flex items-center gap-2">
-                      <div className={cn("w-2 h-2 rounded-full", item.color)} />
-                      <span className="text-slate-600">{item.status}</span>
-                      <span className="text-slate-900 font-medium">{item.count}</span>
+                      <div className="w-2 h-2 rounded-full" style={{ backgroundColor: item.color }} />
+                      <span className="text-slate-600 truncate max-w-[80px]">{item.status}</span>
+                      <span className="text-slate-900 font-medium ml-auto">{item.count}</span>
                     </div>
                   ))}
                 </div>
@@ -592,11 +606,11 @@ export function OperationalDashboard() {
               <div className="text-sm">
                 <p className="text-slate-500 mb-1">Closed includes:</p>
                 <div className="space-y-1">
-                  {statusOverview.closed.breakdown.map((item) => (
+                  {statusOverview.closed.breakdown.map((item: any) => (
                     <div key={item.status} className="flex items-center gap-2">
-                      <div className={cn("w-2 h-2 rounded-full", item.color)} />
-                      <span className="text-slate-600">{item.status}</span>
-                      <span className="text-slate-900 font-medium">{item.count}</span>
+                      <div className="w-2 h-2 rounded-full" style={{ backgroundColor: item.color }} />
+                      <span className="text-slate-600 truncate max-w-[80px]">{item.status}</span>
+                      <span className="text-slate-900 font-medium ml-auto">{item.count}</span>
                     </div>
                   ))}
                 </div>
@@ -621,15 +635,11 @@ export function OperationalDashboard() {
                   </div>
                   <div className="h-3 bg-slate-100 rounded-full overflow-hidden">
                     <div
-                      className={cn(
-                        "h-full rounded-full transition-all",
-                        item.status === "New"
-                          ? "bg-blue-500"
-                          : item.status === "Contacted"
-                            ? "bg-indigo-500"
-                            : "bg-purple-500"
-                      )}
-                      style={{ width: `${item.percent}%` }}
+                      className="h-full rounded-full transition-all"
+                      style={{
+                        width: `${item.percent}%`,
+                        backgroundColor: item.color || '#3b82f6'
+                      }}
                     />
                   </div>
                 </div>
