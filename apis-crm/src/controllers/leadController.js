@@ -8,7 +8,7 @@ const { getLeadQuality, evaluateLeadRules, logScoringHistory } = require('./scor
 const checkDuplicateLead = async (client, tenant_id, email, phone) => {
     if (!email && !phone) return null;
 
-    let query = `SELECT id, email, phone FROM leads WHERE tenant_id = $1 AND (`;
+    let query = `SELECT id, email, phone FROM leads WHERE tenant_id = $1 AND deleted_at IS NULL AND (`;
     const params = [tenant_id];
 
     if (email && phone) {
@@ -38,7 +38,7 @@ const getLeads = async (req, res, next) => {
       SELECT l.*, u.first_name || ' ' || u.last_name as owner_name
       FROM leads l
       LEFT JOIN users u ON l.owner_id = u.id
-      WHERE l.tenant_id = $1
+      WHERE l.tenant_id = $1 AND l.deleted_at IS NULL
     `;
 
         const params = [tenant_id];
@@ -99,7 +99,7 @@ const getLeadById = async (req, res, next) => {
             `SELECT l.*, u.first_name || ' ' || u.last_name as owner_name
        FROM leads l
        LEFT JOIN users u ON l.owner_id = u.id
-       WHERE l.id = $1 AND l.tenant_id = $2`,
+       WHERE l.id = $1 AND l.tenant_id = $2 AND l.deleted_at IS NULL`,
             [id, tenant_id]
         );
 
@@ -289,7 +289,7 @@ const updateLeadStatus = async (req, res, next) => {
                 disqualification_reason = $2,
                 disqualified_at = $3,
                 updated_at = CURRENT_TIMESTAMP
-             WHERE id = $4 AND tenant_id = $5 RETURNING *`,
+             WHERE id = $4 AND tenant_id = $5 AND deleted_at IS NULL RETURNING *`,
             [status, isDisqualified ? remarks : null, isDisqualified ? new Date() : null, id, tenant_id]
         );
 
@@ -326,7 +326,7 @@ const convertLead = async (req, res, next) => {
 
         // 1. Get Lead
         const leadRes = await client.query(
-            'SELECT * FROM leads WHERE id = $1 AND tenant_id = $2',
+            'SELECT * FROM leads WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL',
             [lead_id, tenant_id]
         );
 
@@ -376,7 +376,7 @@ const convertLead = async (req, res, next) => {
         // 4. Update Lead
         await client.query(
             `UPDATE leads SET status = $1, updated_at = CURRENT_TIMESTAMP
-       WHERE id = $2`,
+       WHERE id = $2 AND deleted_at IS NULL`,
             [custom_status || 'converted', lead_id]
         );
 
@@ -521,7 +521,7 @@ const bulkUpdateLeadsStatus = async (req, res, next) => {
                 disqualification_reason = $2,
                 disqualified_at = $3,
                 updated_at = CURRENT_TIMESTAMP
-             WHERE id = ANY($4) AND tenant_id = $5`,
+             WHERE id = ANY($4) AND tenant_id = $5 AND deleted_at IS NULL`,
             [status, isDisqualified ? remarks : null, isDisqualified ? new Date() : null, lead_ids, tenant_id]
         );
 
@@ -559,7 +559,7 @@ const bulkDeleteLeads = async (req, res, next) => {
         }
 
         await pool.query(
-            'DELETE FROM leads WHERE id = ANY($1) AND tenant_id = $2',
+            'UPDATE leads SET deleted_at = CURRENT_TIMESTAMP WHERE id = ANY($1) AND tenant_id = $2',
             [lead_ids, tenant_id]
         );
 

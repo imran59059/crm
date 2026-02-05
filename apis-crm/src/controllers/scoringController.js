@@ -66,7 +66,7 @@ const getLeadQuality = (score) => {
 
 const evaluateLeadRules = async (client, tenant_id, lead_id) => {
     // 1. Fetch lead data
-    const leadResult = await client.query('SELECT * FROM leads WHERE id = $1 AND tenant_id = $2', [lead_id, tenant_id]);
+    const leadResult = await client.query('SELECT * FROM leads WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL', [lead_id, tenant_id]);
     if (leadResult.rows.length === 0) return 0;
     const lead = leadResult.rows[0];
 

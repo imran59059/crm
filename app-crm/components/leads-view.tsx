@@ -336,6 +336,19 @@ export function LeadsView() {
         }
     }
 
+    const handleDeleteLead = async (leadId: string) => {
+        if (!confirm("Are you sure you want to delete this lead?")) return
+
+        try {
+            await leadsApi.bulkDelete([leadId])
+            toast.success("Lead deleted successfully")
+            fetchLeads()
+        } catch (error) {
+            console.error("Delete lead error:", error)
+            toast.error("Failed to delete lead")
+        }
+    }
+
     const handleBulkStatusUpdate = async (newStatusValue: string, remarks?: string) => {
         if (selectedLeads.size === 0) return
 
@@ -904,7 +917,13 @@ export function LeadsView() {
                                                         Edit Lead
                                                     </DropdownMenuItem>
                                                     <DropdownMenuSeparator />
-                                                    <DropdownMenuItem className="text-destructive">
+                                                    <DropdownMenuItem
+                                                        className="text-destructive"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation()
+                                                            handleDeleteLead(lead.id)
+                                                        }}
+                                                    >
                                                         <Trash2 className="h-4 w-4 mr-2" />
                                                         Delete Lead
                                                     </DropdownMenuItem>
@@ -978,7 +997,13 @@ export function LeadsView() {
                                                 Edit Lead
                                             </DropdownMenuItem>
                                             <DropdownMenuSeparator />
-                                            <DropdownMenuItem className="text-destructive">
+                                            <DropdownMenuItem
+                                                className="text-destructive"
+                                                onClick={(e) => {
+                                                    e.stopPropagation()
+                                                    handleDeleteLead(lead.id)
+                                                }}
+                                            >
                                                 <Trash2 className="h-4 w-4 mr-2" />
                                                 Delete Lead
                                             </DropdownMenuItem>

@@ -16,7 +16,7 @@ const getLeadsReport = async (req, res, next) => {
                 const sourcesQuery = `
                     SELECT DISTINCT source 
                     FROM leads 
-                    WHERE tenant_id = $1 AND source IS NOT NULL
+                    WHERE tenant_id = $1 AND deleted_at IS NULL AND source IS NOT NULL
                     ORDER BY source ASC
                 `;
                 const sourcesRes = await pool.query(sourcesQuery, [tenant_id]);
@@ -28,7 +28,7 @@ const getLeadsReport = async (req, res, next) => {
                     SELECT DISTINCT u.id, u.first_name, u.last_name
                     FROM leads l
                     JOIN users u ON l.owner_id = u.id
-                    WHERE l.tenant_id = $1
+                    WHERE l.tenant_id = $1 AND l.deleted_at IS NULL
                     ORDER BY u.first_name ASC, u.last_name ASC
                 `;
                 const ownersRes = await pool.query(ownersQuery, [tenant_id]);
@@ -83,7 +83,7 @@ const getLeadsReport = async (req, res, next) => {
                         SUM(CASE WHEN ls.status_category = 'CONVERTED' THEN 1 ELSE 0 END) as converted_leads
                     FROM leads l
                     LEFT JOIN lead_statuses ls ON l.status = ls.value AND (ls.tenant_id = $1 OR ls.tenant_id IS NULL)
-                    WHERE l.tenant_id = $1
+                    WHERE l.tenant_id = $1 AND l.deleted_at IS NULL
                     ${dateClause}
                     ${filterClause}
                     ${ownerClause}
@@ -137,7 +137,7 @@ const getLeadsReport = async (req, res, next) => {
                             COUNT(*) as leads
                         FROM leads l
                         LEFT JOIN lead_statuses ls ON l.status = ls.value AND (ls.tenant_id = $1 OR ls.tenant_id IS NULL)
-                        WHERE l.tenant_id = $1 AND (ls.status_category IS NULL OR ls.status_category != 'CONVERTED')
+                        WHERE l.tenant_id = $1 AND l.deleted_at IS NULL AND (ls.status_category IS NULL OR ls.status_category != 'CONVERTED')
                         ${aFilter}
                         GROUP BY 1
                     ) s
@@ -157,7 +157,7 @@ const getLeadsReport = async (req, res, next) => {
                     FROM leads l
                     LEFT JOIN users u ON l.owner_id = u.id
                     LEFT JOIN lead_statuses ls ON l.status = ls.value AND (ls.tenant_id = $1 OR ls.tenant_id IS NULL)
-                    WHERE l.tenant_id = $1 AND (ls.status_category IS NULL OR ls.status_category != 'CONVERTED')
+                    WHERE l.tenant_id = $1 AND l.deleted_at IS NULL AND (ls.status_category IS NULL OR ls.status_category != 'CONVERTED')
                     ${aFilter}
                     GROUP BY u.id, u.first_name, u.last_name
                     ORDER BY "aged15Plus" DESC
