@@ -160,6 +160,9 @@ const logActivitySchema = Joi.object({
   contact_id: Joi.string().uuid().optional(),
   lead_id: Joi.string().uuid().optional(),
   company_id: Joi.string().uuid().optional(),
+  call_direction: Joi.string().valid('Inbound', 'Outbound').optional(),
+  call_outcome: Joi.string().valid('Connected', 'Busy', 'Voicemail', 'Wrong Number', 'Left Message', 'No Answer').optional(),
+  next_follow_up: Joi.date().optional(),
 });
 
 // STEP 16: Update Deal Stage

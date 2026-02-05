@@ -168,12 +168,19 @@ const calculateAggregateScore = async (client, tenant_id, lead_id) => {
         }
     });
 
-    // Formula: (Automated + BANT + CHAMP) / 3
-    // We use all 3 frameworks in the divisor regardless of whether they have a score,
-    // as per the requirement "Total Score = (Latest Automated Score + Latest BANT Score + Latest CHAMP Score) / 3"
-    // Treating missing scores as 0.
-    const totalScore = scores.AUTOMATED + scores.BANT + scores.CHAMP;
-    const finalScore = Math.round(totalScore / 3);
+    // Formula: Sum of active frameworks / Number of active frameworks
+    // We only include frameworks that have a score > 0 to avoid penalizing leads for missing data.
+    let totalScore = 0;
+    let activeFrameworks = 0;
+
+    Object.values(scores).forEach(score => {
+        if (score > 0) {
+            totalScore += score;
+            activeFrameworks++;
+        }
+    });
+
+    const finalScore = activeFrameworks > 0 ? Math.round(totalScore / activeFrameworks) : 0;
     const quality = getLeadQuality(finalScore);
 
     // Update lead
@@ -395,15 +402,12 @@ const triggerRecalculate = async (req, res, next) => {
         await client.query('BEGIN');
 
         for (const lead of leads) {
-            const score = await evaluateLeadRules(client, tenant_id, lead.id);
+            const { score, matchedRules } = await evaluateLeadRules(client, tenant_id, lead.id);
 
-            await client.query(
-                `UPDATE leads SET current_score = $1, lead_quality = $2, last_scored_at = CURRENT_TIMESTAMP, scoring_type = 'automated', updated_at = CURRENT_TIMESTAMP
-         WHERE id = $3`,
-                [score, quality, lead.id]
-            );
+            // 1. Log the automated score history
+            await logScoringHistory(client, tenant_id, lead.id, null, 'AUTOMATED', score, { rules: matchedRules });
 
-            // 2. Also Calculate Aggregate in case there are other scores
+            // 2. Calculate Aggregate Score and Update Lead (this handles current_score and lead_quality)
             await calculateAggregateScore(client, tenant_id, lead.id);
         }
 

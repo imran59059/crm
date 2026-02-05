@@ -19,7 +19,7 @@ interface LeadScoringTabProps {
 }
 
 export function LeadScoringTab({ leadId, onScoreUpdate }: LeadScoringTabProps) {
-    const [framework, setFramework] = useState<'BANT' | 'CHAMP' | 'MANUAL'>('BANT')
+    const [framework, setFramework] = useState<'BANT' | 'CHAMP'>('BANT')
     const [data, setData] = useState<any>({})
     const [history, setHistory] = useState<any[]>([])
     const [isLoading, setIsLoading] = useState(false)
@@ -351,7 +351,6 @@ export function LeadScoringTab({ leadId, onScoreUpdate }: LeadScoringTabProps) {
                                 <SelectContent>
                                     <SelectItem value="BANT">BANT</SelectItem>
                                     <SelectItem value="CHAMP">CHAMP</SelectItem>
-                                    <SelectItem value="MANUAL">Manual</SelectItem>
                                 </SelectContent>
                             </Select>
                         </div>
@@ -359,17 +358,10 @@ export function LeadScoringTab({ leadId, onScoreUpdate }: LeadScoringTabProps) {
                     <CardContent className="pt-6">
                         {framework === 'BANT' && renderBANTForm()}
                         {framework === 'CHAMP' && renderCHAMPForm()}
-                        {framework === 'MANUAL' && (
-                            <div className="py-8 text-center border-2 border-dashed rounded-lg bg-gray-50/50">
-                                <Target className="h-8 w-8 mx-auto text-gray-300 mb-2" />
-                                <p className="text-sm text-gray-500">Manual scorecard coming soon.</p>
-                            </div>
-                        )}
-
                         <Button
                             onClick={handleScoreSubmit}
                             className="w-full mt-6 bg-blue-600 hover:bg-blue-700 font-semibold"
-                            disabled={isSubmitting || framework === 'MANUAL'}
+                            disabled={isSubmitting}
                         >
                             {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Zap className="mr-2 h-4 w-4" />}
                             {latestScore ? "Update Score" : "Calculate & Save Score"}

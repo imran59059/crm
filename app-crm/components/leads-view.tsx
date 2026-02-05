@@ -109,9 +109,18 @@ export function LeadsView() {
 
     const fetchLeads = async () => {
         try {
-            setLoading(true)
+            // Only show global loader if we don't have leads yet
+            if (leads.length === 0) setLoading(true)
+
             const response = await leadsApi.getAll()
-            setLeads(response.data)
+            const freshLeads = response.data
+            setLeads(freshLeads)
+
+            // Update selectedLead reference if one is open to keep data fresh
+            if (selectedLead) {
+                const updatedLead = freshLeads.find((l: Lead) => l.id === selectedLead.id)
+                if (updatedLead) setSelectedLead(updatedLead)
+            }
         } catch (error) {
             toast.error("Failed to fetch leads")
             console.error(error)

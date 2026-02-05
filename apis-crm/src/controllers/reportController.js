@@ -777,6 +777,275 @@ const getLeadsReport = async (req, res, next) => {
                 break;
             }
 
+            case 'operational-summary': {
+                const { sources, dateRange } = req.query;
+                const oParams = [tenant_id];
+                let oIndex = 2;
+                let oFilter = '';
+
+                if (sources) {
+                    const sArr = Array.isArray(sources) ? sources : [sources];
+                    if (sArr.length > 0 && !sArr.includes('All Sources')) {
+                        oFilter += ` AND l.source = ANY($${oIndex++})`;
+                        oParams.push(sArr);
+                    }
+                }
+
+                // 1. KPI Counts (Today, Week, Month)
+                const kpiQuery = `
+                    SELECT 
+                        COUNT(*) FILTER (WHERE l.created_at >= CURRENT_DATE) as today,
+                        COUNT(*) FILTER (WHERE l.created_at >= CURRENT_DATE - INTERVAL '1 day' AND l.created_at < CURRENT_DATE) as yesterday,
+                        COUNT(*) FILTER (WHERE l.created_at >= DATE_TRUNC('week', CURRENT_DATE)) as week,
+                        COUNT(*) FILTER (WHERE l.created_at >= DATE_TRUNC('week', CURRENT_DATE) - INTERVAL '7 days' AND l.created_at < DATE_TRUNC('week', CURRENT_DATE)) as last_week,
+                        COUNT(*) FILTER (WHERE l.created_at >= DATE_TRUNC('month', CURRENT_DATE)) as month,
+                        COUNT(*) FILTER (WHERE l.created_at >= DATE_TRUNC('month', CURRENT_DATE) - INTERVAL '1 month' AND l.created_at < DATE_TRUNC('month', CURRENT_DATE)) as last_month
+                    FROM leads l
+                    WHERE l.tenant_id = $1 ${oFilter}
+                `;
+                const kpiRes = await pool.query(kpiQuery, oParams);
+                const kpiData = kpiRes.rows[0];
+
+                // 2. Trend Data
+                let trendQuery = '';
+                if (dateRange === 'Today') {
+                    trendQuery = `
+                        SELECT TO_CHAR(DATE_TRUNC('hour', l.created_at), 'HH12 AM') as period, COUNT(*) as leads
+                        FROM leads l
+                        WHERE l.tenant_id = $1 AND l.created_at >= CURRENT_DATE
+                        ${oFilter}
+                        GROUP BY 1, DATE_TRUNC('hour', l.created_at)
+                        ORDER BY DATE_TRUNC('hour', l.created_at) ASC
+                    `;
+                } else if (dateRange === 'This Week') {
+                    trendQuery = `
+                        SELECT TO_CHAR(DATE_TRUNC('day', l.created_at), 'Dy') as period, COUNT(*) as leads
+                        FROM leads l
+                        WHERE l.tenant_id = $1 AND l.created_at >= CURRENT_DATE - INTERVAL '7 days'
+                        ${oFilter}
+                        GROUP BY 1, DATE_TRUNC('day', l.created_at)
+                        ORDER BY DATE_TRUNC('day', l.created_at) ASC
+                    `;
+                } else {
+                    trendQuery = `
+                        SELECT TO_CHAR(DATE_TRUNC('day', l.created_at), 'Mon DD') as period, COUNT(*) as leads
+                        FROM leads l
+                        WHERE l.tenant_id = $1 AND l.created_at >= CURRENT_DATE - INTERVAL '30 days'
+                        ${oFilter}
+                        GROUP BY 1, DATE_TRUNC('day', l.created_at)
+                        ORDER BY DATE_TRUNC('day', l.created_at) ASC
+                    `;
+                }
+                const trendRes = await pool.query(trendQuery, oParams);
+
+                // 3. Status Overview
+                const statusQuery = `
+                    SELECT 
+                        ls.status_category as category,
+                        ls.label as status,
+                        ls.color,
+                        COUNT(*) as count
+                    FROM leads l
+                    JOIN lead_statuses ls ON l.status = ls.value AND (ls.tenant_id = $1 OR ls.tenant_id IS NULL)
+                    WHERE l.tenant_id = $1 ${oFilter}
+                    GROUP BY 1, 2, 3
+                    ORDER BY 1, 4 DESC
+                `;
+                const statusRes = await pool.query(statusQuery, oParams);
+
+                resultData = {
+                    kpis: kpiData,
+                    trend: trendRes.rows,
+                    statusBreakdown: statusRes.rows
+                };
+                break;
+            }
+
+            case 'mql-sql-summary': {
+                const { sources, owner, dateRange } = req.query;
+                const mParams = [tenant_id];
+                let mIndex = 2;
+                let mFilter = '';
+
+                if (sources) {
+                    const sArr = Array.isArray(sources) ? sources : [sources];
+                    if (sArr.length > 0 && !sArr.includes('All Sources')) {
+                        mFilter += ` AND l.source = ANY($${mIndex++})`;
+                        mParams.push(sArr);
+                    }
+                }
+
+                if (owner && owner !== 'All Owners') {
+                    mFilter += ` AND l.owner_id = $${mIndex++}`;
+                    mParams.push(owner);
+                }
+
+                // 1. Distribution (Donut Chart)
+                // SQL >= 80, MQL >= 40, Unqualified < 40
+                const distributionQuery = `
+                    SELECT 
+                        COUNT(*) FILTER (WHERE l.current_score >= 80) as sql_count,
+                        COUNT(*) FILTER (WHERE l.current_score >= 40 AND l.current_score < 80) as mql_count,
+                        COUNT(*) FILTER (WHERE l.current_score < 40 OR l.current_score IS NULL) as unqualified_count
+                    FROM leads l
+                    WHERE l.tenant_id = $1 ${mFilter}
+                `;
+                const distRes = await pool.query(distributionQuery, mParams);
+
+                // 2. Source Wise Breakdown
+                const sourceBreakdownQuery = `
+                    SELECT 
+                        l.source,
+                        COUNT(*) as total,
+                        COUNT(*) FILTER (WHERE l.current_score >= 40 AND l.current_score < 80) as mql,
+                        COUNT(*) FILTER (WHERE l.current_score >= 80) as sql
+                    FROM leads l
+                    WHERE l.tenant_id = $1 AND l.source IS NOT NULL ${mFilter}
+                    GROUP BY l.source
+                    ORDER BY total DESC
+                    LIMIT 10
+                `;
+                const sourceRes = await pool.query(sourceBreakdownQuery, mParams);
+
+                // 3. Trend Data
+                let trendQuery = `
+                    SELECT 
+                        TO_CHAR(DATE_TRUNC('week', l.created_at), 'Mon DD') as week,
+                        DATE_TRUNC('week', l.created_at) as week_date,
+                        COUNT(*) FILTER (WHERE l.current_score >= 40 AND l.current_score < 80) as mql,
+                        COUNT(*) FILTER (WHERE l.current_score >= 80) as sql,
+                        COUNT(*) FILTER (WHERE l.current_score < 40 OR l.current_score IS NULL) as unqualified
+                    FROM leads l
+                    WHERE l.tenant_id = $1 ${mFilter}
+                    GROUP BY 1, 2
+                    ORDER BY 2 ASC
+                    LIMIT 12
+                `;
+                const trendRes = await pool.query(trendQuery, mParams);
+
+                // 4. Qualification Rules (From config)
+                const rulesQuery = `
+                    SELECT 
+                        rule_name as rule,
+                        points as "mqlWeight",
+                        TRUE as "sqlRequired",
+                        (SELECT COUNT(*) 
+                         FROM lead_scores 
+                         WHERE tenant_id = $1 AND framework_type = 'AUTOMATED' AND (data->'rules'->>rule_name)::numeric > 0) * 100 / 
+                        NULLIF((SELECT COUNT(*) FROM lead_scores WHERE tenant_id = $1 AND framework_type = 'AUTOMATED'), 0) as "passRate"
+                    FROM scoring_rules
+                    WHERE (tenant_id = $1 OR tenant_id IS NULL) AND is_active = TRUE
+                `;
+                const rulesRes = await pool.query(rulesQuery, [tenant_id]);
+
+                resultData = {
+                    distribution: [
+                        { name: "SQL", value: parseInt(distRes.rows[0].sql_count), color: "#10b981", description: "Sales Qualified Leads" },
+                        { name: "MQL", value: parseInt(distRes.rows[0].mql_count), color: "#3b82f6", description: "Marketing Qualified Leads" },
+                        { name: "Unqualified", value: parseInt(distRes.rows[0].unqualified_count), color: "#e2e8f0", description: "Did not meet criteria" }
+                    ],
+                    sourceBreakdown: sourceRes.rows,
+                    trend: trendRes.rows,
+                    rules: rulesRes.rows
+                };
+                break;
+            }
+
+            case 'team-performance': {
+                const { teams, agents, sources, dateRange } = req.query;
+                const tParams = [tenant_id];
+                let tIndex = 2;
+                let tFilter = '';
+
+                if (sources) {
+                    const sArr = Array.isArray(sources) ? sources : [sources];
+                    if (sArr.length > 0 && !sArr.includes('All Sources')) {
+                        tFilter += ` AND l.source = ANY($${tIndex++})`;
+                        tParams.push(sArr);
+                    }
+                }
+
+                if (agents) {
+                    const aArr = Array.isArray(agents) ? agents : [agents];
+                    if (aArr.length > 0 && !aArr.includes('All Agents')) {
+                        tFilter += ` AND l.owner_id = ANY($${tIndex++})`;
+                        tParams.push(aArr);
+                    }
+                }
+
+                // 1. Agent Stats
+                const agentStatsQuery = `
+                    WITH FirstActivity AS (
+                        SELECT 
+                            lead_id, 
+                            MIN(occurred_at) as first_contact
+                        FROM activities
+                        GROUP BY lead_id
+                    )
+                    SELECT 
+                        u.id,
+                        u.first_name || ' ' || u.last_name as name,
+                        'Sales' as team, -- Placeholder for team
+                        COUNT(l.id) as "leadsAssigned",
+                        AVG(EXTRACT(EPOCH FROM (fa.first_contact - l.created_at))/3600) as "avgResponseTime",
+                        COUNT(l.id) FILTER (WHERE ls.status_category = 'CONVERTED') * 100.0 / NULLIF(COUNT(l.id), 0) as "conversionRate",
+                        COUNT(l.id) FILTER (WHERE ls.status_category IN ('CONVERTED', 'DISQUALIFIED')) * 100.0 / NULLIF(COUNT(l.id), 0) as "closureRate",
+                        COUNT(l.id) FILTER (WHERE fa.first_contact <= l.created_at + INTERVAL '2 hours') * 100.0 / NULLIF(COUNT(l.id), 0) as "slaCompliance"
+                    FROM users u
+                    LEFT JOIN leads l ON u.id = l.owner_id AND l.tenant_id = $1 ${tFilter}
+                    LEFT JOIN lead_statuses ls ON l.status = ls.value AND (ls.tenant_id = $1 OR ls.tenant_id IS NULL)
+                    LEFT JOIN FirstActivity fa ON l.id = fa.lead_id
+                    WHERE u.tenant_id = $1
+                    GROUP BY u.id, u.first_name, u.last_name
+                    HAVING COUNT(l.id) > 0
+                    ORDER BY "leadsAssigned" DESC
+                `;
+                const agentRes = await pool.query(agentStatsQuery, tParams);
+
+                // 2. Trend Data
+                const trendQuery = `
+                    WITH AgentWeeklyStats AS (
+                        SELECT 
+                            l.owner_id,
+                            DATE_TRUNC('week', l.created_at) as week_date,
+                            COUNT(l.id) as total_leads,
+                            COUNT(l.id) FILTER (WHERE ls.status_category = 'CONVERTED') as converted_leads
+                        FROM leads l
+                        LEFT JOIN lead_statuses ls ON l.status = ls.value AND (ls.tenant_id = $1 OR ls.tenant_id IS NULL)
+                        WHERE l.tenant_id = $1 ${tFilter}
+                        GROUP BY l.owner_id, week_date
+                    )
+                    SELECT 
+                        TO_CHAR(week_date, 'Mon DD') as week,
+                        week_date,
+                        AVG(converted_leads * 100.0 / NULLIF(total_leads, 0)) as "teamAvg",
+                        MAX(converted_leads * 100.0 / NULLIF(total_leads, 0)) as "topPerformer",
+                        MIN(converted_leads * 100.0 / NULLIF(total_leads, 0)) as "lowPerformer"
+                    FROM AgentWeeklyStats
+                    GROUP BY week, week_date
+                    ORDER BY week_date ASC
+                    LIMIT 12
+                `;
+                const trendRes = await pool.query(trendQuery, tParams);
+
+                resultData = {
+                    agents: agentRes.rows.map(r => ({
+                        ...r,
+                        avgResponseTime: parseFloat(r.avgResponseTime || 0).toFixed(1),
+                        conversionRate: parseFloat(r.conversionRate || 0).toFixed(1),
+                        closureRate: parseFloat(r.closureRate || 0).toFixed(1),
+                        slaCompliance: Math.round(parseFloat(r.slaCompliance || 0))
+                    })),
+                    trend: trendRes.rows.map(r => ({
+                        week: r.week,
+                        teamAvg: parseFloat(r.teamAvg || 0).toFixed(1),
+                        topPerformer: parseFloat(r.topPerformer || 0).toFixed(1),
+                        lowPerformer: parseFloat(r.lowPerformer || 0).toFixed(1)
+                    }))
+                };
+                break;
+            }
+
             default:
                 // Return a summary if no specific type is requested
                 const summaryQuery = `

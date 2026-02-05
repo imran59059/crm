@@ -1,6 +1,4 @@
-"use client"
-
-import { useState } from "react"
+import { useState, useEffect, useCallback } from "react"
 import {
   Users,
   Clock,
@@ -15,8 +13,12 @@ import {
   X,
   Filter,
   Award,
+  Loader2,
+  RefreshCw,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { reportsApi } from "@/lib/api/reports"
+import { toast } from "sonner"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -38,115 +40,9 @@ import {
   ReferenceLine,
 } from "recharts"
 
-// Agent performance data
-const agentData = [
-  {
-    id: 1,
-    name: "Sarah Johnson",
-    team: "Enterprise",
-    leadsAssigned: 156,
-    avgResponseTime: 1.2,
-    conversionRate: 32.5,
-    closureRate: 78.4,
-    slaCompliance: 96,
-  },
-  {
-    id: 2,
-    name: "Michael Chen",
-    team: "SMB",
-    leadsAssigned: 198,
-    avgResponseTime: 1.8,
-    conversionRate: 28.3,
-    closureRate: 72.1,
-    slaCompliance: 89,
-  },
-  {
-    id: 3,
-    name: "Emily Davis",
-    team: "Enterprise",
-    leadsAssigned: 134,
-    avgResponseTime: 0.9,
-    conversionRate: 35.8,
-    closureRate: 82.3,
-    slaCompliance: 98,
-  },
-  {
-    id: 4,
-    name: "James Wilson",
-    team: "Mid-Market",
-    leadsAssigned: 167,
-    avgResponseTime: 2.4,
-    conversionRate: 24.6,
-    closureRate: 68.9,
-    slaCompliance: 82,
-  },
-  {
-    id: 5,
-    name: "Amanda Lopez",
-    team: "SMB",
-    leadsAssigned: 212,
-    avgResponseTime: 3.1,
-    conversionRate: 21.2,
-    closureRate: 64.5,
-    slaCompliance: 74,
-  },
-  {
-    id: 6,
-    name: "David Park",
-    team: "Mid-Market",
-    leadsAssigned: 145,
-    avgResponseTime: 1.5,
-    conversionRate: 29.7,
-    closureRate: 75.8,
-    slaCompliance: 91,
-  },
-]
-
-// Performance trend data
-const trendData = [
-  { week: "Week 1", teamAvg: 26.2, topPerformer: 34.1, lowPerformer: 19.8 },
-  { week: "Week 2", teamAvg: 27.1, topPerformer: 35.2, lowPerformer: 20.4 },
-  { week: "Week 3", teamAvg: 28.4, topPerformer: 36.8, lowPerformer: 21.1 },
-  { week: "Week 4", teamAvg: 27.8, topPerformer: 35.9, lowPerformer: 20.8 },
-  { week: "Week 5", teamAvg: 29.2, topPerformer: 37.4, lowPerformer: 22.3 },
-  { week: "Week 6", teamAvg: 28.9, topPerformer: 36.5, lowPerformer: 21.9 },
-]
-
-// Prepare chart data
-const leadsHandledData = [...agentData]
-  .sort((a, b) => b.leadsAssigned - a.leadsAssigned)
-  .map((agent) => ({
-    name: agent.name.split(" ")[0],
-    fullName: agent.name,
-    leads: agent.leadsAssigned,
-  }))
-
-const responseTimeData = agentData.map((agent) => ({
-  name: agent.name.split(" ")[0],
-  fullName: agent.name,
-  responseTime: agent.avgResponseTime,
-  sla: 2.0,
-  meetsSLA: agent.avgResponseTime <= 2.0,
-}))
-
-const conversionClosureData = agentData.map((agent) => ({
-  name: agent.name.split(" ")[0],
-  fullName: agent.name,
-  conversion: agent.conversionRate,
-  closure: agent.closureRate,
-}))
-
 const savedViews = ["Default View", "By Team", "Top Performers", "Needs Coaching"]
 const dateRangeOptions = ["Last 7 Days", "Last 30 Days", "Last 90 Days", "This Quarter", "Custom"]
 const teamOptions = ["All Teams", "Enterprise", "Mid-Market", "SMB"]
-const agentOptions = ["All Agents", ...agentData.map((a) => a.name)]
-const sourceOptions = ["All Sources", "Website", "LinkedIn", "Referral", "Events"]
-
-// Calculate KPIs
-const totalLeads = agentData.reduce((sum, a) => sum + a.leadsAssigned, 0)
-const avgResponseTime = (agentData.reduce((sum, a) => sum + a.avgResponseTime, 0) / agentData.length).toFixed(1)
-const overallConversion = (agentData.reduce((sum, a) => sum + a.conversionRate, 0) / agentData.length).toFixed(1)
-const overallClosure = (agentData.reduce((sum, a) => sum + a.closureRate, 0) / agentData.length).toFixed(1)
 
 export function TeamPerformanceReport() {
   const [currentView, setCurrentView] = useState("Default View")
@@ -156,6 +52,77 @@ export function TeamPerformanceReport() {
   const [selectedSources, setSelectedSources] = useState<string[]>(["All Sources"])
   const [tableExpanded, setTableExpanded] = useState(false)
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
+
+  const [agentOptions, setAgentOptions] = useState<any[]>(["All Agents"])
+  const [sourceOptions, setSourceOptions] = useState<string[]>(["All Sources"])
+  const [reportData, setReportData] = useState<any>(null)
+  const [isLoading, setIsLoading] = useState(true)
+  const [isRefreshing, setIsRefreshing] = useState(false)
+
+  const fetchData = useCallback(async (isRefresh = false) => {
+    try {
+      if (isRefresh) setIsRefreshing(true)
+      else setIsLoading(true)
+
+      const [res, sourcesRes, ownersRes] = await Promise.all([
+        reportsApi.getLeadsReport({
+          type: 'team-performance',
+          sources: selectedSources,
+          agents: selectedAgents,
+          teams: selectedTeams,
+          dateRange
+        } as any),
+        reportsApi.getLeadsReport({ type: 'lead-sources' }),
+        reportsApi.getLeadsReport({ type: 'lead-owners' })
+      ])
+
+      setReportData(res.data)
+      if (sourcesRes.data) setSourceOptions(["All Sources", ...sourcesRes.data])
+      if (ownersRes.data) setAgentOptions(["All Agents", ...ownersRes.data.map((o: any) => o.name)])
+    } catch (error) {
+      console.error("Failed to fetch team performance data:", error)
+      toast.error("Failed to load report data")
+    } finally {
+      setIsLoading(false)
+      setIsRefreshing(false)
+    }
+  }, [selectedSources, selectedAgents, selectedTeams, dateRange])
+
+  useEffect(() => {
+    fetchData()
+  }, [fetchData])
+
+  // Extract data for UI
+  const agentData = reportData?.agents || []
+  const trendData = reportData?.trend || []
+
+  const totalLeads = agentData.reduce((sum: number, a: any) => sum + parseInt(a.leadsAssigned), 0)
+  const avgResponseTime = (agentData.reduce((sum: number, a: any) => sum + parseFloat(a.avgResponseTime), 0) / (agentData.length || 1)).toFixed(1)
+  const overallConversion = (agentData.reduce((sum: number, a: any) => sum + parseFloat(a.conversionRate), 0) / (agentData.length || 1)).toFixed(1)
+  const overallClosure = (agentData.reduce((sum: number, a: any) => sum + parseFloat(a.closureRate), 0) / (agentData.length || 1)).toFixed(1)
+
+  const leadsHandledData = [...agentData]
+    .sort((a, b) => b.leadsAssigned - a.leadsAssigned)
+    .map((agent) => ({
+      name: agent.name.split(" ")[0],
+      fullName: agent.name,
+      leads: parseInt(agent.leadsAssigned),
+    }))
+
+  const responseTimeData = agentData.map((agent: any) => ({
+    name: agent.name.split(" ")[0],
+    fullName: agent.name,
+    responseTime: parseFloat(agent.avgResponseTime),
+    sla: 2.0,
+    meetsSLA: parseFloat(agent.avgResponseTime) <= 2.0,
+  }))
+
+  const conversionClosureData = agentData.map((agent: any) => ({
+    name: agent.name.split(" ")[0],
+    fullName: agent.name,
+    conversion: parseFloat(agent.conversionRate),
+    closure: parseFloat(agent.closureRate),
+  }))
 
   const toggleTeam = (team: string) => {
     if (team === "All Teams") {
@@ -228,74 +195,42 @@ export function TeamPerformanceReport() {
     description: string
   }
 
+  // Automated Insights logic based on real data
+  const bestPerformer = [...agentData].sort((a, b) => parseFloat(b.conversionRate) - parseFloat(a.conversionRate))[0]
+  const highVolumeNeedsCoaching = [...agentData].sort((a, b) => b.leadsAssigned - a.leadsAssigned).find(a => parseFloat(a.conversionRate) < overallConversion)
+
   const insights: Insight[] = [
-    {
+    bestPerformer ? {
       type: "success",
-      title: "Emily Davis leads in efficiency",
-      description:
-        "Fastest response time (0.9h) and highest conversion rate (35.8%). Great candidate for mentoring.",
-    },
-    {
+      title: `${bestPerformer.name} leads in efficiency`,
+      description: `Highest conversion rate (${bestPerformer.conversionRate}%). Great candidate for mentoring others.`,
+    } : null,
+    highVolumeNeedsCoaching ? {
       type: "coaching",
-      title: "Amanda Lopez handles high volume",
-      description:
-        "Highest lead volume (212) but lower conversion (21.2%). May benefit from quality-focused coaching.",
-    },
+      title: `${highVolumeNeedsCoaching.name} handles high volume`,
+      description: `High lead volume (${highVolumeNeedsCoaching.leadsAssigned}) but conversion is below average. May benefit from focus coaching.`,
+    } : null,
     {
       type: "trend",
-      title: "Team conversion improving",
-      description:
-        "Overall conversion rate increased 3.6% this period. Mid-month coaching session showed positive impact.",
+      title: "Team performance tracking",
+      description: `Overall conversion rate is ${overallConversion}% for this period. Total leads handled: ${totalLeads}.`,
     },
-  ]
+  ].filter(Boolean) as Insight[]
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen bg-slate-50">
+        <div className="flex flex-col items-center gap-3">
+          <Loader2 className="h-8 w-8 animate-spin text-slate-400" />
+          <p className="text-sm text-slate-500 font-medium">Analyzing team performance...</p>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="min-h-screen bg-slate-50">
-      {/* Page Header */}
-      <div className="bg-white border-b border-slate-200 px-4 sm:px-6 py-4">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h1 className="text-xl sm:text-2xl font-semibold text-slate-900">
-              Team / Agent Performance
-            </h1>
-            <p className="text-sm text-slate-500 mt-1">
-              Analyze lead handling efficiency, response time, and conversion by agent
-            </p>
-          </div>
 
-          <div className="flex items-center gap-2">
-            {/* Saved Views Dropdown */}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
-                  <Bookmark size={16} />
-                  <span className="hidden sm:inline">{currentView}</span>
-                  <ChevronDown size={16} />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
-                {savedViews.map((view) => (
-                  <DropdownMenuItem
-                    key={view}
-                    onClick={() => setCurrentView(view)}
-                    className={cn("cursor-pointer", view === currentView && "bg-slate-100 font-medium")}
-                  >
-                    {view === currentView && <Check size={16} className="mr-2" />}
-                    {view !== currentView && <span className="mr-6" />}
-                    {view}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-
-            {/* Export Button */}
-            <button className="flex items-center gap-2 rounded-lg bg-slate-900 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-slate-800">
-              <Download size={16} />
-              <span className="hidden sm:inline">Export</span>
-            </button>
-          </div>
-        </div>
-      </div>
 
       {/* Sticky Filter Bar */}
       <div className="sticky top-0 z-30 bg-white border-b border-slate-200 px-4 sm:px-6 py-3">
