@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react"
 import { X, ArrowLeft, ArrowRight, Mail, Phone, PhoneIncoming, PhoneOutgoing, MessageSquare, CheckCircle2, ChevronDown, ChevronUp, UserCheck, User, Zap, Target, Loader2, Clock, Calendar, Briefcase, Building2, Globe, DollarSign } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge"
 import type { Lead } from "@/lib/types/leads"
 import { LeadScoringTab } from "./leads/lead-scoring-tab"
 import { activitiesApi, type Activity } from "@/lib/api/activities"
@@ -20,9 +21,10 @@ interface LeadDetailsProps {
     onNavigate: (index: number) => void
     onUpdate?: () => void
     onConvert?: () => void
+    statuses?: any[]
 }
 
-export function LeadDetails({ lead, onClose, allLeads, currentIndex, onNavigate, onUpdate, onConvert }: LeadDetailsProps) {
+export function LeadDetails({ lead, onClose, allLeads, currentIndex, onNavigate, onUpdate, onConvert, statuses = [] }: LeadDetailsProps) {
     const [activeTab, setActiveTab] = useState("overview")
     const [expandedSections, setExpandedSections] = useState<string[]>(["information"])
     const [activities, setActivities] = useState<Activity[]>([])
@@ -46,7 +48,7 @@ export function LeadDetails({ lead, onClose, allLeads, currentIndex, onNavigate,
         } finally {
             setIsLoadingActivities(false)
         }
-    }, [lead?.id])
+    }, [lead?.id, lead?.status])
 
     useEffect(() => {
         fetchActivities()
@@ -295,9 +297,9 @@ export function LeadDetails({ lead, onClose, allLeads, currentIndex, onNavigate,
                                             </CardTitle>
                                         </CardHeader>
                                         <CardContent className="p-0">
-                                            {activities.length > 0 ? (
+                                            {activities.filter(a => a.type !== 'status_change').length > 0 ? (
                                                 <div className="divide-y divide-border/50">
-                                                    {activities.slice(0, 5).map((activity) => (
+                                                    {activities.filter(a => a.type !== 'status_change').slice(0, 5).map((activity) => (
                                                         <div key={activity.id} className="p-4 hover:bg-muted/30 transition-colors">
                                                             <div className="flex gap-3">
                                                                 <div className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center flex-shrink-0">
@@ -310,7 +312,60 @@ export function LeadDetails({ lead, onClose, allLeads, currentIndex, onNavigate,
                                                                             {format(new Date(activity.occurred_at), "MMM d, HH:mm")}
                                                                         </span>
                                                                     </div>
-                                                                    <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed" title={activity.description}>{activity.description}</p>
+                                                                    {activity.description && (activity.description.startsWith('status_flow:') || activity.description.includes('status was changed to')) ? (
+                                                                        <div className="mt-2 mb-3">
+                                                                            {(() => {
+                                                                                let oldStatus = 'None';
+                                                                                let newStatus = '';
+                                                                                let reason = '';
+
+                                                                                if (activity.description.startsWith('status_flow:')) {
+                                                                                    const [flowPart, reasonPart] = activity.description.split('|');
+                                                                                    const flow = flowPart.replace('status_flow:', '');
+                                                                                    [oldStatus, newStatus] = flow.split('->');
+                                                                                    reason = reasonPart?.replace('reason:', '') || '';
+                                                                                } else {
+                                                                                    newStatus = activity.description.split('to ').pop() || '';
+                                                                                    oldStatus = 'Previous';
+                                                                                }
+
+                                                                                const getStatusDisplay = (val: string) => {
+                                                                                    const statusConfig = statuses.find(s => s.value === val);
+                                                                                    return {
+                                                                                        label: statusConfig?.label || val.replace(/_/g, ' '),
+                                                                                        color: statusConfig?.color || '#64748b'
+                                                                                    };
+                                                                                };
+
+                                                                                const fromStatus = getStatusDisplay(oldStatus);
+                                                                                const toStatus = getStatusDisplay(newStatus);
+
+                                                                                return (
+                                                                                    <div className="space-y-2">
+                                                                                        <div className="flex items-center gap-2 py-1 px-2 bg-slate-50 border border-slate-100 w-fit rounded-md">
+                                                                                            <Badge variant="outline" className="capitalize bg-white text-slate-500 border-slate-200 px-1.5 py-0 text-[9px] font-medium">
+                                                                                                {fromStatus.label}
+                                                                                            </Badge>
+                                                                                            <ArrowRight size={10} className="text-slate-300" />
+                                                                                            <Badge
+                                                                                                className="capitalize text-white border-transparent px-1.5 py-0 text-[10px] font-bold shadow-sm"
+                                                                                                style={{ backgroundColor: toStatus.color }}
+                                                                                            >
+                                                                                                {toStatus.label}
+                                                                                            </Badge>
+                                                                                        </div>
+                                                                                        {reason && (
+                                                                                            <p className="text-[10px] text-slate-500 italic border-l border-indigo-200 pl-2">
+                                                                                                "{reason}"
+                                                                                            </p>
+                                                                                        )}
+                                                                                    </div>
+                                                                                );
+                                                                            })()}
+                                                                        </div>
+                                                                    ) : (
+                                                                        <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed" title={activity.description}>{activity.description}</p>
+                                                                    )}
 
                                                                     {activity.type === 'call' && (
                                                                         <div className="flex flex-wrap gap-2 mt-2">
@@ -455,7 +510,73 @@ export function LeadDetails({ lead, onClose, allLeads, currentIndex, onNavigate,
                                                             {format(new Date(activity.occurred_at), "MMM d, yyyy · HH:mm")}
                                                         </span>
                                                     </div>
-                                                    <p className="text-xs text-slate-600 leading-relaxed mb-4">{activity.description}</p>
+
+                                                    {activity.description && (activity.description.startsWith('status_flow:') || activity.description.includes('status was changed to')) ? (
+                                                        <div className="space-y-4 mb-4">
+                                                            {(() => {
+                                                                let oldStatus = 'None';
+                                                                let newStatus = '';
+                                                                let reason = '';
+
+                                                                if (activity.description.startsWith('status_flow:')) {
+                                                                    const [flowPart, reasonPart] = activity.description.split('|');
+                                                                    const flow = flowPart.replace('status_flow:', '');
+                                                                    [oldStatus, newStatus] = flow.split('->');
+                                                                    reason = reasonPart?.replace('reason:', '') || '';
+                                                                } else {
+                                                                    // Fallback for old format: "Lead status was changed to qualified"
+                                                                    newStatus = activity.description.split('to ').pop() || '';
+                                                                    oldStatus = 'Previous';
+                                                                }
+
+                                                                const getStatusDisplay = (val: string) => {
+                                                                    const statusConfig = statuses.find(s => s.value === val);
+                                                                    return {
+                                                                        label: statusConfig?.label || val.replace(/_/g, ' '),
+                                                                        color: statusConfig?.color || '#64748b'
+                                                                    };
+                                                                };
+
+                                                                const fromStatus = getStatusDisplay(oldStatus);
+                                                                const toStatus = getStatusDisplay(newStatus);
+
+                                                                return (
+                                                                    <>
+                                                                        <div className="flex items-center gap-3 py-2 px-3 bg-slate-50 border border-slate-100 w-fit rounded-lg">
+                                                                            <div className="flex flex-col items-center">
+                                                                                <span className="text-[8px] font-bold text-slate-400 uppercase mb-1">From</span>
+                                                                                <Badge variant="outline" className="capitalize bg-white text-slate-600 border-slate-200 px-2 py-0 text-[10px]">
+                                                                                    {fromStatus.label}
+                                                                                </Badge>
+                                                                            </div>
+
+                                                                            <ArrowRight size={14} className="text-slate-300 mt-4" />
+
+                                                                            <div className="flex flex-col items-center">
+                                                                                <span className="text-[8px] font-bold text-slate-400 uppercase mb-1">To</span>
+                                                                                <Badge
+                                                                                    className="capitalize text-white border-transparent px-2 py-0 text-[10px] font-bold shadow-sm"
+                                                                                    style={{ backgroundColor: toStatus.color }}
+                                                                                >
+                                                                                    {toStatus.label}
+                                                                                </Badge>
+                                                                            </div>
+                                                                        </div>
+                                                                        {reason && (
+                                                                            <div className="flex flex-col gap-1.5 pl-3 border-l-2 border-indigo-100">
+                                                                                <span className="text-[9px] font-bold text-indigo-400 uppercase tracking-wider">Remarks</span>
+                                                                                <p className="text-xs text-slate-600 italic leading-relaxed">
+                                                                                    "{reason}"
+                                                                                </p>
+                                                                            </div>
+                                                                        )}
+                                                                    </>
+                                                                );
+                                                            })()}
+                                                        </div>
+                                                    ) : (
+                                                        <p className="text-xs text-slate-600 leading-relaxed mb-4">{activity.description}</p>
+                                                    )}
 
                                                     {activity.type === 'call' && (
                                                         <div className="flex flex-wrap gap-2 mb-4 bg-slate-50/50 p-3 rounded-lg border border-slate-100">
@@ -499,14 +620,16 @@ export function LeadDetails({ lead, onClose, allLeads, currentIndex, onNavigate,
                                                         </div>
                                                     )}
 
-                                                    <div className="flex items-center gap-2 pt-3 border-t border-slate-50">
-                                                        <div className="w-5 h-5 rounded-full bg-blueGray-100 flex items-center justify-center overflow-hidden">
-                                                            <User size={12} className="text-slate-400" />
+                                                    {activity.creator_name && (
+                                                        <div className="flex items-center gap-2 pt-3 mt-auto border-t border-slate-50">
+                                                            <div className="w-5 h-5 rounded-full bg-slate-100 flex items-center justify-center">
+                                                                <User size={10} className="text-slate-500" />
+                                                            </div>
+                                                            <span className="text-[9px] font-bold text-slate-500 uppercase tracking-wider">
+                                                                Logged by {activity.creator_name}
+                                                            </span>
                                                         </div>
-                                                        <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wide">
-                                                            Logged by {activity.creator_name || "System"}
-                                                        </span>
-                                                    </div>
+                                                    )}
                                                 </div>
                                             </div>
                                         ))}

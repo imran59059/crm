@@ -1,6 +1,7 @@
 const pool = require('../config/database');
 const auditLogger = require('../utils/auditLogger');
 const { getLeadQuality, evaluateLeadRules, logScoringHistory } = require('./scoringController');
+const { createActivity } = require('./activityController');
 
 /**
  * Helper to check for duplicate leads by email or phone within a tenant
@@ -281,6 +282,13 @@ const updateLeadStatus = async (req, res, next) => {
         const { status, remarks } = req.body;
         const { tenant_id, id: user_id } = req.user;
 
+        // Fetch current status before update
+        const currentLead = await pool.query('SELECT status FROM leads WHERE id = $1 AND tenant_id = $2', [id, tenant_id]);
+        if (currentLead.rows.length === 0) {
+            return res.status(404).json({ success: false, message: 'Lead not found' });
+        }
+        const oldStatus = currentLead.rows[0].status;
+
         const isDisqualified = status === 'disqualified' || status === 'lost';
 
         const result = await pool.query(
@@ -296,6 +304,16 @@ const updateLeadStatus = async (req, res, next) => {
         if (result.rows.length === 0) {
             return res.status(404).json({ success: false, message: 'Lead not found' });
         }
+
+        // Log to activities with structured description
+        await createActivity({
+            tenant_id,
+            user_id,
+            type: 'status_change',
+            subject: 'Lead Status Updated',
+            description: `status_flow:${oldStatus || 'None'}->${status}${remarks ? `|reason:${remarks}` : ''}`,
+            lead_id: id
+        });
 
         await auditLogger({
             tenant_id,
@@ -380,13 +398,17 @@ const convertLead = async (req, res, next) => {
             [custom_status || 'converted', lead_id]
         );
 
-        // 5. Add to list if provided
-        if (list_id) {
-            await client.query(
-                'INSERT INTO contact_list_members (list_id, contact_id) VALUES ($1, $2)',
-                [list_id, contact_id]
-            );
-        }
+        // Create activity log
+        await createActivity({
+            tenant_id,
+            user_id,
+            type: 'status_change',
+            subject: 'Lead Converted',
+            description: `status_flow:${lead.status}->${custom_status || 'converted'}${conversion_note ? `|reason:${conversion_note}` : ''}`,
+            lead_id,
+            contact_id,
+            client
+        });
 
         await client.query('COMMIT');
 
@@ -514,6 +536,12 @@ const bulkUpdateLeadsStatus = async (req, res, next) => {
 
         const isDisqualified = status === 'disqualified' || status === 'lost';
 
+        // Fetch all leads to update to get their current statuses for activity logging
+        const leadsToUpdate = await pool.query(
+            'SELECT id, status FROM leads WHERE id = ANY($1) AND tenant_id = $2',
+            [lead_ids, tenant_id]
+        );
+
         // Update leads
         await pool.query(
             `UPDATE leads SET 
@@ -525,15 +553,24 @@ const bulkUpdateLeadsStatus = async (req, res, next) => {
             [status, isDisqualified ? remarks : null, isDisqualified ? new Date() : null, lead_ids, tenant_id]
         );
 
-        // Individual Audit Logs for tracking
-        for (const lead_id of lead_ids) {
+        // Individual Audit Logs and Activities for tracking
+        for (const lead of leadsToUpdate.rows) {
             await auditLogger({
                 tenant_id,
                 user_id,
                 action: 'UPDATE',
                 entity_table: 'leads',
-                entity_id: lead_id,
+                entity_id: lead.id,
                 new_values: { status, disqualification_reason: remarks }
+            });
+
+            await createActivity({
+                tenant_id,
+                user_id,
+                type: 'status_change',
+                subject: 'Lead Status Updated (Bulk)',
+                description: `status_flow:${lead.status || 'None'}->${status}${remarks ? `|reason:${remarks}` : ''}`,
+                lead_id: lead.id
             });
         }
 

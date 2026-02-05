@@ -1509,6 +1509,7 @@ export function LeadsView() {
                     onNavigate={handleNavigateLead}
                     onUpdate={fetchLeads}
                     onConvert={() => setShowConvertDialog(true)}
+                    statuses={statuses}
                 />
             )}
         </div>
