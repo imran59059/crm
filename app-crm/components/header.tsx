@@ -36,6 +36,7 @@ export function Header({ currentView, isCollapsed, onToggle, isMobileMenuOpen, o
       "revenue-tracking": "Revenue Tracking",
       "company-portfolio": "Company Portfolio",
       "company-aging": "Company Aging",
+      "deal-funnel-tracking": "Deal Funnel Tracking",
       "settings": "Settings",
       "marketing": "Marketing",
       "workflows": "Workflows",

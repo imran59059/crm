@@ -10,6 +10,9 @@ export const companiesApi = {
         return apiClient.get<CompaniesResponse>(`/companies${query ? `?${query}` : ''}`)
     },
 
+    getIndustries: () =>
+        apiClient.get<{ success: boolean; data: string[] }>('/companies/industries'),
+
     getById: (id: string) =>
         apiClient.get<{ success: boolean; data: Company }>(`/companies/${id}`),
 

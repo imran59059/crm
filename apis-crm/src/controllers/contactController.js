@@ -329,7 +329,7 @@ exports.createContact = async (req, res, next) => {
       action: 'CREATE',
       entity_table: 'contacts',
       entity_id: contact.id,
-      new_values: { first_name, last_name, email },
+      new_values: contact,
     });
 
     return res.status(201).json({
@@ -386,6 +386,10 @@ exports.updateContact = async (req, res, next) => {
 
     if (updates.length > 0) {
       queryParams.push(id, tenant_id);
+
+      // Fetch old values for audit
+      const oldContact = await client.query('SELECT * FROM contacts WHERE id = $1', [id]);
+
       const query = `
         UPDATE contacts 
         SET ${updates.join(', ')}, updated_at = CURRENT_TIMESTAMP
@@ -400,58 +404,64 @@ exports.updateContact = async (req, res, next) => {
           message: 'Contact not found',
         });
       }
-    }
 
-    // Sync lists if provided
-    if (list_ids !== undefined) {
-      // Remove existing list assignments
-      await client.query('DELETE FROM contact_list_members WHERE contact_id = $1', [id]);
+      const updatedRecord = result.rows[0];
 
-      // Add new ones
-      if (Array.isArray(list_ids) && list_ids.length > 0) {
-        for (const list_id of list_ids) {
-          await client.query(
-            `INSERT INTO contact_list_members (list_id, contact_id) VALUES ($1, $2)`,
-            [list_id, id]
-          );
+      // Sync lists if provided
+      if (list_ids !== undefined) {
+        // Remove existing list assignments
+        await client.query('DELETE FROM contact_list_members WHERE contact_id = $1', [id]);
+
+        // Add new ones
+        if (Array.isArray(list_ids) && list_ids.length > 0) {
+          for (const list_id of list_ids) {
+            await client.query(
+              `INSERT INTO contact_list_members (list_id, contact_id) VALUES ($1, $2)`,
+              [list_id, id]
+            );
+          }
         }
       }
+
+      await client.query('COMMIT');
+
+      await auditLogger({
+        tenant_id,
+        user_id,
+        action: 'UPDATE',
+        entity_table: 'contacts',
+        entity_id: id,
+        old_values: oldContact.rows[0],
+        new_values: updatedRecord,
+      });
+
+      // Fetch the updated contact with lists
+      const updatedContact = await client.query(
+        `SELECT 
+          c.*, 
+          comp.name as company_name,
+          comp.id as company_id,
+          u.first_name || ' ' || u.last_name as owner_name,
+          COALESCE(
+            (SELECT array_agg(list_id) FROM contact_list_members WHERE contact_id = c.id),
+            ARRAY[]::uuid[]
+          ) as list_ids
+        FROM contacts c
+        LEFT JOIN companies comp ON c.company_id = comp.id
+        LEFT JOIN users u ON c.owner_id = u.id
+        WHERE c.id = $1`,
+        [id]
+      );
+
+      return res.json({
+        success: true,
+        message: 'Contact updated successfully',
+        data: updatedContact.rows[0],
+      });
+    } else {
+      await client.query('COMMIT');
+      return res.json({ success: true, message: 'No changes provided' });
     }
-
-    await client.query('COMMIT');
-
-    await auditLogger({
-      tenant_id,
-      user_id,
-      action: 'UPDATE',
-      entity_table: 'contacts',
-      entity_id: id,
-      new_values: req.body,
-    });
-
-    // Fetch the updated contact with lists
-    const updatedContact = await client.query(
-      `SELECT 
-        c.*, 
-        comp.name as company_name,
-        comp.id as company_id,
-        u.first_name || ' ' || u.last_name as owner_name,
-        COALESCE(
-          (SELECT array_agg(list_id) FROM contact_list_members WHERE contact_id = c.id),
-          ARRAY[]::uuid[]
-        ) as list_ids
-      FROM contacts c
-      LEFT JOIN companies comp ON c.company_id = comp.id
-      LEFT JOIN users u ON c.owner_id = u.id
-      WHERE c.id = $1`,
-      [id]
-    );
-
-    return res.json({
-      success: true,
-      message: 'Contact updated successfully',
-      data: updatedContact.rows[0],
-    });
   } catch (error) {
     await client.query('ROLLBACK');
     next(error);

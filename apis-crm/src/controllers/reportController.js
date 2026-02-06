@@ -408,7 +408,7 @@ const getLeadsReport = async (req, res, next) => {
                         -- Initial stage entries (when lead was created)
                         SELECT 
                             l.status,
-                            DATE_TRUNC('month', l.created_at) as month,
+                            DATE_TRUNC('month', l.created_at) as period_date,
                             l.id as lead_id
                         FROM leads l
                         WHERE l.tenant_id = $1 AND l.created_at >= $2 AND l.created_at <= $3
@@ -418,25 +418,25 @@ const getLeadsReport = async (req, res, next) => {
 
                         -- Status changes recorded in audit logs
                         SELECT 
-                            al.new_values->>'status' as status,
-                            DATE_TRUNC('month', al.created_at) as month,
+                            (al.new_values->>'status') as status,
+                            DATE_TRUNC('month', al.created_at) as period_date,
                             al.entity_id as lead_id
                         FROM audit_logs al
-                        JOIN leads l ON al.entity_id = l.id
+                        JOIN leads l ON al.entity_id::text = l.id::text
                         WHERE al.tenant_id = $1 AND al.entity_table = 'leads' 
-                        AND (al.new_values ? 'status' OR al.action = 'CONVERT')
+                        AND (al.new_values->>'status' IS NOT NULL OR al.action = 'CONVERT')
                         AND al.created_at >= $2 AND al.created_at <= $3
                         ${ftFilterClause}
                     )
                     SELECT 
-                        TO_CHAR(month, 'Mon') as month,
+                        TO_CHAR(period_date, 'Mon') as month,
                         status,
                         COUNT(DISTINCT lead_id) as count,
-                        month as month_date
+                        period_date
                     FROM lead_entries
                     WHERE status IS NOT NULL
-                    GROUP BY month, status
-                    ORDER BY month_date ASC
+                    GROUP BY period_date, status
+                    ORDER BY period_date ASC
                 `;
 
                 const fTrendRes = await pool.query(fTrendQuery, fTrendParams);
@@ -445,17 +445,18 @@ const getLeadsReport = async (req, res, next) => {
                 const monthMap = new Map();
 
                 fTrendRes.rows.forEach(row => {
-                    if (!monthMap.has(row.month)) {
-                        const monthObj = { month: row.month };
+                    const monthKey = row.month; // e.g., 'Jan'
+                    if (!monthMap.has(monthKey)) {
+                        const monthObj = { month: monthKey };
                         // Initialize all known statuses to 0
                         allStatusValues.forEach(v => monthObj[v] = 0);
                         monthObj['won'] = 0; // Ensure won is present
-                        monthMap.set(row.month, monthObj);
+                        monthMap.set(monthKey, monthObj);
                         pivotedData.push(monthObj);
                     }
-                    const monthObj = monthMap.get(row.month);
+                    const monthObj = monthMap.get(monthKey);
                     monthObj[row.status] = parseInt(row.count);
-                    if (row.status === 'converted') monthObj['won'] = parseInt(row.count);
+                    if (row.status === 'converted' || row.status === 'won') monthObj['won'] = parseInt(row.count);
                 });
 
                 resultData = pivotedData;
@@ -507,7 +508,7 @@ const getLeadsReport = async (req, res, next) => {
                     AND (
                         (l.created_at >= $2 AND l.created_at <= $3) -- Created in period
                         OR 
-                        (al.created_at >= $2 AND al.created_at <= $3 AND (al.new_values ? 'status' OR al.old_values ? 'status' OR al.action = 'CONVERT')) -- Touched in period
+                        (al.created_at >= $2 AND al.created_at <= $3 AND (al.new_values->>'status' IS NOT NULL OR al.old_values->>'status' IS NOT NULL OR al.action = 'CONVERT')) -- Touched in period
                     )
                     ${filterClause}
                 `, filterParams);
@@ -529,8 +530,8 @@ const getLeadsReport = async (req, res, next) => {
                 const historyRes = await pool.query(`
                     SELECT entity_id, old_values->>'status' as from_status, new_values->>'status' as to_status, action, created_at
                     FROM audit_logs
-                    WHERE tenant_id = $1 AND entity_table = 'leads' AND entity_id = ANY($2)
-                    AND (new_values ? 'status' OR old_values ? 'status' OR action = 'CONVERT')
+                    WHERE tenant_id = $1 AND entity_table = 'leads' AND entity_id::text = ANY($2::text[])
+                    AND (new_values->>'status' IS NOT NULL OR old_values->>'status' IS NOT NULL OR action = 'CONVERT')
                     ORDER BY created_at ASC
                 `, [tenant_id, leadIds]);
 
@@ -1073,6 +1074,369 @@ const getLeadsReport = async (req, res, next) => {
     }
 };
 
+/**
+ * Sales Report Controller
+ */
+const getSalesReport = async (req, res, next) => {
+    try {
+        const { tenant_id } = req.user;
+        let { type, pipelineId, startDate, endDate, dateRange, sources, owner } = req.query;
+
+        if (dateRange && !startDate && !endDate) {
+            const now = new Date();
+            if (dateRange === 'Last 7 Days') {
+                startDate = new Date(new Date().setDate(now.getDate() - 7)).toISOString();
+            } else if (dateRange === 'Last 30 Days') {
+                startDate = new Date(new Date().setDate(now.getDate() - 30)).toISOString();
+            } else if (dateRange === 'This Month') {
+                startDate = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+            } else if (dateRange === 'This Quarter') {
+                const quarter = Math.floor(now.getMonth() / 3);
+                startDate = new Date(now.getFullYear(), quarter * 3, 1).toISOString();
+            } else if (dateRange === 'This Year') {
+                startDate = new Date(now.getFullYear(), 0, 1).toISOString();
+            } else if (dateRange === 'Last 12 Months') {
+                startDate = new Date(new Date().setFullYear(now.getFullYear() - 1)).toISOString();
+            }
+        }
+
+        let resultData = {};
+
+        switch (type) {
+            case 'deal-funnel': {
+                // 1. Get stages for the pipeline
+                let pipelineClause = '';
+                const pipelineParams = [tenant_id];
+                if (pipelineId) {
+                    pipelineClause = 'AND id = $2';
+                    pipelineParams.push(pipelineId);
+                } else {
+                    pipelineClause = 'AND is_default = true';
+                }
+
+                const pipelineRes = await pool.query(
+                    `SELECT id FROM pipelines WHERE tenant_id = $1 ${pipelineClause} LIMIT 1`,
+                    pipelineParams
+                );
+
+                if (pipelineRes.rows.length === 0) {
+                    resultData = { stages: [] };
+                    break;
+                }
+
+                const currentPipelineId = pipelineRes.rows[0].id;
+
+                const stagesRes = await pool.query(
+                    `SELECT id, name, position, win_probability, stage_category 
+                     FROM pipeline_stages 
+                     WHERE tenant_id = $1 AND pipeline_id = $2
+                     ORDER BY position ASC`,
+                    [tenant_id, currentPipelineId]
+                );
+
+                const stages = stagesRes.rows;
+
+                // 2. Get deal counts for each stage
+                let filters = 'AND d.tenant_id = $1 AND d.pipeline_id = $2';
+                const countParams = [tenant_id, currentPipelineId];
+                let pIndex = 3;
+
+                if (startDate) {
+                    filters += ` AND d.created_at >= $${pIndex++}`;
+                    countParams.push(startDate);
+                }
+                if (endDate) {
+                    filters += ` AND d.created_at <= $${pIndex++}`;
+                    countParams.push(endDate);
+                }
+
+                // Note: Source and owner filters can be added here if needed, 
+                // but deals might not have 'source' directly (it's often from lead)
+                // Assuming deals have owner_id
+
+                if (owner && owner !== 'All Owners') {
+                    // Check if owner is a UUID (user_id) or name
+                    // In deal-funnel-report.tsx, we pass owner name if not 'All Owners'
+                    // but it's better to pass ID. For now let's support name join if needed or ID.
+                    // The UI currently has owners as names.
+
+                    filters += ` AND (u.first_name || ' ' || u.last_name = $${pIndex} OR d.owner_id::text = $${pIndex})`;
+                    countParams.push(owner);
+                    pIndex++;
+                }
+
+                const countsRes = await pool.query(
+                    `SELECT stage_id, COUNT(*) as count
+                     FROM deals d
+                     LEFT JOIN users u ON d.owner_id = u.id
+                     WHERE 1=1 ${filters}
+                     GROUP BY stage_id`,
+                    countParams
+                );
+
+                const countsMap = {};
+                countsRes.rows.forEach(r => countsMap[r.stage_id] = parseInt(r.count));
+
+                // 3. Calculate path history (similar to leads, but for deals)
+                // For now, let's do a simpler count based on current stage 
+                // and assume deals follow the path for the funnel visualization
+
+                // 3. Calculate Average Time in Stage (using audit logs)
+                const timeInStageRes = await pool.query(
+                    `WITH stage_changes AS (
+                        SELECT 
+                            entity_id,
+                            (new_values::jsonb->>'stage_id')::uuid as stage_id,
+                            created_at,
+                            LEAD(created_at) OVER (PARTITION BY entity_id ORDER BY created_at) as next_change
+                        FROM audit_logs
+                        WHERE tenant_id = $1 AND entity_table = 'deals' 
+                        AND (new_values::jsonb ? 'stage_id')
+                    )
+                    SELECT 
+                        stage_id,
+                        AVG(EXTRACT(EPOCH FROM (COALESCE(next_change, CURRENT_TIMESTAMP) - created_at))/86400) as avg_days
+                    FROM stage_changes
+                    WHERE stage_id IS NOT NULL
+                    GROUP BY stage_id`,
+                    [tenant_id]
+                );
+
+                const timeInStageMap = {};
+                timeInStageRes.rows.forEach(r => {
+                    const days = parseFloat(r.avg_days);
+                    if (days < 1) {
+                        const hours = days * 24;
+                        timeInStageMap[r.stage_id] = hours < 1 ? '< 1h' : `${Math.round(hours)}h`;
+                    } else {
+                        timeInStageMap[r.stage_id] = `${Math.round(days)}d`;
+                    }
+                });
+
+                const finalStages = stages.map(s => ({
+                    id: s.id,
+                    label: s.name,
+                    count: countsMap[s.id] || 0,
+                    category: s.stage_category,
+                    winProbability: s.win_probability,
+                    avgTime: timeInStageMap[s.id] || '0d',
+                    color: s.stage_category === 'Closed Won' ? '#10b981' :
+                        s.stage_category === 'Closed Lost' ? '#ef4444' : '#3b82f6'
+                }));
+
+                const totalRes = await pool.query(
+                    `SELECT COUNT(*) as total
+                     FROM deals d
+                     LEFT JOIN users u ON d.owner_id = u.id
+                     WHERE 1=1 ${filters}`,
+                    countParams
+                );
+
+                resultData = {
+                    stages: finalStages,
+                    totalDeals: parseInt(totalRes.rows[0].total || 0)
+                };
+                break;
+            }
+
+            case 'revenue-tracking': {
+                let filters = 'AND d.tenant_id = $1 AND s.stage_category = \'Closed Won\'';
+                const params = [tenant_id];
+                let pIndex = 2;
+
+                if (startDate) {
+                    filters += ` AND COALESCE(d.won_at, d.updated_at) >= $${pIndex++}`;
+                    params.push(startDate);
+                }
+                if (endDate) {
+                    filters += ` AND COALESCE(d.won_at, d.updated_at) <= $${pIndex++}`;
+                    params.push(endDate);
+                }
+                if (owner && owner !== 'All Owners') {
+                    const ownerArr = Array.isArray(owner) ? owner : [owner];
+                    const placeholders1 = ownerArr.map(() => `$${pIndex++}`).join(',');
+                    const placeholders2 = ownerArr.map(() => `$${pIndex++}`).join(',');
+                    filters += ` AND (u.first_name || ' ' || u.last_name IN (${placeholders1}) OR d.owner_id::text IN (${placeholders2}))`;
+                    params.push(...ownerArr, ...ownerArr);
+                }
+
+                // Industry filter
+                const industriesRaw = req.query.industries; // Array of industries
+                if (industriesRaw) {
+                    const indArr = Array.isArray(industriesRaw)
+                        ? industriesRaw.filter(i => i !== 'All Industries')
+                        : (industriesRaw !== 'All Industries' ? [industriesRaw] : []);
+
+                    if (indArr.length > 0) {
+                        const placeholders = indArr.map(() => `$${pIndex++}`).join(',');
+                        filters += ` AND c.industry IN (${placeholders})`;
+                        params.push(...indArr);
+                    }
+                }
+
+                // 1. Company Revenue Details
+                const companiesRes = await pool.query(
+                    `SELECT 
+                        COALESCE(c.name, 'No Company') as company, 
+                        COALESCE(c.industry, 'Unknown') as industry, 
+                        COUNT(d.id) as deals, 
+                        SUM(d.amount) as revenue, 
+                        TO_CHAR(MAX(COALESCE(d.won_at, d.updated_at)), 'YYYY-MM-DD') as "lastDealDate",
+                        COALESCE(u.first_name || ' ' || u.last_name, 'Unassigned') as owner
+                    FROM deals d
+                    LEFT JOIN companies c ON d.company_id = c.id
+                    LEFT JOIN users u ON d.owner_id = u.id
+                    JOIN pipeline_stages s ON d.stage_id = s.id
+                    WHERE 1=1 ${filters}
+                    GROUP BY c.id, c.name, c.industry, u.id, u.first_name, u.last_name
+                    ORDER BY revenue DESC`,
+                    params
+                );
+
+                // 2. Revenue Trend
+                const trendRes = await pool.query(
+                    `SELECT 
+                        TO_CHAR(COALESCE(d.won_at, d.updated_at), 'Mon') as month,
+                        SUM(d.amount) as revenue,
+                        MIN(COALESCE(d.won_at, d.updated_at)) as month_date
+                    FROM deals d
+                    JOIN pipeline_stages s ON d.stage_id = s.id
+                    LEFT JOIN companies c ON d.company_id = c.id
+                    LEFT JOIN users u ON d.owner_id = u.id
+                    WHERE 1=1 ${filters}
+                    GROUP BY TO_CHAR(COALESCE(d.won_at, d.updated_at), 'Mon')
+                    ORDER BY MIN(COALESCE(d.won_at, d.updated_at))`,
+                    params
+                );
+
+                const companyRevenue = companiesRes.rows.map(r => ({
+                    ...r,
+                    deals: parseInt(r.deals),
+                    revenue: parseFloat(r.revenue || 0)
+                }));
+
+                const totalRevenue = companyRevenue.reduce((sum, c) => sum + c.revenue, 0);
+
+                resultData = {
+                    companyRevenue,
+                    revenueTrend: trendRes.rows.map(r => ({
+                        month: r.month,
+                        revenue: parseFloat(r.revenue || 0)
+                    })),
+                    totalRevenue,
+                    totalCompanies: companyRevenue.length
+                };
+                break;
+            }
+
+            case 'company-portfolio': {
+                let filters = 'AND d.tenant_id = $1 AND s.stage_category = \'Closed Won\'';
+                const params = [tenant_id];
+                let pIndex = 2;
+
+                if (startDate) {
+                    filters += ` AND COALESCE(d.won_at, d.updated_at) >= $${pIndex++}`;
+                    params.push(startDate);
+                }
+                if (endDate) {
+                    filters += ` AND COALESCE(d.won_at, d.updated_at) <= $${pIndex++}`;
+                    params.push(endDate);
+                }
+                if (owner && owner !== 'All Owners') {
+                    const ownerArr = Array.isArray(owner) ? owner : [owner];
+                    const placeholders1 = ownerArr.map(() => `$${pIndex++}`).join(',');
+                    const placeholders2 = ownerArr.map(() => `$${pIndex++}`).join(',');
+                    filters += ` AND (u.first_name || ' ' || u.last_name IN (${placeholders1}) OR d.owner_id::text IN (${placeholders2}))`;
+                    params.push(...ownerArr, ...ownerArr);
+                }
+
+                // 1. Industry Aggregates
+                const industryRes = await pool.query(
+                    `SELECT 
+                        LOWER(REPLACE(COALESCE(NULLIF(c.industry, ''), 'Other'), ' ', '-')) as id,
+                        COALESCE(NULLIF(c.industry, ''), 'Other') as industry,
+                        COUNT(DISTINCT c.id) as companies,
+                        SUM(d.amount) as revenue,
+                        COUNT(d.id) as deals
+                    FROM deals d
+                    LEFT JOIN companies c ON d.company_id = c.id
+                    LEFT JOIN users u ON d.owner_id = u.id
+                    JOIN pipeline_stages s ON d.stage_id = s.id
+                    WHERE 1=1 ${filters}
+                    GROUP BY 1, 2
+                    ORDER BY revenue DESC`,
+                    params
+                );
+
+                // 2. Company Details for each industry
+                const companyDetailsRes = await pool.query(
+                    `SELECT 
+                        COALESCE(NULLIF(c.industry, ''), 'Other') as industry,
+                        c.id as company_id,
+                        c.name as name,
+                        SUM(d.amount) as revenue,
+                        COUNT(d.id) as deals,
+                        COALESCE(u.first_name || ' ' || u.last_name, 'Unassigned') as owner
+                    FROM deals d
+                    LEFT JOIN companies c ON d.company_id = c.id
+                    LEFT JOIN users u ON d.owner_id = u.id
+                    JOIN pipeline_stages s ON d.stage_id = s.id
+                    WHERE 1=1 ${filters}
+                    GROUP BY 1, 2, 3, u.first_name, u.last_name
+                    ORDER BY industry, revenue DESC`,
+                    params
+                );
+
+                const colorPalette = ["#3b82f6", "#6366f1", "#10b981", "#8b5cf6", "#f59e0b", "#ec4899", "#14b8a6", "#f43f5e", "#84cc16"];
+                const bgPalette = ["bg-blue-500", "bg-indigo-500", "bg-emerald-500", "bg-purple-500", "bg-amber-500", "bg-pink-500", "bg-teal-500", "bg-rose-500", "bg-lime-500"];
+
+                const industryData = industryRes.rows.map((row, idx) => {
+                    const companies = companyDetailsRes.rows.filter(c => c.industry === row.industry);
+                    const revenue = parseFloat(row.revenue || 0);
+                    const deals = parseInt(row.deals || 0);
+
+                    return {
+                        id: row.id,
+                        industry: row.industry,
+                        companies: parseInt(row.companies),
+                        revenue,
+                        deals,
+                        avgDealSize: deals > 0 ? revenue / deals : 0,
+                        color: colorPalette[idx % colorPalette.length],
+                        bgColor: bgPalette[idx % bgPalette.length],
+                        companyList: companies.map(c => ({
+                            id: c.company_id,
+                            name: c.name,
+                            revenue: parseFloat(c.revenue || 0),
+                            deals: parseInt(c.deals || 0),
+                            owner: c.owner
+                        }))
+                    };
+                });
+
+                resultData = {
+                    industryData,
+                    totalRevenue: industryData.reduce((sum, i) => sum + i.revenue, 0),
+                    totalCompanies: industryData.reduce((sum, i) => sum + i.companies, 0),
+                    totalDeals: industryData.reduce((sum, i) => sum + i.deals, 0)
+                };
+                break;
+            }
+
+            default:
+                return res.status(400).json({ success: false, message: 'Invalid report type' });
+        }
+
+        res.json({
+            success: true,
+            data: resultData
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
 module.exports = {
-    getLeadsReport
+    getLeadsReport,
+    getSalesReport
 };

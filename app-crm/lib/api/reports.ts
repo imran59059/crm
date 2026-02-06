@@ -1,6 +1,6 @@
 import { apiClient } from './client';
 
-export type LeadReportType = 'source-performance' | 'aging' | 'status-distribution' | 'trend' | 'summary' | 'lead-sources' | 'lead-owners' | 'funnel' | 'funnel-trend' | 'conversion-performance' | 'conversion-trend' | 'aging-performance' | 'aging-stale' | 'aging-trend' | 'operational-summary' | 'mql-sql-summary' | 'team-performance';
+export type LeadReportType = 'source-performance' | 'aging' | 'status-distribution' | 'trend' | 'summary' | 'lead-sources' | 'lead-owners' | 'funnel' | 'funnel-trend' | 'conversion-performance' | 'conversion-trend' | 'aging-performance' | 'aging-stale' | 'aging-trend' | 'operational-summary' | 'mql-sql-summary' | 'team-performance' | 'revenue-tracking';
 
 export interface LeadReportParams {
     type: LeadReportType;
@@ -13,6 +13,8 @@ export interface LeadReportParams {
     dateRange?: string;
     agents?: string[];
     teams?: string[];
+    pipelineId?: string;
+    industries?: string[];
 }
 
 export const reportsApi = {
@@ -35,10 +37,36 @@ export const reportsApi = {
             }
         }
 
-        if (params.status && params.status.length > 0) {
-            params.status.forEach(s => queryParams.append('status', s));
+        if (params.status) {
+            if (Array.isArray(params.status)) {
+                params.status.forEach(s => queryParams.append('status', s));
+            } else {
+                queryParams.append('status', params.status);
+            }
         }
 
         return apiClient.get<any>(`/reports/leads?${queryParams.toString()}`);
+    },
+
+    getSalesReport: async (params: LeadReportParams) => {
+        const queryParams = new URLSearchParams();
+        if (params.type) queryParams.append('type', params.type);
+        if (params.startDate) queryParams.append('startDate', params.startDate);
+        if (params.endDate) queryParams.append('endDate', params.endDate);
+        if (params.pipelineId) queryParams.append('pipelineId', params.pipelineId);
+
+        if (params.owner) {
+            if (Array.isArray(params.owner)) {
+                params.owner.forEach(o => queryParams.append('owner', o));
+            } else {
+                queryParams.append('owner', params.owner);
+            }
+        }
+
+        if (params.industries && params.industries.length > 0) {
+            params.industries.forEach(i => queryParams.append('industries', i));
+        }
+
+        return apiClient.get<any>(`/reports/sales?${queryParams.toString()}`);
     }
 };

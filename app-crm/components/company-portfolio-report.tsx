@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import React, { useState, useEffect } from "react"
 import {
   Download,
   ChevronDown,
@@ -16,6 +16,7 @@ import {
   Users,
   ChevronRight,
   Award,
+  Loader2,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import {
@@ -24,121 +25,11 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-
-// Industry data with companies
-const industryData = [
-  { 
-    id: "technology",
-    industry: "Technology", 
-    companies: 24, 
-    revenue: 1845000, 
-    deals: 67, 
-    avgDealSize: 27537,
-    color: "#3b82f6",
-    bgColor: "bg-blue-500",
-    companyList: [
-      { name: "Enterprise Corp", revenue: 456000, deals: 12, owner: "Sarah Johnson" },
-      { name: "Tech Solutions Ltd", revenue: 387000, deals: 15, owner: "Mike Chen" },
-      { name: "CloudFirst Systems", revenue: 298000, deals: 11, owner: "Sarah Johnson" },
-      { name: "DataPro Inc", revenue: 234000, deals: 9, owner: "Emily Davis" },
-      { name: "Startup Ventures", revenue: 189000, deals: 8, owner: "John Smith" },
-      { name: "Innovation Labs", revenue: 156000, deals: 7, owner: "Mike Chen" },
-      { name: "Digital Dynamics", revenue: 125000, deals: 5, owner: "Emily Davis" },
-    ]
-  },
-  { 
-    id: "saas",
-    industry: "SaaS", 
-    companies: 18, 
-    revenue: 1287000, 
-    deals: 52, 
-    avgDealSize: 24750,
-    color: "#6366f1",
-    bgColor: "bg-indigo-500",
-    companyList: [
-      { name: "SaaSify Pro", revenue: 345000, deals: 14, owner: "Sarah Johnson" },
-      { name: "CloudBase Inc", revenue: 287000, deals: 12, owner: "John Smith" },
-      { name: "AppStream Ltd", revenue: 234000, deals: 10, owner: "Mike Chen" },
-      { name: "Platform Plus", revenue: 198000, deals: 8, owner: "Emily Davis" },
-      { name: "SubsCloud", revenue: 145000, deals: 5, owner: "Sarah Johnson" },
-      { name: "AutoScale", revenue: 78000, deals: 3, owner: "John Smith" },
-    ]
-  },
-  { 
-    id: "financial",
-    industry: "Financial Services", 
-    companies: 12, 
-    revenue: 956000, 
-    deals: 34, 
-    avgDealSize: 28118,
-    color: "#10b981",
-    bgColor: "bg-emerald-500",
-    companyList: [
-      { name: "CapitalGroup", revenue: 287000, deals: 9, owner: "Mike Chen" },
-      { name: "FinanceFirst", revenue: 234000, deals: 8, owner: "Sarah Johnson" },
-      { name: "InvestPro", revenue: 198000, deals: 7, owner: "Emily Davis" },
-      { name: "WealthManage", revenue: 156000, deals: 6, owner: "John Smith" },
-      { name: "SecureBank", revenue: 81000, deals: 4, owner: "Mike Chen" },
-    ]
-  },
-  { 
-    id: "healthcare",
-    industry: "Healthcare", 
-    companies: 9, 
-    revenue: 634000, 
-    deals: 38, 
-    avgDealSize: 16684,
-    color: "#8b5cf6",
-    bgColor: "bg-purple-500",
-    companyList: [
-      { name: "MediCorp", revenue: 198000, deals: 12, owner: "Emily Davis" },
-      { name: "HealthSystems", revenue: 167000, deals: 10, owner: "Sarah Johnson" },
-      { name: "CareFirst", revenue: 134000, deals: 8, owner: "John Smith" },
-      { name: "BioMed Inc", revenue: 89000, deals: 5, owner: "Mike Chen" },
-      { name: "Wellness Pro", revenue: 46000, deals: 3, owner: "Emily Davis" },
-    ]
-  },
-  { 
-    id: "manufacturing",
-    industry: "Manufacturing", 
-    companies: 8, 
-    revenue: 523000, 
-    deals: 21, 
-    avgDealSize: 24905,
-    color: "#f59e0b",
-    bgColor: "bg-amber-500",
-    companyList: [
-      { name: "Global Industries", revenue: 187000, deals: 7, owner: "John Smith" },
-      { name: "ManufactPro", revenue: 145000, deals: 6, owner: "Mike Chen" },
-      { name: "IndustrialMax", revenue: 112000, deals: 5, owner: "Sarah Johnson" },
-      { name: "BuildCorp", revenue: 79000, deals: 3, owner: "Emily Davis" },
-    ]
-  },
-  { 
-    id: "retail",
-    industry: "Retail", 
-    companies: 6, 
-    revenue: 412000, 
-    deals: 25, 
-    avgDealSize: 16480,
-    color: "#ec4899",
-    bgColor: "bg-pink-500",
-    companyList: [
-      { name: "RetailMax", revenue: 145000, deals: 9, owner: "Sarah Johnson" },
-      { name: "ShopSmart", revenue: 112000, deals: 7, owner: "John Smith" },
-      { name: "E-Commerce Plus", revenue: 89000, deals: 5, owner: "Mike Chen" },
-      { name: "StoreFront", revenue: 66000, deals: 4, owner: "Emily Davis" },
-    ]
-  },
-]
+import { reportsApi } from "@/lib/api/reports"
+import { usersApi } from "@/lib/api/users"
+import { toast } from "sonner"
 
 const savedViews = ["Default View", "Top Industries", "Revenue Focus", "Deal Volume"]
-const ownerOptions = ["All Owners", "Sarah Johnson", "Mike Chen", "Emily Davis", "John Smith"]
-
-// Calculate totals
-const totalRevenue = industryData.reduce((sum, i) => sum + i.revenue, 0)
-const totalCompanies = industryData.reduce((sum, i) => sum + i.companies, 0)
-const totalDeals = industryData.reduce((sum, i) => sum + i.deals, 0)
 
 export function CompanyPortfolioReport() {
   const [currentView, setCurrentView] = useState("Default View")
@@ -149,8 +40,58 @@ export function CompanyPortfolioReport() {
   const [selectedIndustry, setSelectedIndustry] = useState<string | null>(null)
   const [tableExpanded, setTableExpanded] = useState(false)
 
+  const [loading, setLoading] = useState(true)
+  const [industryData, setIndustryData] = useState<any[]>([])
+  const [totalRevenue, setTotalRevenue] = useState(0)
+  const [totalCompanies, setTotalCompanies] = useState(0)
+  const [totalDeals, setTotalDeals] = useState(0)
+  const [availableOwners, setAvailableOwners] = useState<any[]>([])
+
+  // Fetch initial data (users)
+  useEffect(() => {
+    const fetchOwners = async () => {
+      try {
+        const res = await usersApi.getAll()
+        setAvailableOwners(res.data)
+      } catch (error) {
+        toast.error("Failed to load owners")
+      }
+    }
+    fetchOwners()
+  }, [])
+
+  // Fetch report data
+  useEffect(() => {
+    const fetchReport = async () => {
+      setLoading(true)
+      try {
+        const res = await reportsApi.getSalesReport({
+          type: 'company-portfolio' as any,
+          dateRange: dateRange,
+          owner: selectedOwner === "All Owners" ? undefined : selectedOwner
+        })
+        if (res.success) {
+          setIndustryData(res.data.industryData)
+          setTotalRevenue(res.data.totalRevenue)
+          setTotalCompanies(res.data.totalCompanies)
+          setTotalDeals(res.data.totalDeals)
+
+          // Reset selected industry if it doesn't exist in new data
+          if (selectedIndustry && !res.data.industryData.find((i: any) => i.id === selectedIndustry)) {
+            setSelectedIndustry(null)
+          }
+        }
+      } catch (error) {
+        toast.error("Failed to load portfolio data")
+      } finally {
+        setLoading(false)
+      }
+    }
+    fetchReport()
+  }, [dateRange, selectedOwner])
+
   // Get metric value based on toggle
-  const getMetricValue = (item: typeof industryData[0]) => {
+  const getMetricValue = (item: any) => {
     return metricType === "revenue" ? item.revenue : item.deals
   }
 
@@ -160,9 +101,15 @@ export function CompanyPortfolioReport() {
 
   const formatValue = (value: number) => {
     if (metricType === "revenue") {
-      return value >= 1000000 ? `$${(value / 1000000).toFixed(2)}M` : `$${(value / 1000).toFixed(0)}K`
+      return formatCurrency(value)
     }
     return value.toString()
+  }
+
+  const formatCurrency = (value: number) => {
+    if (value >= 1000000) return `$${(value / 1000000).toFixed(2)}M`
+    if (value >= 1000) return `$${(value / 1000).toFixed(0)}K`
+    return `$${value.toLocaleString()}`
   }
 
   // Calculate pie chart angles
@@ -197,8 +144,8 @@ export function CompanyPortfolioReport() {
     return `M 100 100 L ${x1} ${y1} A ${radius} ${radius} 0 ${largeArc} 1 ${x2} ${y2} Z`
   }
 
-  const selectedIndustryData = selectedIndustry 
-    ? industryData.find(i => i.id === selectedIndustry) 
+  const selectedIndustryData = selectedIndustry
+    ? industryData.find(i => i.id === selectedIndustry)
     : null
 
   // Top 3 industries
@@ -207,46 +154,12 @@ export function CompanyPortfolioReport() {
     .slice(0, 3)
 
   return (
-    <div className="min-h-screen bg-slate-50/50">
-      {/* Page Header */}
-      <div className="bg-white border-b border-slate-200 px-4 sm:px-6 py-4">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h1 className="text-xl sm:text-2xl font-semibold text-slate-900">Company Portfolio</h1>
-            <p className="text-sm text-slate-500 mt-1">Industry-wise distribution of revenue and deals</p>
-          </div>
-          <div className="flex items-center gap-3">
-            {/* Saved Views Dropdown */}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
-                  {currentView}
-                  <ChevronDown size={16} />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
-                {savedViews.map((view) => (
-                  <DropdownMenuItem
-                    key={view}
-                    onClick={() => setCurrentView(view)}
-                    className={cn("cursor-pointer", view === currentView && "bg-slate-100 font-medium")}
-                  >
-                    {view === currentView && <Check size={16} className="mr-2" />}
-                    {view !== currentView && <span className="mr-6" />}
-                    {view}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-
-            {/* Export Button */}
-            <button className="flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-slate-800">
-              <Download size={16} />
-              <span className="hidden sm:inline">Export</span>
-            </button>
-          </div>
+    <div className="min-h-screen bg-slate-50/50 relative">
+      {loading && (
+        <div className="absolute inset-0 bg-white/50 z-50 flex items-center justify-center backdrop-blur-[1px]">
+          <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
         </div>
-      </div>
+      )}
 
       {/* Sticky Filter Bar */}
       <div className="sticky top-0 z-30 bg-white border-b border-slate-200 px-4 sm:px-6 py-3">
@@ -304,13 +217,21 @@ export function CompanyPortfolioReport() {
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
-              {ownerOptions.map((owner) => (
-                <DropdownMenuItem key={owner} onClick={() => setSelectedOwner(owner)} className="cursor-pointer">
-                  {owner === selectedOwner && <Check size={14} className="mr-2" />}
-                  {owner !== selectedOwner && <span className="mr-6" />}
-                  {owner}
-                </DropdownMenuItem>
-              ))}
+              <DropdownMenuItem onClick={() => setSelectedOwner("All Owners")} className="cursor-pointer">
+                {"All Owners" === selectedOwner && <Check size={14} className="mr-2" />}
+                {"All Owners" !== selectedOwner && <span className="mr-6" />}
+                All Owners
+              </DropdownMenuItem>
+              {availableOwners.map((owner) => {
+                const name = `${owner.first_name} ${owner.last_name}`
+                return (
+                  <DropdownMenuItem key={owner.id} onClick={() => setSelectedOwner(name)} className="cursor-pointer">
+                    {name === selectedOwner && <Check size={14} className="mr-2" />}
+                    {name !== selectedOwner && <span className="mr-6" />}
+                    {name}
+                  </DropdownMenuItem>
+                )
+              })}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
@@ -382,9 +303,13 @@ export function CompanyPortfolioReport() {
                   onChange={(e) => setSelectedOwner(e.target.value)}
                   className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
                 >
-                  {ownerOptions.map((owner) => (
-                    <option key={owner} value={owner}>{owner}</option>
-                  ))}
+                  <option value="All Owners">All Owners</option>
+                  {availableOwners.map((owner) => {
+                    const name = `${owner.first_name} ${owner.last_name}`
+                    return (
+                      <option key={owner.id} value={name}>{name}</option>
+                    )
+                  })}
                 </select>
               </div>
               <button
@@ -447,8 +372,8 @@ export function CompanyPortfolioReport() {
                     onClick={() => setSelectedIndustry(selectedIndustry === slice.id ? null : slice.id)}
                     className={cn(
                       "w-full flex items-center justify-between p-3 rounded-lg transition-all text-left",
-                      selectedIndustry === slice.id 
-                        ? "bg-slate-100 ring-2 ring-slate-300" 
+                      selectedIndustry === slice.id
+                        ? "bg-slate-100 ring-2 ring-slate-300"
                         : "hover:bg-slate-50"
                     )}
                   >
@@ -479,47 +404,55 @@ export function CompanyPortfolioReport() {
           <div className="bg-white rounded-xl border border-slate-200 p-5">
             <h3 className="text-base font-semibold text-slate-900 mb-4">Portfolio Insights</h3>
             <div className="space-y-4">
-              <div className="p-4 rounded-lg bg-emerald-50 border border-emerald-100">
-                <div className="flex items-start gap-3">
-                  <div className="p-1.5 rounded-full bg-emerald-100">
-                    <TrendingUp size={14} className="text-emerald-600" />
+              {industryData.length > 0 ? (
+                <>
+                  <div className="p-4 rounded-lg bg-emerald-50 border border-emerald-100">
+                    <div className="flex items-start gap-3">
+                      <div className="p-1.5 rounded-full bg-emerald-100">
+                        <TrendingUp size={14} className="text-emerald-600" />
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium text-emerald-800">Top Performer</p>
+                        <p className="text-xs text-emerald-600 mt-1">
+                          {industryData[0].industry} accounts for {totalRevenue > 0 ? ((industryData[0].revenue / totalRevenue) * 100).toFixed(0) : 0}% of total revenue with strong performance.
+                        </p>
+                      </div>
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-sm font-medium text-emerald-800">Top Performer</p>
-                    <p className="text-xs text-emerald-600 mt-1">
-                      Technology accounts for {((industryData[0].revenue / totalRevenue) * 100).toFixed(0)}% of total revenue with strong growth trajectory.
-                    </p>
-                  </div>
-                </div>
-              </div>
 
-              <div className="p-4 rounded-lg bg-amber-50 border border-amber-100">
-                <div className="flex items-start gap-3">
-                  <div className="p-1.5 rounded-full bg-amber-100">
-                    <PieChart size={14} className="text-amber-600" />
+                  <div className="p-4 rounded-lg bg-amber-50 border border-amber-100">
+                    <div className="flex items-start gap-3">
+                      <div className="p-1.5 rounded-full bg-amber-100">
+                        <PieChart size={14} className="text-amber-600" />
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium text-amber-800">Portfolio Diversity</p>
+                        <p className="text-xs text-amber-600 mt-1">
+                          {industryData.length} active sectors identified. Average deal size across portfolio is {totalDeals > 0 ? formatCurrency(totalRevenue / totalDeals) : "$0"}.
+                        </p>
+                      </div>
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-sm font-medium text-amber-800">High Deal Volume</p>
-                    <p className="text-xs text-amber-600 mt-1">
-                      Healthcare has {industryData[3].deals} deals but lower average deal size (${(industryData[3].avgDealSize / 1000).toFixed(1)}K). Consider upselling.
-                    </p>
-                  </div>
-                </div>
-              </div>
 
-              <div className="p-4 rounded-lg bg-blue-50 border border-blue-100">
-                <div className="flex items-start gap-3">
-                  <div className="p-1.5 rounded-full bg-blue-100">
-                    <Building2 size={14} className="text-blue-600" />
+                  <div className="p-4 rounded-lg bg-blue-50 border border-blue-100">
+                    <div className="flex items-start gap-3">
+                      <div className="p-1.5 rounded-full bg-blue-100">
+                        <Building2 size={14} className="text-blue-600" />
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium text-blue-800">Sector Opportunity</p>
+                        <p className="text-xs text-blue-600 mt-1">
+                          {industryData[industryData.length - 1].industry} and other emerging sectors show potential for expansion and new account acquisition.
+                        </p>
+                      </div>
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-sm font-medium text-blue-800">Growth Opportunity</p>
-                    <p className="text-xs text-blue-600 mt-1">
-                      Manufacturing shows steady growth over time. 8 companies with $523K revenue indicates expansion potential.
-                    </p>
-                  </div>
+                </>
+              ) : (
+                <div className="text-center py-8">
+                  <p className="text-sm text-slate-500">No insights available for this period.</p>
                 </div>
-              </div>
+              )}
             </div>
           </div>
         </div>
@@ -543,9 +476,9 @@ export function CompanyPortfolioReport() {
             </div>
             <div className="p-4 sm:p-6">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                {selectedIndustryData.companyList.map((company, index) => (
-                  <div 
-                    key={company.name}
+                {selectedIndustryData.companyList.map((company: any, index: number) => (
+                  <div
+                    key={`${company.id}-${index}`}
                     className="p-4 rounded-lg border border-slate-200 hover:border-slate-300 hover:shadow-sm transition-all"
                   >
                     <div className="flex items-start justify-between mb-3">
@@ -582,11 +515,11 @@ export function CompanyPortfolioReport() {
         {/* Top Industries Summary */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {topIndustries.map((industry, index) => (
-            <div 
+            <div
               key={industry.id}
               className="bg-white rounded-xl border border-slate-200 p-4 flex items-center gap-4"
             >
-              <div 
+              <div
                 className="w-12 h-12 rounded-xl flex items-center justify-center text-white font-bold text-lg"
                 style={{ backgroundColor: industry.color }}
               >
@@ -628,8 +561,8 @@ export function CompanyPortfolioReport() {
                 </thead>
                 <tbody className="divide-y divide-slate-200">
                   {industryData.map((industry) => (
-                    <tr 
-                      key={industry.id} 
+                    <tr
+                      key={industry.id}
                       className="hover:bg-slate-50 cursor-pointer transition-colors"
                       onClick={() => setSelectedIndustry(selectedIndustry === industry.id ? null : industry.id)}
                     >

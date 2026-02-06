@@ -176,7 +176,7 @@ const createLead = async (req, res, next) => {
             action: 'CREATE',
             entity_table: 'leads',
             entity_id: lead.id,
-            new_values: { email, first_name, last_name }
+            new_values: lead
         });
 
         res.status(201).json({
@@ -282,8 +282,8 @@ const updateLeadStatus = async (req, res, next) => {
         const { status, remarks } = req.body;
         const { tenant_id, id: user_id } = req.user;
 
-        // Fetch current status before update
-        const currentLead = await pool.query('SELECT status FROM leads WHERE id = $1 AND tenant_id = $2', [id, tenant_id]);
+        // Fetch current values before update
+        const currentLead = await pool.query('SELECT * FROM leads WHERE id = $1 AND tenant_id = $2', [id, tenant_id]);
         if (currentLead.rows.length === 0) {
             return res.status(404).json({ success: false, message: 'Lead not found' });
         }
@@ -321,7 +321,8 @@ const updateLeadStatus = async (req, res, next) => {
             action: 'UPDATE',
             entity_table: 'leads',
             entity_id: id,
-            new_values: { status, disqualification_reason: remarks }
+            old_values: currentLead.rows[0],
+            new_values: result.rows[0]
         });
 
         res.json({ success: true, data: result.rows[0] });
@@ -418,7 +419,8 @@ const convertLead = async (req, res, next) => {
             action: 'CONVERT',
             entity_table: 'leads',
             entity_id: lead_id,
-            new_values: { contact_id, company_id }
+            old_values: lead,
+            new_values: { contact_id, company_id, status: custom_status || 'converted' }
         });
 
         res.json({
@@ -536,32 +538,34 @@ const bulkUpdateLeadsStatus = async (req, res, next) => {
 
         const isDisqualified = status === 'disqualified' || status === 'lost';
 
-        // Fetch all leads to update to get their current statuses for activity logging
+        // Fetch full lead data before update for audit logs
         const leadsToUpdate = await pool.query(
-            'SELECT id, status FROM leads WHERE id = ANY($1) AND tenant_id = $2',
+            'SELECT * FROM leads WHERE id = ANY($1) AND tenant_id = $2',
             [lead_ids, tenant_id]
         );
 
         // Update leads
-        await pool.query(
+        const updateResult = await pool.query(
             `UPDATE leads SET 
                 status = $1, 
                 disqualification_reason = $2,
                 disqualified_at = $3,
                 updated_at = CURRENT_TIMESTAMP
-             WHERE id = ANY($4) AND tenant_id = $5 AND deleted_at IS NULL`,
+             WHERE id = ANY($4) AND tenant_id = $5 AND deleted_at IS NULL RETURNING *`,
             [status, isDisqualified ? remarks : null, isDisqualified ? new Date() : null, lead_ids, tenant_id]
         );
 
         // Individual Audit Logs and Activities for tracking
         for (const lead of leadsToUpdate.rows) {
+            const updatedLead = updateResult.rows.find(r => r.id === lead.id);
             await auditLogger({
                 tenant_id,
                 user_id,
                 action: 'UPDATE',
                 entity_table: 'leads',
                 entity_id: lead.id,
-                new_values: { status, disqualification_reason: remarks }
+                old_values: lead,
+                new_values: updatedLead || { status, disqualification_reason: remarks }
             });
 
             await createActivity({
@@ -595,17 +599,34 @@ const bulkDeleteLeads = async (req, res, next) => {
             return res.status(400).json({ success: false, message: 'No leads selected' });
         }
 
+        // Fetch leads before delete for audit log
+        const leadsToDelete = await pool.query(
+            'SELECT * FROM leads WHERE id = ANY($1) AND tenant_id = $2',
+            [lead_ids, tenant_id]
+        );
+
         await pool.query(
             'UPDATE leads SET deleted_at = CURRENT_TIMESTAMP WHERE id = ANY($1) AND tenant_id = $2',
             [lead_ids, tenant_id]
         );
+
+        for (const lead of leadsToDelete.rows) {
+            await auditLogger({
+                tenant_id,
+                user_id,
+                action: 'DELETE',
+                entity_table: 'leads',
+                entity_id: lead.id,
+                old_values: lead
+            });
+        }
 
         await auditLogger({
             tenant_id,
             user_id,
             action: 'BULK_DELETE',
             entity_table: 'leads',
-            new_values: { count: lead_ids.length }
+            new_values: { count: lead_ids.length, ids: lead_ids }
         });
 
         res.json({

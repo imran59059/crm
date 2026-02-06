@@ -5,7 +5,10 @@ import { DealColumn } from "./deal-column"
 import { DealDetails } from "./deal-details"
 import { Plus } from "lucide-react"
 import { dealsApi, pipelinesApi, type Deal, type Pipeline, type PipelineStage } from "@/lib/api/deals"
+import { companiesApi } from "@/lib/api/companies"
+import type { Company } from "@/lib/types/companies"
 import { toast } from "sonner"
+import { useAuthStore } from "@/lib/store/auth-store"
 
 export interface Stage {
   id: string
@@ -31,6 +34,7 @@ export function KanbanBoard() {
   const [selectedPipeline, setSelectedPipeline] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [availableCompanies, setAvailableCompanies] = useState<Company[]>([])
 
   const [draggedDeal, setDraggedDeal] = useState<{ deal: Deal; fromStage: string } | null>(null)
   const [selectedDeal, setSelectedDeal] = useState<Deal | null>(null)
@@ -40,24 +44,37 @@ export function KanbanBoard() {
 
   const [newDealForm, setNewDealForm] = useState<{
     title: string
-    company: string
+    company_id: string
     amount: string
     owner: string
     dueDate: string
     priority: "high" | "medium" | "low"
   }>({
     title: "",
-    company: "",
+    company_id: "",
     amount: "",
     owner: "",
     dueDate: "",
     priority: "medium",
   })
 
+  const { user } = useAuthStore()
+
   // Load pipelines and deals on mount
   useEffect(() => {
     loadPipelines()
+    loadCompanies()
   }, [])
+
+  // Set default owner name when user is loaded
+  useEffect(() => {
+    if (user && !newDealForm.owner) {
+      setNewDealForm(prev => ({
+        ...prev,
+        owner: `${user.first_name} ${user.last_name}`
+      }))
+    }
+  }, [user])
 
   useEffect(() => {
     if (selectedPipeline) {
@@ -93,6 +110,17 @@ export function KanbanBoard() {
       setSelectedPipeline(null)
     } finally {
       setIsLoading(false)
+    }
+  }
+
+  const loadCompanies = async () => {
+    try {
+      const response = await companiesApi.getAll()
+      if (response.success) {
+        setAvailableCompanies(response.data)
+      }
+    } catch (error) {
+      console.error('Failed to load companies:', error)
     }
   }
 
@@ -183,7 +211,7 @@ export function KanbanBoard() {
       // Create deal via API
       const response = await dealsApi.create({
         title: newDealForm.title,
-        company_id: undefined, // TODO: Add company selection
+        company_id: newDealForm.company_id || undefined,
         contact_id: undefined, // TODO: Add contact selection
         amount: Number.parseFloat(newDealForm.amount) || 0,
         pipeline_id: selectedPipeline,
@@ -196,7 +224,7 @@ export function KanbanBoard() {
         const newDeal: Deal = {
           id: response.data.id,
           title: response.data.title,
-          company: newDealForm.company || "No company",
+          company: availableCompanies.find(c => c.id === newDealForm.company_id)?.name || "No company",
           amount: response.data.amount,
           owner: newDealForm.owner || "Unassigned",
           avatar: newDealForm.owner
@@ -221,9 +249,9 @@ export function KanbanBoard() {
         // Reset form
         setNewDealForm({
           title: "",
-          company: "",
+          company_id: "",
           amount: "",
-          owner: "",
+          owner: user ? `${user.first_name} ${user.last_name}` : "",
           dueDate: "",
           priority: "medium",
         })
@@ -240,12 +268,13 @@ export function KanbanBoard() {
 
   const getTotalValue = () => {
     return Object.values(deals).reduce((total, stageDeals) => {
-      return total + stageDeals.reduce((sum, deal) => sum + deal.amount, 0)
+      return total + (Array.isArray(stageDeals) ? stageDeals.reduce((sum, deal) => sum + (Number(deal.amount) || 0), 0) : 0)
     }, 0)
   }
 
   const getStageValue = (stageId: string) => {
-    return (deals[stageId] || []).reduce((sum, deal) => sum + deal.amount, 0)
+    const stageDeals = deals[stageId] || []
+    return stageDeals.reduce((sum, deal) => sum + (Number(deal.amount) || 0), 0)
   }
 
   const allDeals = Object.values(deals).flat()
@@ -361,10 +390,17 @@ export function KanbanBoard() {
       {selectedDeal && (
         <DealDetails
           deal={selectedDeal}
+          dealIndex={selectedDealIndex}
+          totalDeals={allDeals.length}
           allDeals={allDeals}
-          currentIndex={selectedDealIndex}
           onClose={() => setSelectedDeal(null)}
-          onNavigate={(newIndex) => {
+          onNavigatePrevious={() => {
+            const newIndex = Math.max(0, selectedDealIndex - 1)
+            setSelectedDealIndex(newIndex)
+            setSelectedDeal(allDeals[newIndex])
+          }}
+          onNavigateNext={() => {
+            const newIndex = Math.min(allDeals.length - 1, selectedDealIndex + 1)
             setSelectedDealIndex(newIndex)
             setSelectedDeal(allDeals[newIndex])
           }}
@@ -389,13 +425,18 @@ export function KanbanBoard() {
               </div>
               <div>
                 <label className="text-sm font-medium text-foreground">Company</label>
-                <input
-                  type="text"
-                  value={newDealForm.company}
-                  onChange={(e) => setNewDealForm({ ...newDealForm, company: e.target.value })}
+                <select
+                  value={newDealForm.company_id}
+                  onChange={(e) => setNewDealForm({ ...newDealForm, company_id: e.target.value })}
                   className="w-full px-3 py-2 border border-border rounded-lg mt-1 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  placeholder="Company name"
-                />
+                >
+                  <option value="">Select a company</option>
+                  {availableCompanies.map((company) => (
+                    <option key={company.id} value={company.id}>
+                      {company.name}
+                    </option>
+                  ))}
+                </select>
               </div>
               <div>
                 <label className="text-sm font-medium text-foreground">Amount</label>
@@ -405,16 +446,6 @@ export function KanbanBoard() {
                   onChange={(e) => setNewDealForm({ ...newDealForm, amount: e.target.value })}
                   className="w-full px-3 py-2 border border-border rounded-lg mt-1 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500"
                   placeholder="Deal value"
-                />
-              </div>
-              <div>
-                <label className="text-sm font-medium text-foreground">Owner</label>
-                <input
-                  type="text"
-                  value={newDealForm.owner}
-                  onChange={(e) => setNewDealForm({ ...newDealForm, owner: e.target.value })}
-                  className="w-full px-3 py-2 border border-border rounded-lg mt-1 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  placeholder="Deal owner"
                 />
               </div>
               <div>

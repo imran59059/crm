@@ -44,7 +44,7 @@ exports.createCompany = async (req, res, next) => {
       action: 'CREATE',
       entity_table: 'companies',
       entity_id: result.rows[0].id,
-      new_values: { name, industry },
+      new_values: result.rows[0],
     });
 
     return res.status(201).json({
@@ -247,6 +247,27 @@ exports.deleteCompany = async (req, res, next) => {
     return res.json({
       success: true,
       message: 'Company deleted successfully',
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+// Get unique industries for a tenant
+exports.getIndustries = async (req, res, next) => {
+  try {
+    const { tenant_id } = req.user;
+
+    const result = await pool.query(
+      `SELECT DISTINCT industry 
+       FROM companies 
+       WHERE tenant_id = $1 AND industry IS NOT NULL AND industry != ''
+       ORDER BY industry ASC`,
+      [tenant_id]
+    );
+
+    return res.json({
+      success: true,
+      data: result.rows.map(row => row.industry),
     });
   } catch (error) {
     next(error);

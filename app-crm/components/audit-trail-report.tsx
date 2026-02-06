@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect, useCallback } from "react"
 import {
   Download,
   ChevronDown,
@@ -16,7 +16,18 @@ import {
   Calendar,
   Filter,
   X,
+  History,
+  HardDrive,
+  Activity,
+  Building2,
+  Zap,
+  Settings,
+  Layout,
+  Tag,
+  Briefcase,
+  CheckCircle2
 } from "lucide-react"
+import { Fragment } from "react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import {
@@ -24,196 +35,52 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  DropdownMenuSeparator
 } from "@/components/ui/dropdown-menu"
+import { auditApi, type AuditLog } from "@/lib/api/audit"
+import { format as formatDate } from "date-fns"
+import { toast } from "sonner"
+import { Badge } from "@/components/ui/badge"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Skeleton } from "@/components/ui/skeleton"
 
-// Types
-interface AuditEntry {
-  id: string
-  timestamp: string
-  user: string
-  userAvatar: string
-  actionType: "status_change" | "ownership_change" | "field_update"
-  entityType: "Lead" | "Company" | "Deal" | "Contact"
-  entityId: string
-  entityName: string
-  field: string
-  oldValue: string
-  newValue: string
-  ipAddress?: string
-}
-
-// Sample audit data
-const auditEntries: AuditEntry[] = [
-  {
-    id: "AUD-001",
-    timestamp: "2025-01-28T14:32:15Z",
-    user: "Sarah Johnson",
-    userAvatar: "SJ",
-    actionType: "status_change",
-    entityType: "Lead",
-    entityId: "LEAD-1042",
-    entityName: "Acme Corp",
-    field: "Status",
-    oldValue: "Contacted",
-    newValue: "Qualified",
-  },
-  {
-    id: "AUD-002",
-    timestamp: "2025-01-28T14:15:42Z",
-    user: "John Smith",
-    userAvatar: "JS",
-    actionType: "ownership_change",
-    entityType: "Lead",
-    entityId: "LEAD-1038",
-    entityName: "Tech Solutions",
-    field: "Owner",
-    oldValue: "Mike Chen",
-    newValue: "John Smith",
-  },
-  {
-    id: "AUD-003",
-    timestamp: "2025-01-28T13:58:21Z",
-    user: "Mike Chen",
-    userAvatar: "MC",
-    actionType: "field_update",
-    entityType: "Lead",
-    entityId: "LEAD-1035",
-    entityName: "Global Industries",
-    field: "Phone",
-    oldValue: "+1 555-0100",
-    newValue: "+1 555-0199",
-  },
-  {
-    id: "AUD-004",
-    timestamp: "2025-01-28T13:45:09Z",
-    user: "Emily Davis",
-    userAvatar: "ED",
-    actionType: "status_change",
-    entityType: "Lead",
-    entityId: "LEAD-1032",
-    entityName: "StartUp Ventures",
-    field: "Status",
-    oldValue: "New",
-    newValue: "Contacted",
-  },
-  {
-    id: "AUD-005",
-    timestamp: "2025-01-28T13:22:33Z",
-    user: "Alex Wilson",
-    userAvatar: "AW",
-    actionType: "ownership_change",
-    entityType: "Lead",
-    entityId: "LEAD-1028",
-    entityName: "Enterprise Corp",
-    field: "Owner",
-    oldValue: "Sarah Johnson",
-    newValue: "Alex Wilson",
-  },
-  {
-    id: "AUD-006",
-    timestamp: "2025-01-28T12:58:17Z",
-    user: "Sarah Johnson",
-    userAvatar: "SJ",
-    actionType: "field_update",
-    entityType: "Lead",
-    entityId: "LEAD-1025",
-    entityName: "Innovation Inc",
-    field: "Email",
-    oldValue: "contact@old.com",
-    newValue: "info@innovation.com",
-  },
-  {
-    id: "AUD-007",
-    timestamp: "2025-01-28T12:34:56Z",
-    user: "John Smith",
-    userAvatar: "JS",
-    actionType: "status_change",
-    entityType: "Lead",
-    entityId: "LEAD-1022",
-    entityName: "Digital Dynamics",
-    field: "Status",
-    oldValue: "Qualified",
-    newValue: "Converted",
-  },
-  {
-    id: "AUD-008",
-    timestamp: "2025-01-28T11:45:23Z",
-    user: "Mike Chen",
-    userAvatar: "MC",
-    actionType: "field_update",
-    entityType: "Company",
-    entityId: "COMP-512",
-    entityName: "Nexus Labs",
-    field: "Industry",
-    oldValue: "Technology",
-    newValue: "SaaS",
-  },
-  {
-    id: "AUD-009",
-    timestamp: "2025-01-28T11:12:08Z",
-    user: "Emily Davis",
-    userAvatar: "ED",
-    actionType: "status_change",
-    entityType: "Lead",
-    entityId: "LEAD-1018",
-    entityName: "CloudFirst",
-    field: "Status",
-    oldValue: "Contacted",
-    newValue: "Disqualified",
-  },
-  {
-    id: "AUD-010",
-    timestamp: "2025-01-28T10:45:34Z",
-    user: "Alex Wilson",
-    userAvatar: "AW",
-    actionType: "ownership_change",
-    entityType: "Deal",
-    entityId: "DEAL-245",
-    entityName: "Enterprise Deal Q1",
-    field: "Owner",
-    oldValue: "Emily Davis",
-    newValue: "Alex Wilson",
-  },
-  {
-    id: "AUD-011",
-    timestamp: "2025-01-28T10:22:11Z",
-    user: "Sarah Johnson",
-    userAvatar: "SJ",
-    actionType: "field_update",
-    entityType: "Contact",
-    entityId: "CONT-892",
-    entityName: "John Doe",
-    field: "Title",
-    oldValue: "Manager",
-    newValue: "Director",
-  },
-  {
-    id: "AUD-012",
-    timestamp: "2025-01-28T09:58:45Z",
-    user: "John Smith",
-    userAvatar: "JS",
-    actionType: "status_change",
-    entityType: "Lead",
-    entityId: "LEAD-1015",
-    entityName: "TechGrowth Inc",
-    field: "Status",
-    oldValue: "New",
-    newValue: "Contacted",
-  },
-]
-
+// Config types and data
 const savedViews = ["Default View", "Status Changes Only", "Ownership Changes", "Today's Activity", "My Actions"]
 const users = ["All Users", "Sarah Johnson", "John Smith", "Mike Chen", "Emily Davis", "Alex Wilson"]
-const actionTypes = ["All Actions", "Status Change", "Ownership Change", "Field Update"]
+const actionTypes = ["All Actions", "Create", "Update", "Delete", "Convert", "Restore"]
 const dateRanges = ["Today", "Yesterday", "Last 7 Days", "Last 30 Days", "This Month", "Custom"]
 
-const actionTypeConfig = {
-  status_change: { label: "Status Change", icon: RefreshCw, color: "text-blue-600", bg: "bg-blue-50", border: "border-blue-200" },
-  ownership_change: { label: "Ownership Change", icon: UserCheck, color: "text-purple-600", bg: "bg-purple-50", border: "border-purple-200" },
-  field_update: { label: "Field Update", icon: FileText, color: "text-slate-600", bg: "bg-slate-50", border: "border-slate-200" },
+const actionTypeConfig: Record<string, any> = {
+  UPDATE: { label: "Update", icon: RefreshCw, color: "text-blue-600", bg: "bg-blue-50", border: "border-blue-200" },
+  CREATE: { label: "Create", icon: UserCheck, color: "text-emerald-600", bg: "bg-emerald-50", border: "border-emerald-200" },
+  DELETE: { label: "Delete", icon: X, color: "text-red-600", bg: "bg-red-50", border: "border-red-200" },
+  CONVERT: { label: "Convert", icon: History, color: "text-purple-600", bg: "bg-purple-50", border: "border-purple-200" },
+  RESTORE: { label: "Restore", icon: RefreshCw, color: "text-indigo-600", bg: "bg-indigo-50", border: "border-indigo-200" },
 }
 
+const entityTypeConfig: Record<string, any> = {
+  leads: { label: "Lead", icon: User, color: "text-amber-600" },
+  contacts: { label: "Contact", icon: UserCheck, color: "text-indigo-600" },
+  companies: { label: "Company", icon: Building2, color: "text-cyan-600" },
+  deals: { label: "Deal", icon: Zap, color: "text-emerald-600" },
+  tasks: { label: "Task", icon: CheckCircle2, color: "text-blue-600" },
+  users: { label: "User", icon: User, color: "text-slate-600" },
+  contact_lists: { label: "Contact List", icon: Layout, color: "text-purple-600" },
+  custom_field_definitions: { label: "Field", icon: Settings, color: "text-rose-600" },
+  notes: { label: "Note", icon: FileText, color: "text-slate-500" },
+  files: { label: "File", icon: HardDrive, color: "text-slate-500" },
+  products: { label: "Product", icon: Briefcase, color: "text-indigo-500" },
+  pipelines: { label: "Pipeline", icon: Layout, color: "text-blue-500" },
+  pipeline_stages: { label: "Stage", icon: Layout, color: "text-violet-500" },
+  tags: { label: "Tag", icon: Tag, color: "text-slate-500" },
+}
+
+// Helper to get item from entity_table
+
 export function AuditTrailReport() {
+  const [entries, setEntries] = useState<AuditLog[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [totalCount, setTotalCount] = useState(0)
   const [currentView, setCurrentView] = useState("Default View")
   const [dateRange, setDateRange] = useState("Today")
   const [actionType, setActionType] = useState("All Actions")
@@ -222,49 +89,97 @@ export function AuditTrailReport() {
   const [expandedEntry, setExpandedEntry] = useState<string | null>(null)
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
 
-  // Filter audit entries
-  const filteredEntries = auditEntries.filter((entry) => {
-    if (actionType !== "All Actions") {
-      const typeMap: Record<string, string> = {
-        "Status Change": "status_change",
-        "Ownership Change": "ownership_change",
-        "Field Update": "field_update",
+  const fetchLogs = useCallback(async () => {
+    try {
+      setIsLoading(true)
+      const res = await auditApi.getAll({
+        action: actionType !== "All Actions" ? actionType.toUpperCase() : undefined,
+        user_id: performedBy !== "All Users" ? performedBy : undefined,
+        search: searchQuery || undefined,
+        limit: 50
+      })
+      if (res.success) {
+        setEntries(res.data)
+        setTotalCount(res.count)
       }
-      if (entry.actionType !== typeMap[actionType]) return false
+    } catch (error) {
+      console.error("Error fetching audit logs:", error)
+      toast.error("Failed to load audit logs")
+    } finally {
+      setIsLoading(false)
     }
-    if (performedBy !== "All Users" && entry.user !== performedBy) return false
-    if (searchQuery) {
-      const query = searchQuery.toLowerCase()
-      if (
-        !entry.entityName.toLowerCase().includes(query) &&
-        !entry.entityId.toLowerCase().includes(query) &&
-        !entry.user.toLowerCase().includes(query)
-      ) {
-        return false
-      }
-    }
-    return true
-  })
+  }, [actionType, performedBy, searchQuery])
 
-  // Summary stats
-  const summaryStats = {
-    total: filteredEntries.length,
-    mostCommon: (() => {
-      const counts = filteredEntries.reduce((acc, entry) => {
-        acc[entry.actionType] = (acc[entry.actionType] || 0) + 1
-        return acc
-      }, {} as Record<string, number>)
-      const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1])
-      return sorted[0] ? actionTypeConfig[sorted[0][0] as keyof typeof actionTypeConfig].label : "N/A"
-    })(),
-  }
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetchLogs()
+    }, 500)
+    return () => clearTimeout(timer)
+  }, [fetchLogs])
 
   const formatTimestamp = (timestamp: string) => {
     const date = new Date(timestamp)
     return {
-      date: date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
-      time: date.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
+      date: formatDate(date, "MMM d, yyyy"),
+      time: formatDate(date, "HH:mm:ss"),
     }
+  }
+
+  const getDeltas = (entry: AuditLog) => {
+    const changes: { field: string; old: any; new: any }[] = []
+    const oldVals = entry.old_values || {}
+    const newVals = entry.new_values || {}
+
+    // Get unique keys that are not system fields
+    const allKeys = Array.from(new Set([...Object.keys(oldVals), ...Object.keys(newVals)]))
+      .filter(k => !['id', 'tenant_id', 'created_at', 'updated_at', 'last_modified', 'is_deleted', 'deleted_at'].includes(k))
+
+    allKeys.forEach(key => {
+      const oldV = oldVals[key]
+      const newV = newVals[key]
+
+      // Only consider it a change if stringified values differ
+      if (JSON.stringify(oldV) !== JSON.stringify(newV)) {
+        changes.push({
+          field: key.replace(/_/g, ' '),
+          old: oldV,
+          new: newV
+        })
+      }
+    })
+    return changes
+  }
+
+  const renderChanges = (entry: AuditLog) => {
+    const changes = getDeltas(entry)
+
+    if (changes.length === 0) {
+      if (entry.action === 'CREATE') return <span className="text-[10px] font-bold text-emerald-600 uppercase bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100">Record Created</span>
+      if (entry.action === 'DELETE') return <span className="text-[10px] font-bold text-red-600 uppercase bg-red-50 px-2 py-0.5 rounded border border-red-100">Record Deleted</span>
+      return <span className="text-slate-400 text-xs italic">No relevant data changes</span>
+    }
+
+    return (
+      <div className="flex flex-col gap-1.5">
+        {changes.slice(0, 2).map((change, i) => (
+          <div key={i} className="flex items-center gap-2 text-[11px]">
+            <span className="text-slate-500 font-medium capitalize min-w-[70px] truncate">{change.field}:</span>
+            <div className="flex items-center gap-1.5 min-w-0 flex-1">
+              <span className="px-1.5 py-0.5 bg-slate-50 text-slate-500 rounded border border-slate-100 truncate max-w-[120px]" title={String(change.old)}>
+                {change.old === null || change.old === undefined || change.old === '' ? '—' : String(change.old)}
+              </span>
+              <ArrowRight size={10} className="text-slate-300 flex-shrink-0" />
+              <span className="px-1.5 py-0.5 bg-blue-50 text-blue-700 rounded border border-blue-100 font-bold truncate max-w-[120px]" title={String(change.new)}>
+                {change.new === null || change.new === undefined || change.new === '' ? '—' : String(change.new)}
+              </span>
+            </div>
+          </div>
+        ))}
+        {changes.length > 2 && (
+          <span className="text-[10px] text-blue-600 font-bold ml-[70px]">+{changes.length - 2} more fields</span>
+        )}
+      </div>
+    )
   }
 
   const toggleExpand = (id: string) => {
@@ -272,49 +187,41 @@ export function AuditTrailReport() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-slate-50/50">
       {/* Page Header */}
-      <div className="bg-white border-b border-slate-200 px-4 md:px-6 py-4">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-slate-100 rounded-lg">
-              <Shield size={20} className="text-slate-600" />
+      <div className="bg-white border-b border-slate-200 px-4 md:px-8 py-6">
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+          <div className="flex items-center gap-4">
+            <div className="h-12 w-12 rounded-2xl bg-slate-900 flex items-center justify-center text-white shadow-lg shadow-slate-200">
+              <Shield size={24} />
             </div>
             <div>
-              <h1 className="text-xl font-semibold text-slate-900">Audit Trail</h1>
-              <p className="text-sm text-slate-500">System-generated log of lead activity and changes</p>
+              <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Audit Trail Report</h1>
+              <div className="flex items-center gap-2 text-slate-500 mt-0.5">
+                <Clock size={14} />
+                <p className="text-sm">Real-time system-wide activity monitoring</p>
+              </div>
             </div>
           </div>
           <div className="flex items-center gap-3">
-            {/* Saved Views Dropdown */}
+            <Button variant="outline" className="gap-2 h-10 border-slate-200 shadow-sm" onClick={() => fetchLogs()}>
+              <RefreshCw size={16} className={cn(isLoading && "animate-spin")} />
+              Refresh
+            </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" className="gap-2 bg-transparent">
-                  <FileText size={16} />
-                  {currentView}
-                  <ChevronDown size={16} />
+                <Button className="gap-2 h-10 bg-slate-900 text-white hover:bg-slate-800 shadow-lg shadow-slate-200">
+                  <Download size={16} />
+                  Export Log
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48">
-                {savedViews.map((view) => (
-                  <DropdownMenuItem key={view} onClick={() => setCurrentView(view)}>
-                    {view}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-
-            {/* Export */}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button className="gap-2 bg-slate-900 text-white hover:bg-slate-800">
-                  <Download size={16} />
-                  Export
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem>Export as CSV</DropdownMenuItem>
-                <DropdownMenuItem>Export as PDF</DropdownMenuItem>
+                <DropdownMenuItem className="gap-2 py-2">
+                  <FileText size={14} /> Export as CSV
+                </DropdownMenuItem>
+                <DropdownMenuItem className="gap-2 py-2">
+                  <FileText size={14} /> Export as PDF
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
@@ -503,14 +410,34 @@ export function AuditTrailReport() {
 
       <div className="p-4 md:p-6 space-y-6">
         {/* Summary Tiles - Minimal */}
-        <div className="grid grid-cols-2 gap-4">
-          <div className="bg-white rounded-lg border border-slate-200 p-4">
-            <p className="text-sm text-slate-500 mb-1">Total Actions Logged</p>
-            <p className="text-2xl font-semibold text-slate-900 font-mono">{summaryStats.total}</p>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+            <div className="flex items-center justify-between mb-2">
+              <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Total Logs</p>
+              <Activity size={16} className="text-blue-500" />
+            </div>
+            <p className="text-3xl font-bold text-slate-900 font-mono">{totalCount}</p>
           </div>
-          <div className="bg-white rounded-lg border border-slate-200 p-4">
-            <p className="text-sm text-slate-500 mb-1">Most Common Action</p>
-            <p className="text-lg font-semibold text-slate-900">{summaryStats.mostCommon}</p>
+          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+            <div className="flex items-center justify-between mb-2">
+              <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Active Users</p>
+              <User size={16} className="text-emerald-500" />
+            </div>
+            <p className="text-3xl font-bold text-slate-900 font-mono">
+              {[...new Set(entries.map(e => e.user_id))].length}
+            </p>
+          </div>
+          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+            <div className="flex items-center justify-between mb-2">
+              <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Storage Status</p>
+              <HardDrive size={16} className="text-amber-500" />
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="h-2 flex-1 bg-slate-100 rounded-full overflow-hidden">
+                <div className="h-full bg-amber-500 w-1/4 rounded-full" />
+              </div>
+              <span className="text-xs font-bold text-slate-500 uppercase">24%</span>
+            </div>
           </div>
         </div>
 
@@ -539,147 +466,266 @@ export function AuditTrailReport() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filteredEntries.map((entry) => {
-                  const config = actionTypeConfig[entry.actionType]
+                {entries.map((entry) => {
+                  const config = actionTypeConfig[entry.action] || { label: entry.action, icon: FileText, color: "text-slate-600", bg: "bg-slate-50", border: "border-slate-200" }
+                  const entityConfig = entityTypeConfig[entry.entity_table] || { label: entry.entity_table?.replace(/_/g, ' ') || "System", icon: HardDrive, color: "text-slate-500" }
                   const Icon = config.icon
-                  const ts = formatTimestamp(entry.timestamp)
+                  const EntityIcon = entityConfig.icon
+                  const ts = formatTimestamp(entry.created_at)
                   const isExpanded = expandedEntry === entry.id
 
+                  // Try to find a name for the record
+                  const vals = entry.new_values || entry.old_values || {}
+                  const recordName = vals.name || vals.first_name || vals.title || vals.label || vals.field_name || null
+
                   return (
-                    <>
-                      <tr key={entry.id} className="hover:bg-slate-50 transition-colors">
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-2">
-                            <Clock size={14} className="text-slate-400" />
+                    <Fragment key={entry.id}>
+                      <tr className={cn("hover:bg-slate-50/80 transition-colors group cursor-pointer", isExpanded && "bg-slate-50")} onClick={() => toggleExpand(entry.id)}>
+                        <td className="px-4 py-4">
+                          <div className="flex items-center gap-3">
+                            <div className="h-8 w-8 rounded-lg bg-slate-50 flex items-center justify-center text-slate-400 border border-slate-100">
+                              <Clock size={16} />
+                            </div>
                             <div>
-                              <p className="text-sm font-mono text-slate-900">{ts.time}</p>
-                              <p className="text-xs text-slate-400">{ts.date}</p>
+                              <p className="text-sm font-bold text-slate-900 font-mono leading-none">{ts.time}</p>
+                              <p className="text-[10px] text-slate-400 font-semibold uppercase tracking-tight mt-1">{ts.date}</p>
                             </div>
                           </div>
                         </td>
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-2">
-                            <div className="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center text-xs font-medium text-slate-600">
-                              {entry.userAvatar}
+                        <td className="px-4 py-4">
+                          <div className="flex items-center gap-3">
+                            <Avatar className="h-8 w-8 ring-2 ring-white shadow-sm ring-offset-1">
+                              <AvatarFallback className="bg-gradient-to-br from-slate-100 to-slate-200 text-slate-600 text-xs font-bold">
+                                {entry.user_name ? entry.user_name.split(' ').map(n => n[0]).join('').toUpperCase() : '??'}
+                              </AvatarFallback>
+                            </Avatar>
+                            <div className="min-w-0">
+                              <p className="text-sm font-bold text-slate-900 truncate">{entry.user_name || "Unknown User"}</p>
+                              <p className="text-[10px] text-slate-400 truncate">{entry.user_email || "No email provided"}</p>
                             </div>
-                            <span className="text-sm text-slate-900">{entry.user}</span>
                           </div>
                         </td>
-                        <td className="px-4 py-3">
-                          <div className={cn("inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-xs font-medium", config.bg, config.color, "border", config.border)}>
+                        <td className="px-4 py-4">
+                          <div className={cn("inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider", config.bg, config.color, "border", config.border)}>
                             <Icon size={12} />
                             {config.label}
                           </div>
                         </td>
-                        <td className="px-4 py-3">
-                          <div>
-                            <p className="text-sm font-medium text-slate-900">{entry.entityName}</p>
-                            <p className="text-xs text-slate-400 font-mono">{entry.entityId} · {entry.entityType}</p>
+                        <td className="px-4 py-4">
+                          <div className="flex items-center gap-2">
+                            <div className={cn("p-1.5 rounded-lg bg-slate-50 border border-slate-100", entityConfig.color)}>
+                              <EntityIcon size={14} />
+                            </div>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <p className="text-xs font-bold text-slate-900 border-b border-dotted border-slate-300 uppercase tracking-tight">{entityConfig.label}</p>
+                                {recordName && (
+                                  <span className="text-xs font-semibold text-slate-600 truncate max-w-[120px]">
+                                    ({recordName})
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-[9px] text-slate-400 font-mono mt-0.5 truncate">{entry.entity_id}</p>
+                            </div>
                           </div>
                         </td>
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-2 text-sm">
-                            <span className="text-slate-500">{entry.field}:</span>
-                            <span className="px-1.5 py-0.5 bg-red-50 text-red-700 rounded text-xs font-mono">{entry.oldValue}</span>
-                            <ArrowRight size={12} className="text-slate-300" />
-                            <span className="px-1.5 py-0.5 bg-emerald-50 text-emerald-700 rounded text-xs font-mono">{entry.newValue}</span>
-                          </div>
+                        <td className="px-4 py-4">
+                          {renderChanges(entry)}
                         </td>
-                        <td className="px-4 py-3">
-                          <button
-                            onClick={() => toggleExpand(entry.id)}
-                            className="p-1 hover:bg-slate-100 rounded"
-                          >
-                            {isExpanded ? <ChevronUp size={16} className="text-slate-400" /> : <ChevronDown size={16} className="text-slate-400" />}
-                          </button>
+                        <td className="px-4 py-4">
+                          <div className="flex justify-end">
+                            <div className={cn("p-1.5 rounded-md transition-colors", isExpanded ? "bg-slate-200 text-slate-900" : "text-slate-400 group-hover:text-slate-600 group-hover:bg-slate-100")}>
+                              {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                            </div>
+                          </div>
                         </td>
                       </tr>
                       {isExpanded && (
-                        <tr key={`${entry.id}-expanded`}>
-                          <td colSpan={6} className="px-4 py-3 bg-slate-50">
-                            <div className="grid grid-cols-4 gap-4 text-sm">
-                              <div>
-                                <p className="text-xs text-slate-400 mb-1">Audit ID</p>
-                                <p className="font-mono text-slate-700">{entry.id}</p>
+                        <tr>
+                          <td colSpan={6} className="px-4 pb-6 pt-2 bg-slate-50/50 border-y border-slate-100/50">
+                            <div className="grid grid-cols-1 md:grid-cols-4 gap-6 px-4">
+                              <div className="space-y-4">
+                                <div className="p-4 bg-white rounded-xl border border-slate-200 shadow-sm">
+                                  <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-3">System Metadata</h4>
+                                  <div className="space-y-3">
+                                    <div>
+                                      <p className="text-[9px] font-bold text-slate-500 uppercase">Log Entry ID</p>
+                                      <code className="text-[10px] text-indigo-600 break-all font-mono">{entry.id}</code>
+                                    </div>
+                                    <div>
+                                      <p className="text-[9px] font-bold text-slate-500 uppercase">IP Address</p>
+                                      <p className="text-xs font-mono text-slate-700">{entry.ip_address || "Unavailable"}</p>
+                                    </div>
+                                    <div>
+                                      <p className="text-[9px] font-bold text-slate-500 uppercase">User Agent</p>
+                                      <p className="text-[10px] text-slate-400 truncate" title={entry.user_agent}>{entry.user_agent || "System"}</p>
+                                    </div>
+                                  </div>
+                                </div>
                               </div>
-                              <div>
-                                <p className="text-xs text-slate-400 mb-1">Entity Type</p>
-                                <p className="text-slate-700">{entry.entityType}</p>
-                              </div>
-                              <div>
-                                <p className="text-xs text-slate-400 mb-1">Changed Field</p>
-                                <p className="text-slate-700">{entry.field}</p>
-                              </div>
-                              <div>
-                                <p className="text-xs text-slate-400 mb-1">Full Timestamp</p>
-                                <p className="font-mono text-slate-700">{entry.timestamp}</p>
+                              <div className="md:col-span-3 space-y-4">
+                                <div className="p-5 bg-white rounded-xl border border-slate-200 shadow-sm h-full">
+                                  <div className="flex items-center justify-between mb-4">
+                                    <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Property Comparison</h4>
+                                    <div className="flex items-center gap-3 text-[10px] font-bold">
+                                      <div className="flex items-center gap-1.5 px-2 py-1 bg-slate-50 rounded border border-slate-100 text-slate-400">
+                                        <div className="w-2 h-2 rounded-full bg-slate-300" />
+                                        PREV
+                                      </div>
+                                      <div className="flex items-center gap-1.5 px-2 py-1 bg-blue-50 rounded border border-blue-100 text-blue-600">
+                                        <div className="w-2 h-2 rounded-full bg-blue-400" />
+                                        NEW
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  <div className="space-y-3">
+                                    {getDeltas(entry).length > 0 ? (
+                                      <div className="grid grid-cols-1 gap-2">
+                                        {getDeltas(entry).map((delta, idx) => (
+                                          <div key={idx} className="group flex flex-col md:flex-row md:items-center gap-4 p-3 rounded-lg hover:bg-slate-50 transition-colors border border-transparent hover:border-slate-100">
+                                            <div className="md:w-1/4">
+                                              <p className="text-xs font-bold text-slate-700 capitalize">{delta.field}</p>
+                                            </div>
+                                            <div className="flex-1 flex items-center gap-2 overflow-hidden">
+                                              <div className="flex-1 min-w-0 p-2 bg-slate-50 rounded border border-slate-100 text-xs text-slate-500 font-mono truncate" title={String(delta.old)}>
+                                                {delta.old === null || delta.old === undefined || delta.old === '' ? <span className="opacity-40 italic">empty</span> : String(delta.old)}
+                                              </div>
+                                              <ArrowRight size={14} className="text-slate-300 flex-shrink-0" />
+                                              <div className="flex-1 min-w-0 p-2 bg-blue-50 rounded border border-blue-100 text-xs text-blue-700 font-bold font-mono truncate shadow-sm" title={String(delta.new)}>
+                                                {delta.new === null || delta.new === undefined || delta.new === '' ? <span className="opacity-40 italic">empty</span> : String(delta.new)}
+                                              </div>
+                                            </div>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    ) : (
+                                      <div className="flex flex-col items-center justify-center py-10 text-center bg-slate-50 rounded-lg border border-dashed border-slate-200">
+                                        <Activity size={24} className="text-slate-300 mb-2" />
+                                        <p className="text-xs text-slate-400 font-medium">No property changes to compare</p>
+                                      </div>
+                                    )}
+                                  </div>
+
+                                  {/* Raw Data Toggle (Optional) */}
+                                  <div className="mt-8 pt-6 border-t border-slate-100">
+                                    <DropdownMenu>
+                                      <DropdownMenuTrigger asChild>
+                                        <Button variant="ghost" size="sm" className="h-7 text-[10px] font-bold text-slate-400 uppercase tracking-widest hover:text-slate-600 gap-2">
+                                          <Search size={12} />
+                                          View Raw JSON Payload
+                                          <ChevronDown size={12} />
+                                        </Button>
+                                      </DropdownMenuTrigger>
+                                      <DropdownMenuContent align="start" className="w-[600px] p-0">
+                                        {/* max-height ekhane thakuk, kintu overflow-hidden er bodole overflow-y-auto use kora bhalo */}
+                                        <div className="grid grid-cols-2 divide-x divide-slate-100 bg-slate-900 rounded-lg overflow-hidden h-[400px]">
+
+                                          {/* Left Side: Original */}
+                                          <div className="flex flex-col p-4 h-full overflow-hidden">
+                                            <p className="text-[9px] font-bold text-slate-500 uppercase tracking-widest mb-2 shrink-0">Original</p>
+                                            {/* Scrollbar ekhanei hobe - hidden for cleaner look */}
+                                            <pre className="text-[10px] text-slate-300 font-mono overflow-auto flex-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+                                              {JSON.stringify(entry.old_values, null, 2)}
+                                            </pre>
+                                          </div>
+
+                                          {/* Right Side: Updated */}
+                                          <div className="flex flex-col p-4 h-full overflow-hidden">
+                                            <p className="text-[9px] font-bold text-slate-500 uppercase tracking-widest mb-2 shrink-0">Updated</p>
+                                            {/* Scrollbar ekhanei hobe - hidden for cleaner look */}
+                                            <pre className="text-[10px] text-emerald-400 font-mono overflow-auto flex-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+                                              {JSON.stringify(entry.new_values, null, 2)}
+                                            </pre>
+                                          </div>
+
+                                        </div>
+                                      </DropdownMenuContent>
+                                    </DropdownMenu>
+                                  </div>
+                                </div>
                               </div>
                             </div>
                           </td>
                         </tr>
                       )}
-                    </>
+                    </Fragment>
                   )
                 })}
               </tbody>
             </table>
           </div>
 
+          {/* Loading State Skeleton */}
+          {isLoading && (
+            <div className="p-6 space-y-4">
+              {[1, 2, 3, 4, 5].map((i) => (
+                <div key={i} className="flex items-center gap-4">
+                  <Skeleton className="h-12 w-full rounded-xl" />
+                </div>
+              ))}
+            </div>
+          )}
+
           {/* Mobile Card View */}
           <div className="md:hidden divide-y divide-slate-100">
-            {filteredEntries.map((entry) => {
-              const config = actionTypeConfig[entry.actionType]
-              const Icon = config.icon
-              const ts = formatTimestamp(entry.timestamp)
+            {entries.map((entry) => {
+              const config = actionTypeConfig[entry.action] || { label: entry.action, icon: FileText, color: "text-slate-600", bg: "bg-slate-50", border: "border-slate-200" }
+              const entityConfig = entityTypeConfig[entry.entity_table] || { label: entry.entity_table?.replace(/_/g, ' ') || "System", icon: HardDrive, color: "text-slate-500" }
+              const ts = formatTimestamp(entry.created_at)
               const isExpanded = expandedEntry === entry.id
 
+              // Try to find a name for the record
+              const vals = entry.new_values || entry.old_values || {}
+              const recordName = vals.name || vals.first_name || vals.title || vals.label || vals.field_name || null
+
               return (
-                <div key={entry.id} className="p-4">
+                <div key={entry.id} className="p-4 bg-white active:bg-slate-50 transition-colors" onClick={() => toggleExpand(entry.id)}>
                   <div className="flex items-start justify-between mb-3">
                     <div className="flex items-center gap-2">
-                      <div className="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center text-xs font-medium text-slate-600">
-                        {entry.userAvatar}
-                      </div>
-                      <div>
-                        <p className="text-sm font-medium text-slate-900">{entry.user}</p>
-                        <p className="text-xs text-slate-400 font-mono">{ts.time} · {ts.date}</p>
+                      <Avatar className="h-8 w-8 ring-1 ring-slate-100">
+                        <AvatarFallback className="bg-slate-50 text-slate-600 text-xs font-bold">
+                          {entry.user_name ? entry.user_name.split(' ').map(n => n[0]).join('').toUpperCase() : '??'}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-slate-900 truncate">{entry.user_name || "Unknown"}</p>
+                        <p className="text-[10px] text-slate-400 font-mono">{ts.time} · {ts.date}</p>
                       </div>
                     </div>
-                    <div className={cn("inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium", config.bg, config.color, "border", config.border)}>
-                      <Icon size={10} />
+                    <div className={cn("inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-tight", config.bg, config.color, "border", config.border)}>
+                      <config.icon size={10} />
                       {config.label}
                     </div>
                   </div>
 
-                  <div className="mb-2">
-                    <p className="text-sm font-medium text-slate-900">{entry.entityName}</p>
-                    <p className="text-xs text-slate-400 font-mono">{entry.entityId} · {entry.entityType}</p>
+                  <div className="mb-3 pl-10">
+                    <div className="flex items-center gap-2 mb-2">
+                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Target:</span>
+                      <div className="flex items-center gap-1.5">
+                        <span className={cn("text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-50 border border-slate-100", entityConfig.color)}>
+                          {entityConfig.label}
+                        </span>
+                        {recordName && (
+                          <span className="text-[10px] font-semibold text-slate-600 truncate max-w-[150px]">
+                            ({recordName})
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    {renderChanges(entry)}
                   </div>
-
-                  <div className="flex items-center gap-2 text-sm mb-3">
-                    <span className="text-slate-500">{entry.field}:</span>
-                    <span className="px-1.5 py-0.5 bg-red-50 text-red-700 rounded text-xs font-mono">{entry.oldValue}</span>
-                    <ArrowRight size={12} className="text-slate-300" />
-                    <span className="px-1.5 py-0.5 bg-emerald-50 text-emerald-700 rounded text-xs font-mono">{entry.newValue}</span>
-                  </div>
-
-                  <button
-                    onClick={() => toggleExpand(entry.id)}
-                    className="text-xs text-slate-500 flex items-center gap-1"
-                  >
-                    {isExpanded ? "Hide details" : "Show details"}
-                    {isExpanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
-                  </button>
 
                   {isExpanded && (
-                    <div className="mt-3 pt-3 border-t border-slate-100 grid grid-cols-2 gap-3 text-sm">
-                      <div>
-                        <p className="text-xs text-slate-400 mb-1">Audit ID</p>
-                        <p className="font-mono text-slate-700 text-xs">{entry.id}</p>
+                    <div className="mt-3 pt-3 border-t border-slate-100 space-y-3 pl-10">
+                      <div className="bg-slate-50 p-2 rounded text-[10px] font-mono break-all text-slate-500 border border-slate-100">
+                        ID: {entry.id}
                       </div>
-                      <div>
-                        <p className="text-xs text-slate-400 mb-1">Full Timestamp</p>
-                        <p className="font-mono text-slate-700 text-xs">{entry.timestamp}</p>
+                      <div className="space-y-2">
+                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">New Values</p>
+                        <pre className="text-[9px] bg-slate-900 text-slate-300 p-3 rounded-lg overflow-auto max-h-[150px] font-mono shadow-inner">
+                          {JSON.stringify(entry.new_values, null, 2)}
+                        </pre>
                       </div>
                     </div>
                   )}
@@ -688,7 +734,7 @@ export function AuditTrailReport() {
             })}
           </div>
 
-          {filteredEntries.length === 0 && (
+          {!isLoading && entries.length === 0 && (
             <div className="p-8 text-center">
               <Shield size={32} className="mx-auto text-slate-300 mb-3" />
               <p className="text-slate-500">No audit entries found matching your filters</p>
@@ -696,7 +742,7 @@ export function AuditTrailReport() {
           )}
 
           {/* Load More */}
-          {filteredEntries.length > 0 && (
+          {entries.length > 0 && (
             <div className="p-4 border-t border-slate-100 text-center">
               <Button variant="outline" size="sm" className="bg-transparent">
                 Load More Entries

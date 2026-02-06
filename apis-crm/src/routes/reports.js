@@ -10,4 +10,7 @@ router.use(setTenantContext);
 // Lead Reports
 router.get('/leads', reportController.getLeadsReport);
 
+// Sales Reports
+router.get('/sales', reportController.getSalesReport);
+
 module.exports = router;

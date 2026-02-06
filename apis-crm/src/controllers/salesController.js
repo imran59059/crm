@@ -45,7 +45,7 @@ const createDeal = async (req, res, next) => {
       action: 'CREATE',
       entity_table: 'deals',
       entity_id: deal.id,
-      new_values: { title, amount },
+      new_values: deal,
     });
 
     await createActivity({
@@ -137,26 +137,78 @@ const addDealProducts = async (req, res, next) => {
 
 // ========== STEP 16: Update Deal Stage ==========
 const updateDealStage = async (req, res, next) => {
+  const client = await pool.connect();
   try {
     const { id: deal_id } = req.params;
     const { new_stage_id } = req.body;
     const { tenant_id, id: user_id } = req.user;
 
-    const oldResult = await pool.query(
-      'SELECT stage_id FROM deals WHERE id = $1 AND tenant_id = $2',
+    await client.query('BEGIN');
+
+    const oldDealRes = await client.query(
+      'SELECT * FROM deals WHERE id = $1 AND tenant_id = $2',
       [deal_id, tenant_id]
     );
 
-    if (oldResult.rows.length === 0) {
+    if (oldDealRes.rows.length === 0) {
+      await client.query('ROLLBACK');
       return res.status(404).json({ success: false, message: 'Deal not found' });
     }
 
-    const old_stage_id = oldResult.rows[0].stage_id;
+    const oldDeal = oldDealRes.rows[0];
 
-    await pool.query(
-      'UPDATE deals SET stage_id = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2',
-      [new_stage_id, deal_id]
+    // Fetch new stage info to check category
+    const stageRes = await client.query(
+      'SELECT name, stage_category FROM pipeline_stages WHERE id = $1',
+      [new_stage_id]
     );
+
+    const newStage = stageRes.rows[0];
+    let won_at = oldDeal.won_at;
+    let lost_at = oldDeal.lost_at;
+    let status = oldDeal.status;
+
+    if (newStage) {
+      const category = newStage.stage_category; // 'Open', 'Closed Won', 'Closed Lost'
+
+      if (category === 'Closed Won') {
+        won_at = new Date();
+        status = 'won';
+      } else if (category === 'Closed Lost') {
+        lost_at = new Date();
+        status = 'lost';
+      } else {
+        // If it's 'Open'
+        status = 'open';
+      }
+    }
+
+    const updatedResult = await client.query(
+      `UPDATE deals 
+       SET stage_id = $1, 
+           status = $2,
+           won_at = $3,
+           lost_at = $4,
+           updated_at = CURRENT_TIMESTAMP 
+       WHERE id = $5 RETURNING *`,
+      [new_stage_id, status, won_at, lost_at, deal_id]
+    );
+
+    // Record Stage History
+    await client.query(
+      `INSERT INTO deal_stage_history (tenant_id, deal_id, old_stage_id, new_stage_id, moved_by)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [tenant_id, deal_id, oldDeal.stage_id, new_stage_id, user_id]
+    );
+
+    // Fetch stage names for better audit logging
+    const stagesNamesRes = await client.query(
+      'SELECT id, name FROM pipeline_stages WHERE id IN ($1, $2)',
+      [oldDeal.stage_id, new_stage_id]
+    );
+
+    const stageMap = {};
+    stagesNamesRes.rows.forEach(s => stageMap[s.id] = s.name);
 
     await auditLogger({
       tenant_id,
@@ -164,16 +216,22 @@ const updateDealStage = async (req, res, next) => {
       action: 'UPDATE',
       entity_table: 'deals',
       entity_id: deal_id,
-      old_values: { stage_id: old_stage_id },
-      new_values: { stage_id: new_stage_id },
+      old_values: { ...oldDeal, stage_name: stageMap[oldDeal.stage_id] || 'Unknown' },
+      new_values: { ...updatedResult.rows[0], stage_name: stageMap[new_stage_id] || 'Unknown' },
     });
+
+    await client.query('COMMIT');
 
     return res.json({
       success: true,
       message: 'Deal stage updated',
+      data: updatedResult.rows[0]
     });
   } catch (error) {
+    await client.query('ROLLBACK');
     next(error);
+  } finally {
+    client.release();
   }
 };
 
@@ -285,7 +343,7 @@ const getDealById = async (req, res, next) => {
 const updateDeal = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { title, amount, priority, expected_close_date, contact_id, company_id } = req.body;
+    const { title, amount, priority, expected_close_date, contact_id, company_id, status, loss_reason } = req.body;
     const { tenant_id, id: user_id } = req.user;
 
     // Build dynamic update query
@@ -317,6 +375,20 @@ const updateDeal = async (req, res, next) => {
       updates.push(`company_id = $${paramCount++}`);
       values.push(company_id);
     }
+    if (status !== undefined) {
+      updates.push(`status = $${paramCount++}`);
+      values.push(status);
+
+      if (status === 'won') {
+        updates.push(`won_at = CURRENT_TIMESTAMP`);
+      } else if (status === 'lost') {
+        updates.push(`lost_at = CURRENT_TIMESTAMP`);
+      }
+    }
+    if (loss_reason !== undefined) {
+      updates.push(`loss_reason = $${paramCount++}`);
+      values.push(loss_reason);
+    }
 
     if (updates.length === 0) {
       return res.status(400).json({ success: false, message: 'No fields to update' });
@@ -324,6 +396,9 @@ const updateDeal = async (req, res, next) => {
 
     updates.push(`updated_at = CURRENT_TIMESTAMP`);
     values.push(id, tenant_id);
+
+    // Fetch old record for audit
+    const oldDeal = await pool.query('SELECT * FROM deals WHERE id = $1 AND tenant_id = $2', [id, tenant_id]);
 
     const result = await pool.query(
       `UPDATE deals SET ${updates.join(', ')} 
@@ -342,7 +417,8 @@ const updateDeal = async (req, res, next) => {
       action: 'UPDATE',
       entity_table: 'deals',
       entity_id: id,
-      new_values: req.body,
+      old_values: oldDeal.rows[0],
+      new_values: result.rows[0],
     });
 
     return res.json({
@@ -361,14 +437,19 @@ const deleteDeal = async (req, res, next) => {
     const { id } = req.params;
     const { tenant_id, id: user_id } = req.user;
 
-    const result = await pool.query(
-      'DELETE FROM deals WHERE id = $1 AND tenant_id = $2 RETURNING title',
+    const oldDeal = await pool.query(
+      'SELECT * FROM deals WHERE id = $1 AND tenant_id = $2',
       [id, tenant_id]
     );
 
-    if (result.rows.length === 0) {
+    if (oldDeal.rows.length === 0) {
       return res.status(404).json({ success: false, message: 'Deal not found' });
     }
+
+    await pool.query(
+      'DELETE FROM deals WHERE id = $1 AND tenant_id = $2',
+      [id, tenant_id]
+    );
 
     await auditLogger({
       tenant_id,
@@ -376,7 +457,7 @@ const deleteDeal = async (req, res, next) => {
       action: 'DELETE',
       entity_table: 'deals',
       entity_id: id,
-      old_values: { title: result.rows[0].title },
+      old_values: oldDeal.rows[0],
     });
 
     return res.json({
@@ -402,7 +483,7 @@ const getPipelines = async (req, res, next) => {
     );
 
     const stagesResult = await pool.query(
-      `SELECT id, pipeline_id, name, win_probability, position
+      `SELECT id, pipeline_id, name, win_probability, position, stage_category
        FROM pipeline_stages
        WHERE tenant_id = $1
        ORDER BY pipeline_id, position ASC`,
@@ -419,6 +500,7 @@ const getPipelines = async (req, res, next) => {
           name: stage.name,
           position: stage.position,
           winProbability: stage.win_probability,
+          category: stage.stage_category,
         })),
     }));
 
@@ -527,7 +609,7 @@ const updatePipeline = async (req, res, next) => {
 const createPipelineStage = async (req, res, next) => {
   try {
     const { pipelineId } = req.params;
-    const { name, position, win_probability } = req.body;
+    const { name, position, win_probability, stage_category } = req.body;
     const { tenant_id, id: user_id } = req.user;
 
     // Get max position if not provided
@@ -541,10 +623,10 @@ const createPipelineStage = async (req, res, next) => {
     }
 
     const result = await pool.query(
-      `INSERT INTO pipeline_stages (tenant_id, pipeline_id, name, position, win_probability)
-       VALUES ($1, $2, $3, $4, $5)
+      `INSERT INTO pipeline_stages (tenant_id, pipeline_id, name, position, win_probability, stage_category)
+       VALUES ($1, $2, $3, $4, $5, $6)
        RETURNING *`,
-      [tenant_id, pipelineId, name, stagePosition, win_probability || 0]
+      [tenant_id, pipelineId, name, stagePosition, win_probability || 0, stage_category || 'Open']
     );
 
     await auditLogger({
@@ -570,7 +652,7 @@ const createPipelineStage = async (req, res, next) => {
 const updatePipelineStage = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { name, position, win_probability } = req.body;
+    const { name, position, win_probability, stage_category } = req.body;
     const { tenant_id, id: user_id } = req.user;
 
     // Build dynamic update query
@@ -589,6 +671,10 @@ const updatePipelineStage = async (req, res, next) => {
     if (win_probability !== undefined) {
       updates.push(`win_probability = $${paramCount++}`);
       values.push(win_probability);
+    }
+    if (stage_category !== undefined) {
+      updates.push(`stage_category = $${paramCount++}`);
+      values.push(stage_category);
     }
 
     if (updates.length === 0) {

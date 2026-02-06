@@ -24,10 +24,12 @@ export function PipelinesView() {
     const [newStageName, setNewStageName] = useState("")
     const [newStagePosition, setNewStagePosition] = useState("")
     const [newStageWinProb, setNewStageWinProb] = useState("")
+    const [newStageCategory, setNewStageCategory] = useState("Open")
     const [editingStage, setEditingStage] = useState<string | null>(null)
     const [editStageName, setEditStageName] = useState("")
     const [editStagePosition, setEditStagePosition] = useState("")
     const [editStageWinProb, setEditStageWinProb] = useState("")
+    const [editStageCategory, setEditStageCategory] = useState("Open")
 
     useEffect(() => {
         loadPipelines()
@@ -139,6 +141,7 @@ export function PipelinesView() {
                 name: newStageName,
                 position: newStagePosition ? parseInt(newStagePosition) : undefined,
                 win_probability: newStageWinProb ? parseInt(newStageWinProb) : undefined,
+                stage_category: newStageCategory,
             })
 
             if (response.success) {
@@ -147,6 +150,7 @@ export function PipelinesView() {
                 setNewStageName("")
                 setNewStagePosition("")
                 setNewStageWinProb("")
+                setNewStageCategory("Open")
                 setSelectedPipelineForStage(null)
                 loadPipelines()
             }
@@ -163,11 +167,12 @@ export function PipelinesView() {
         }
 
         try {
-            const updateData: { name?: string; position?: number; win_probability?: number } = {}
+            const updateData: { name?: string; position?: number; win_probability?: number; stage_category?: string } = {}
 
             if (editStageName.trim()) updateData.name = editStageName
             if (editStagePosition.trim()) updateData.position = parseInt(editStagePosition)
             if (editStageWinProb.trim()) updateData.win_probability = parseInt(editStageWinProb)
+            if (editStageCategory.trim()) updateData.stage_category = editStageCategory
 
             await pipelinesApi.updateStage(stageId, updateData)
             toast.success('Stage updated successfully')
@@ -175,6 +180,7 @@ export function PipelinesView() {
             setEditStageName("")
             setEditStagePosition("")
             setEditStageWinProb("")
+            setEditStageCategory("Open")
             loadPipelines()
         } catch (error) {
             console.error('Failed to update stage:', error)
@@ -394,6 +400,15 @@ export function PipelinesView() {
                                                                     min="0"
                                                                     max="100"
                                                                 />
+                                                                <select
+                                                                    value={editStageCategory}
+                                                                    onChange={(e) => setEditStageCategory(e.target.value)}
+                                                                    className="px-2 py-1 border border-border rounded bg-background text-foreground text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                                                >
+                                                                    <option value="Open">Open</option>
+                                                                    <option value="Closed Won">Closed Won</option>
+                                                                    <option value="Closed Lost">Closed Lost</option>
+                                                                </select>
                                                                 <button
                                                                     onClick={() => handleEditStage(stage.id)}
                                                                     className="p-1.5 text-green-600 hover:bg-green-50 rounded transition-colors"
@@ -430,12 +445,21 @@ export function PipelinesView() {
                                                                     >
                                                                         {stage.winProbability || 0}% Win
                                                                     </span>
+                                                                    <span className={cn(
+                                                                        "px-2 py-0.5 rounded text-[10px] font-bold uppercase border",
+                                                                        stage.category === 'Closed Won' ? "bg-emerald-50 text-emerald-700 border-emerald-100" :
+                                                                            stage.category === 'Closed Lost' ? "bg-red-50 text-red-700 border-red-100" :
+                                                                                "bg-blue-50 text-blue-700 border-blue-100"
+                                                                    )}>
+                                                                        {stage.category || 'Open'}
+                                                                    </span>
                                                                     <button
                                                                         onClick={() => {
                                                                             setEditingStage(stage.id)
                                                                             setEditStageName(stage.name)
                                                                             setEditStagePosition(String(stage.position))
                                                                             setEditStageWinProb(String(stage.winProbability || 0))
+                                                                            setEditStageCategory(stage.category || 'Open')
                                                                         }}
                                                                         className="p-1.5 text-blue-600 hover:bg-blue-50 rounded transition-colors"
                                                                     >
@@ -538,6 +562,18 @@ export function PipelinesView() {
                                     min="0"
                                     max="100"
                                 />
+                            </div>
+                            <div>
+                                <label className="text-sm font-medium text-foreground">Stage Category</label>
+                                <select
+                                    value={newStageCategory}
+                                    onChange={(e) => setNewStageCategory(e.target.value)}
+                                    className="w-full px-3 py-2 border border-border rounded-lg mt-1 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                >
+                                    <option value="Open">Open</option>
+                                    <option value="Closed Won">Closed Won</option>
+                                    <option value="Closed Lost">Closed Lost</option>
+                                </select>
                             </div>
                         </div>
                         <div className="flex gap-3 mt-6">

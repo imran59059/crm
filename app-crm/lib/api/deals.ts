@@ -27,6 +27,7 @@ export interface PipelineStage {
     name: string;
     position: number;
     winProbability?: number;
+    category: 'Open' | 'Closed Won' | 'Closed Lost';
 }
 
 // API Functions
@@ -108,6 +109,7 @@ export const pipelinesApi = {
         name: string;
         position?: number;
         win_probability?: number;
+        stage_category?: string;
     }) => {
         return apiClient.post<{ success: boolean; data: PipelineStage }>(
             `/sales/pipelines/${pipelineId}/stages`,
@@ -120,6 +122,7 @@ export const pipelinesApi = {
         name?: string;
         position?: number;
         win_probability?: number;
+        stage_category?: string;
     }) => {
         return apiClient.put<{ success: boolean; data: PipelineStage }>(
             `/sales/pipelines/stages/${stageId}`,
