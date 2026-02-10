@@ -175,9 +175,6 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
                 {canViewDeals && (
                   <MenuItemSub label="Deals" active={activeView === "deals"} onClick={() => handleNavClick("deals")} />
                 )}
-                {canViewStages && (
-                  <MenuItemSub label="Pipelines" active={activeView === "pipelines"} onClick={() => handleNavClick("pipelines")} />
-                )}
                 {canViewTasks && (
                   <MenuItemSub label="Tasks" active={activeView === "tasks"} onClick={() => handleNavClick("tasks")} />
                 )}
@@ -268,7 +265,7 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
                 <MenuItemSub label="Operational Dashboard" active={activeView === "operational-dashboard"} onClick={() => handleNavClick("operational-dashboard")} />
                 <MenuItemSub label="MQL / SQL Qualification" active={activeView === "mql-sql-qualification"} onClick={() => handleNavClick("mql-sql-qualification")} />
                 <MenuItemSub label="Team / Agent Performance" active={activeView === "team-agent-performance"} onClick={() => handleNavClick("team-agent-performance")} />
-                <MenuItemSub label="Audit Trail" active={activeView === "audit-trail"} onClick={() => handleNavClick("audit-trail")} />
+                <MenuItemSub label="Audit Logs" active={activeView === "audit-logs"} onClick={() => handleNavClick("audit-logs")} />
                 <MenuItemSub label="Revenue Tracking" active={activeView === "revenue-tracking"} onClick={() => handleNavClick("revenue-tracking")} />
                 <MenuItemSub label="Company Portfolio" active={activeView === "company-portfolio"} onClick={() => handleNavClick("company-portfolio")} />
                 <MenuItemSub label="Company Aging" active={activeView === "company-aging"} onClick={() => handleNavClick("company-aging")} />
@@ -340,6 +337,9 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
                     active={activeView === "lead-statuses"}
                     onClick={() => handleNavClick("lead-statuses")}
                   />
+                )}
+                {canViewStages && (
+                  <MenuItemSub label="Deal Pipeline" active={activeView === "pipelines"} onClick={() => handleNavClick("pipelines")} />
                 )}
               </div>
             )}

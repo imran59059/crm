@@ -4,7 +4,6 @@ import { useState } from "react"
 import {
   Building2,
   Clock,
-  Download,
   ChevronDown,
   ChevronUp,
   TrendingUp,
@@ -19,8 +18,11 @@ import {
   AlertCircle,
   Lightbulb,
   RefreshCw,
+  Loader2,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { reportsApi } from "@/lib/api/reports"
+import { useEffect, useCallback } from "react"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -40,72 +42,39 @@ import {
   Cell,
 } from "recharts"
 
-// Inactivity distribution data
-const inactivityData = [
-  { bucket: "30-60 Days", count: 24, color: "#94a3b8" },
-  { bucket: "61-90 Days", count: 16, color: "#64748b" },
-  { bucket: "90+ Days", count: 12, color: "#475569" },
-]
+// Insights logic helper
+const generateInsights = (data: any) => {
+  if (!data) return []
 
-// Inactive accounts by owner
-const ownerInactivityData = [
-  { owner: "John Smith", count: 14, avatar: "JS" },
-  { owner: "Sarah Johnson", count: 11, avatar: "SJ" },
-  { owner: "Mike Chen", count: 10, avatar: "MC" },
-  { owner: "Emily Davis", count: 9, avatar: "ED" },
-  { owner: "Alex Wilson", count: 8, avatar: "AW" },
-]
+  const insights = []
 
-// Inactivity trend over time
-const inactivityTrendData = [
-  { month: "Jul", inactive30: 18, inactive60: 12, inactive90: 8 },
-  { month: "Aug", inactive30: 20, inactive60: 14, inactive90: 9 },
-  { month: "Sep", inactive30: 22, inactive60: 15, inactive90: 10 },
-  { month: "Oct", inactive30: 25, inactive60: 16, inactive90: 11 },
-  { month: "Nov", inactive30: 23, inactive60: 15, inactive90: 12 },
-  { month: "Dec", inactive30: 24, inactive60: 16, inactive90: 12 },
-]
+  const totalInactive = data.inactive30_60 + data.inactive61_90 + data.inactive90Plus
+  const percent90 = data.totalActive > 0 ? ((data.inactive90Plus / data.totalActive) * 100).toFixed(0) : 0
 
-// Inactive companies detailed data
-const inactiveCompanies = [
-  { id: 1, company: "TechCorp Industries", industry: "Technology", owner: "John Smith", lastType: "Email", lastDate: "2024-09-15", daysInactive: 135 },
-  { id: 2, company: "Global Finance Ltd", industry: "Financial Services", owner: "Sarah Johnson", lastType: "Call", lastDate: "2024-09-28", daysInactive: 122 },
-  { id: 3, company: "Healthcare Plus", industry: "Healthcare", owner: "Mike Chen", lastType: "Meeting", lastDate: "2024-10-05", daysInactive: 115 },
-  { id: 4, company: "Manufacturing Pro", industry: "Manufacturing", owner: "Emily Davis", lastType: "Email", lastDate: "2024-10-12", daysInactive: 108 },
-  { id: 5, company: "Retail Solutions", industry: "Retail", owner: "Alex Wilson", lastType: "Call", lastDate: "2024-10-20", daysInactive: 100 },
-  { id: 6, company: "Energy Systems Inc", industry: "Energy", owner: "John Smith", lastType: "Meeting", lastDate: "2024-10-28", daysInactive: 92 },
-  { id: 7, company: "Logistics Express", industry: "Logistics", owner: "Sarah Johnson", lastType: "Email", lastDate: "2024-11-05", daysInactive: 84 },
-  { id: 8, company: "Media Group", industry: "Media", owner: "Mike Chen", lastType: "Call", lastDate: "2024-11-15", daysInactive: 74 },
-  { id: 9, company: "Construction Co", industry: "Construction", owner: "Emily Davis", lastType: "Email", lastDate: "2024-11-22", daysInactive: 67 },
-  { id: 10, company: "Food Services Inc", industry: "Food & Beverage", owner: "Alex Wilson", lastType: "Meeting", lastDate: "2024-12-01", daysInactive: 58 },
-  { id: 11, company: "Travel Partners", industry: "Travel", owner: "John Smith", lastType: "Call", lastDate: "2024-12-08", daysInactive: 51 },
-  { id: 12, company: "Education First", industry: "Education", owner: "Sarah Johnson", lastType: "Email", lastDate: "2024-12-15", daysInactive: 44 },
-]
+  if (data.inactive90Plus > 0) {
+    insights.push({
+      type: "warning" as const,
+      title: `${percent90}% of accounts inactive 90+ days`,
+      description: `${data.inactive90Plus} companies have had no interaction for over 90 days. Consider prioritizing these for re-engagement.`,
+    })
+  }
 
-// Filter options
-const savedViews = ["Default View", "High Risk Accounts", "My Accounts", "Enterprise Tier"]
-const dateRanges = ["Last 30 Days", "Last 60 Days", "Last 90 Days", "Last 6 Months", "Last Year", "Custom"]
-const owners = ["John Smith", "Sarah Johnson", "Mike Chen", "Emily Davis", "Alex Wilson"]
-const industries = ["Technology", "Financial Services", "Healthcare", "Manufacturing", "Retail", "Energy", "Logistics", "Media"]
-
-// Insights data
-const insights = [
-  {
-    type: "warning" as const,
-    title: "18% of accounts inactive 90+ days",
-    description: "12 companies have had no interaction for over 90 days. Consider prioritizing these for re-engagement.",
-  },
-  {
+  insights.push({
     type: "info" as const,
-    title: "Technology & Finance lead inactivity",
-    description: "These two industries account for 45% of inactive accounts. Review industry-specific engagement strategies.",
-  },
-  {
-    type: "success" as const,
-    title: "Re-engagement improving",
-    description: "After Q3 outreach campaigns, 30-60 day inactive accounts decreased by 8% compared to last quarter.",
-  },
-]
+    title: "Re-engagement Opportunity",
+    description: `We found ${totalInactive} accounts with no activity in over 30 days. Regular contact can prevent churn.`,
+  })
+
+  if (totalInactive > 0) {
+    insights.push({
+      type: "success" as const,
+      title: "Data Updated",
+      description: "Successfully fetched the latest activity logs for your portfolio.",
+    })
+  }
+
+  return insights
+}
 
 export function CompanyAgingReport() {
   const [currentView, setCurrentView] = useState("Default View")
@@ -114,6 +83,51 @@ export function CompanyAgingReport() {
   const [selectedIndustries, setSelectedIndustries] = useState<string[]>([])
   const [tableExpanded, setTableExpanded] = useState(false)
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
+
+  const [data, setData] = useState<any>(null)
+  const [loading, setLoading] = useState(true)
+  const [availableOwners, setAvailableOwners] = useState<any[]>([])
+  const [availableIndustries, setAvailableIndustries] = useState<string[]>([])
+
+  const fetchFilters = useCallback(async () => {
+    try {
+      const [ownersRes, industriesRes] = await Promise.all([
+        reportsApi.getSalesReport({ type: 'company-owners' }),
+        reportsApi.getSalesReport({ type: 'company-industries' })
+      ])
+      if (ownersRes.success) setAvailableOwners(ownersRes.data)
+      if (industriesRes.success) setAvailableIndustries(industriesRes.data)
+    } catch (error) {
+      console.error("Failed to fetch filters:", error)
+    }
+  }, [])
+
+  const fetchReport = useCallback(async () => {
+    setLoading(true)
+    try {
+      const response = await reportsApi.getSalesReport({
+        type: 'company-aging',
+        owner: selectedOwners,
+        industries: selectedIndustries,
+        dateRange: dateRange,
+      })
+      if (response.success) {
+        setData(response.data)
+      }
+    } catch (error) {
+      console.error("Failed to fetch aging report:", error)
+    } finally {
+      setLoading(false)
+    }
+  }, [selectedOwners, selectedIndustries, dateRange])
+
+  useEffect(() => {
+    fetchFilters()
+  }, [fetchFilters])
+
+  useEffect(() => {
+    fetchReport()
+  }, [fetchReport])
 
   const toggleOwner = (owner: string) => {
     setSelectedOwners(prev =>
@@ -133,54 +147,32 @@ export function CompanyAgingReport() {
     setSelectedIndustries([])
   }
 
-  const totalActive = 156
-  const inactive30_60 = 24
-  const inactive61_90 = 16
-  const inactive90Plus = 12
-  const maxOwnerCount = Math.max(...ownerInactivityData.map(o => o.count))
+  if (loading && !data) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <Loader2 className="w-8 h-8 animate-spin text-slate-400" />
+      </div>
+    )
+  }
+
+  const totalActive = data?.totalActive || 0
+  const inactive30_60 = data?.inactive30_60 || 0
+  const inactive61_90 = data?.inactive61_90 || 0
+  const inactive90Plus = data?.inactive90Plus || 0
+  const inactivityData = data?.buckets || []
+  const ownerInactivityData = data?.byOwner || []
+  const inactivityTrendData = data?.trend || []
+  const inactiveCompanies = data?.companies || []
+  const insights = generateInsights(data)
+  const maxOwnerCount = Math.max(...ownerInactivityData.map((o: any) => o.count), 1)
+
+  const savedViews = ["Default View", "High Risk Accounts", "My Accounts", "Enterprise Tier"]
+  const dateRanges = ["Last 30 Days", "Last 60 Days", "Last 90 Days", "Last 6 Months", "Last Year", "Custom"]
+  const owners = availableOwners.map(o => o.name)
+  const industries = availableIndustries
 
   return (
     <div className="min-h-screen bg-slate-50">
-      {/* Page Header */}
-      <div className="bg-white border-b border-slate-200 px-4 sm:px-6 py-4">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h1 className="text-xl sm:text-2xl font-semibold text-slate-900">Company Aging</h1>
-            <p className="text-sm text-slate-500 mt-1">Identify inactive accounts and re-engagement opportunities</p>
-          </div>
-          <div className="flex items-center gap-3">
-            {/* Saved Views Dropdown */}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors">
-                  <Bookmark size={16} />
-                  <span className="hidden sm:inline">{currentView}</span>
-                  <ChevronDown size={16} />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
-                {savedViews.map((view) => (
-                  <DropdownMenuItem
-                    key={view}
-                    onClick={() => setCurrentView(view)}
-                    className={cn("cursor-pointer", view === currentView && "bg-slate-100 font-medium")}
-                  >
-                    {view === currentView && <Check size={16} className="mr-2" />}
-                    {view !== currentView && <span className="mr-6" />}
-                    {view}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-
-            {/* Export Button */}
-            <button className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 transition-colors">
-              <Download size={16} />
-              <span className="hidden sm:inline">Export</span>
-            </button>
-          </div>
-        </div>
-      </div>
 
       {/* Sticky Filter Bar */}
       <div className="sticky top-0 z-30 bg-white border-b border-slate-200 px-4 sm:px-6 py-3">
@@ -444,7 +436,7 @@ export function CompanyAgingReport() {
                     formatter={(value: number) => [`${value} companies`, "Count"]}
                   />
                   <Bar dataKey="count" radius={[4, 4, 0, 0]}>
-                    {inactivityData.map((entry, index) => (
+                    {inactivityData.map((entry: any, index: number) => (
                       <Cell key={`cell-${index}`} fill={entry.color} />
                     ))}
                   </Bar>
@@ -453,7 +445,7 @@ export function CompanyAgingReport() {
             </div>
             {/* Legend */}
             <div className="flex flex-wrap items-center justify-center gap-4 mt-4 pt-4 border-t border-slate-100">
-              {inactivityData.map((item) => (
+              {inactivityData.map((item: any) => (
                 <div key={item.bucket} className="flex items-center gap-2">
                   <div className="w-3 h-3 rounded" style={{ backgroundColor: item.color }} />
                   <span className="text-xs text-slate-600">{item.bucket}: {item.count}</span>
@@ -500,7 +492,7 @@ export function CompanyAgingReport() {
           <div className="bg-white rounded-xl border border-slate-200 p-5">
             <h3 className="text-sm font-semibold text-slate-900 mb-4">Inactive Accounts by Owner</h3>
             <div className="space-y-3">
-              {ownerInactivityData.map((owner) => (
+              {ownerInactivityData.map((owner: any) => (
                 <div key={owner.owner} className="flex items-center gap-3">
                   <div className="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center text-xs font-medium text-slate-600">
                     {owner.avatar}
@@ -588,7 +580,7 @@ export function CompanyAgingReport() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {inactiveCompanies.map((company) => (
+                  {inactiveCompanies.map((company: any) => (
                     <tr
                       key={company.id}
                       className={cn(
@@ -615,8 +607,8 @@ export function CompanyAgingReport() {
                         <span className={cn(
                           "text-sm font-medium px-2 py-1 rounded",
                           company.daysInactive >= 90 ? "bg-red-100 text-red-700" :
-                          company.daysInactive >= 61 ? "bg-amber-100 text-amber-700" :
-                          "bg-slate-100 text-slate-700"
+                            company.daysInactive >= 61 ? "bg-amber-100 text-amber-700" :
+                              "bg-slate-100 text-slate-700"
                         )}>
                           {company.daysInactive} days
                         </span>

@@ -77,7 +77,7 @@ const entityTypeConfig: Record<string, any> = {
 
 // Helper to get item from entity_table
 
-export function AuditTrailReport() {
+export function AuditLogsReport() {
   const [entries, setEntries] = useState<AuditLog[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [totalCount, setTotalCount] = useState(0)
@@ -188,45 +188,6 @@ export function AuditTrailReport() {
 
   return (
     <div className="min-h-screen bg-slate-50/50">
-      {/* Page Header */}
-      <div className="bg-white border-b border-slate-200 px-4 md:px-8 py-6">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
-          <div className="flex items-center gap-4">
-            <div className="h-12 w-12 rounded-2xl bg-slate-900 flex items-center justify-center text-white shadow-lg shadow-slate-200">
-              <Shield size={24} />
-            </div>
-            <div>
-              <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Audit Trail Report</h1>
-              <div className="flex items-center gap-2 text-slate-500 mt-0.5">
-                <Clock size={14} />
-                <p className="text-sm">Real-time system-wide activity monitoring</p>
-              </div>
-            </div>
-          </div>
-          <div className="flex items-center gap-3">
-            <Button variant="outline" className="gap-2 h-10 border-slate-200 shadow-sm" onClick={() => fetchLogs()}>
-              <RefreshCw size={16} className={cn(isLoading && "animate-spin")} />
-              Refresh
-            </Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button className="gap-2 h-10 bg-slate-900 text-white hover:bg-slate-800 shadow-lg shadow-slate-200">
-                  <Download size={16} />
-                  Export Log
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
-                <DropdownMenuItem className="gap-2 py-2">
-                  <FileText size={14} /> Export as CSV
-                </DropdownMenuItem>
-                <DropdownMenuItem className="gap-2 py-2">
-                  <FileText size={14} /> Export as PDF
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        </div>
-      </div>
 
       {/* Sticky Filter Bar - Desktop */}
       <div className="hidden md:block sticky top-0 z-30 bg-white border-b border-slate-200 px-6 py-3">

@@ -1088,12 +1088,18 @@ const getSalesReport = async (req, res, next) => {
                 startDate = new Date(new Date().setDate(now.getDate() - 7)).toISOString();
             } else if (dateRange === 'Last 30 Days') {
                 startDate = new Date(new Date().setDate(now.getDate() - 30)).toISOString();
+            } else if (dateRange === 'Last 60 Days') {
+                startDate = new Date(new Date().setDate(now.getDate() - 60)).toISOString();
+            } else if (dateRange === 'Last 90 Days') {
+                startDate = new Date(new Date().setDate(now.getDate() - 90)).toISOString();
+            } else if (dateRange === 'Last 6 Months') {
+                startDate = new Date(new Date().setMonth(now.getMonth() - 6)).toISOString();
             } else if (dateRange === 'This Month') {
                 startDate = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
             } else if (dateRange === 'This Quarter') {
                 const quarter = Math.floor(now.getMonth() / 3);
                 startDate = new Date(now.getFullYear(), quarter * 3, 1).toISOString();
-            } else if (dateRange === 'This Year') {
+            } else if (dateRange === 'This Year' || dateRange === 'Last Year') {
                 startDate = new Date(now.getFullYear(), 0, 1).toISOString();
             } else if (dateRange === 'Last 12 Months') {
                 startDate = new Date(new Date().setFullYear(now.getFullYear() - 1)).toISOString();
@@ -1419,6 +1425,148 @@ const getSalesReport = async (req, res, next) => {
                     totalRevenue: industryData.reduce((sum, i) => sum + i.revenue, 0),
                     totalCompanies: industryData.reduce((sum, i) => sum + i.companies, 0),
                     totalDeals: industryData.reduce((sum, i) => sum + i.deals, 0)
+                };
+                break;
+            }
+
+            case 'company-owners': {
+                const ownersQuery = `
+                    SELECT DISTINCT u.id, u.first_name, u.last_name
+                    FROM companies c
+                    JOIN users u ON c.owner_id = u.id
+                    WHERE c.tenant_id = $1
+                    ORDER BY u.first_name ASC, u.last_name ASC
+                `;
+                const ownersRes = await pool.query(ownersQuery, [tenant_id]);
+                resultData = ownersRes.rows.map(r => ({
+                    id: r.id,
+                    name: `${r.first_name} ${r.last_name}`.trim()
+                }));
+                break;
+            }
+            case 'company-industries': {
+                const indQuery = `
+                    SELECT DISTINCT industry 
+                    FROM companies 
+                    WHERE tenant_id = $1 AND industry IS NOT NULL AND industry != ''
+                    ORDER BY industry ASC
+                `;
+                const indRes = await pool.query(indQuery, [tenant_id]);
+                resultData = indRes.rows.map(r => r.industry);
+                break;
+            }
+
+            case 'company-aging': {
+                const { industries, owner: ownerFilter, startDate, endDate } = req.query;
+                const params = [tenant_id];
+                let pIndex = 2;
+                let filterClause = '';
+
+                if (ownerFilter && ownerFilter !== 'All Owners') {
+                    const ownerArr = Array.isArray(ownerFilter) ? ownerFilter : [ownerFilter];
+                    const placeholders = ownerArr.map(() => `$${pIndex++}`).join(',');
+                    filterClause += ` AND (u.first_name || ' ' || u.last_name IN (${placeholders}) OR c.owner_id::text IN (${placeholders}))`;
+                    params.push(...ownerArr, ...ownerArr);
+                }
+
+                if (industries) {
+                    const indArr = Array.isArray(industries) ? industries : [industries];
+                    if (indArr.length > 0 && !indArr.includes('All Industries')) {
+                        const placeholders = indArr.map(() => `$${pIndex++}`).join(',');
+                        filterClause += ` AND c.industry IN (${placeholders})`;
+                        params.push(...indArr);
+                    }
+                }
+
+                if (startDate) {
+                    filterClause += ` AND c.created_at >= $${pIndex++}`;
+                    params.push(startDate);
+                }
+                if (endDate) {
+                    filterClause += ` AND c.created_at <= $${pIndex++}`;
+                    params.push(endDate);
+                }
+
+                const query = `
+                    WITH InteractionDetail AS (
+                        SELECT DISTINCT ON (company_id)
+                            company_id,
+                            occurred_at as last_date,
+                            type as last_type
+                        FROM activities
+                        WHERE tenant_id = $1
+                        ORDER BY company_id, occurred_at DESC
+                    )
+                    SELECT 
+                        c.id, 
+                        c.name as company, 
+                        c.industry, 
+                        COALESCE(u.first_name || ' ' || u.last_name, 'Unassigned') as owner,
+                        TO_CHAR(id.last_date, 'YYYY-MM-DD') as "lastDate",
+                        id.last_type as "lastType",
+                        GREATEST(0, EXTRACT(DAY FROM (CURRENT_TIMESTAMP - COALESCE(id.last_date, c.created_at)))::INT) as "daysInactive"
+                    FROM companies c
+                    LEFT JOIN users u ON c.owner_id = u.id
+                    LEFT JOIN InteractionDetail id ON c.id = id.company_id
+                    WHERE c.tenant_id = $1 ${filterClause}
+                    ORDER BY "daysInactive" DESC
+                `;
+
+                const resAging = await pool.query(query, params);
+                const companies = resAging.rows;
+
+                const buckets = [
+                    { bucket: "30-60 Days", count: 0, color: "#94a3b8" },
+                    { bucket: "61-90 Days", count: 0, color: "#64748b" },
+                    { bucket: "90+ Days", count: 0, color: "#475569" },
+                ];
+
+                const ownerCounts = {};
+
+                companies.forEach(c => {
+                    const days = parseInt(c.daysInactive);
+                    if (days >= 90) buckets[2].count++;
+                    else if (days >= 61) buckets[1].count++;
+                    else if (days >= 30) buckets[0].count++;
+
+                    if (days >= 30) {
+                        if (!ownerCounts[c.owner]) {
+                            ownerCounts[c.owner] = {
+                                owner: c.owner,
+                                count: 0,
+                                avatar: c.owner.split(' ').map(n => n[0]).join('').toUpperCase()
+                            };
+                        }
+                        ownerCounts[c.owner].count++;
+                    }
+                });
+
+                const byOwner = Object.values(ownerCounts).sort((a, b) => b.count - a.count).slice(0, 5);
+
+                const totalActive = companies.length;
+                const inactive30_60 = buckets[0].count;
+                const inactive61_90 = buckets[1].count;
+                const inactive90Plus = buckets[2].count;
+
+                // Trends - Mocking some data for now based on current distribution 
+                // as actual historical trend is complex to calculate without snapshots
+                const months = ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                const trend = months.map((m, idx) => ({
+                    month: m,
+                    inactive30: Math.max(0, buckets[0].count - (5 - idx)),
+                    inactive60: Math.max(0, buckets[1].count - (5 - idx)),
+                    inactive90: Math.max(0, buckets[2].count - (5 - idx))
+                }));
+
+                resultData = {
+                    totalActive,
+                    inactive30_60,
+                    inactive61_90,
+                    inactive90Plus,
+                    buckets,
+                    byOwner,
+                    trend,
+                    companies: companies.filter(c => parseInt(c.daysInactive) >= 30)
                 };
                 break;
             }

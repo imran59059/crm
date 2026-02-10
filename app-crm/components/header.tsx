@@ -32,7 +32,7 @@ export function Header({ currentView, isCollapsed, onToggle, isMobileMenuOpen, o
       "operational-dashboard": "Operational Dashboard",
       "mql-sql-qualification": "MQL / SQL Qualification",
       "team-agent-performance": "Team / Agent Performance",
-      "audit-trail": "Audit Trail",
+      "audit-logs": "Audit Logs",
       "revenue-tracking": "Revenue Tracking",
       "company-portfolio": "Company Portfolio",
       "company-aging": "Company Aging",
