@@ -3,13 +3,25 @@
 import { useState, useEffect } from "react"
 import { DealColumn } from "./deal-column"
 import { DealDetails } from "./deal-details"
-import { Plus } from "lucide-react"
+import { Plus, Shield, X } from "lucide-react"
 import { dealsApi, pipelinesApi, type Deal, type Pipeline, type PipelineStage } from "@/lib/api/deals"
 import { companiesApi } from "@/lib/api/companies"
+import { usersApi } from "@/lib/api/users"
 import type { Company } from "@/lib/types/companies"
+import type { User } from "@/lib/types/users"
 import { toast } from "sonner"
 import { useAuthStore } from "@/lib/store/auth-store"
-
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  DropdownMenuSeparator,
+  DropdownMenuLabel,
+  DropdownMenuCheckboxItem,
+} from "@/components/ui/dropdown-menu"
+import { cn } from "@/lib/utils"
 export interface Stage {
   id: string
   title: string
@@ -35,12 +47,18 @@ export function KanbanBoard() {
   const [isLoading, setIsLoading] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [availableCompanies, setAvailableCompanies] = useState<Company[]>([])
+  const [availableUsers, setAvailableUsers] = useState<User[]>([])
+  const [selectedOwners, setSelectedOwners] = useState<string[]>([])
 
   const [draggedDeal, setDraggedDeal] = useState<{ deal: Deal; fromStage: string } | null>(null)
   const [selectedDeal, setSelectedDeal] = useState<Deal | null>(null)
   const [selectedDealIndex, setSelectedDealIndex] = useState(0)
   const [showAddDealModal, setShowAddDealModal] = useState(false)
   const [selectedStageForDeal, setSelectedStageForDeal] = useState("")
+
+  const [showAddStageModal, setShowAddStageModal] = useState(false)
+  const [newStageName, setNewStageName] = useState("")
+  const [newStageCategory, setNewStageCategory] = useState("Open")
 
   const [newDealForm, setNewDealForm] = useState<{
     title: string
@@ -64,7 +82,19 @@ export function KanbanBoard() {
   useEffect(() => {
     loadPipelines()
     loadCompanies()
+    loadUsers()
   }, [])
+
+  const loadUsers = async () => {
+    try {
+      const response = await dealsApi.getOwners()
+      if (response.success) {
+        setAvailableUsers(response.data)
+      }
+    } catch (error) {
+      console.error('Failed to load owners:', error)
+    }
+  }
 
   // Set default owner name when user is loaded
   useEffect(() => {
@@ -73,6 +103,11 @@ export function KanbanBoard() {
         ...prev,
         owner: `${user.first_name} ${user.last_name}`
       }))
+
+      // Default filter to current user
+      if (selectedOwners.length === 0) {
+        setSelectedOwners([String(user.id)])
+      }
     }
   }, [user])
 
@@ -80,23 +115,27 @@ export function KanbanBoard() {
     if (selectedPipeline) {
       loadDeals()
     }
-  }, [selectedPipeline])
+  }, [selectedPipeline, selectedOwners])
 
-  const loadPipelines = async () => {
+  const loadPipelines = async (selectedId?: string) => {
+    setIsLoading(!selectedId)
     try {
       const response = await pipelinesApi.getAll()
       if (response.success && response.data.length > 0) {
         setPipelines(response.data)
-        const defaultPipeline = response.data.find(p => p.is_default) || response.data[0]
-        setSelectedPipeline(defaultPipeline.id)
 
-        // Convert pipeline stages to UI stages
-        const uiStages: Stage[] = defaultPipeline.stages.map((stage, index) => ({
-          id: stage.id,
-          title: stage.name,
-          color: stageColors[index % stageColors.length],
-        }))
-        setStages(uiStages)
+        const currentId = selectedId || selectedPipeline || (response.data.find(p => p.is_default) || response.data[0]).id
+        setSelectedPipeline(currentId)
+
+        const pipeline = response.data.find(p => p.id === currentId)
+        if (pipeline) {
+          const uiStages: Stage[] = pipeline.stages.map((stage, index) => ({
+            id: stage.id,
+            title: stage.name,
+            color: stageColors[index % stageColors.length],
+          }))
+          setStages(uiStages)
+        }
       } else {
         setPipelines([])
         setStages([])
@@ -110,6 +149,33 @@ export function KanbanBoard() {
       setSelectedPipeline(null)
     } finally {
       setIsLoading(false)
+    }
+  }
+
+  const handleAddStage = async () => {
+    if (!newStageName.trim() || !selectedPipeline) {
+      toast.error("Please enter a stage name")
+      return
+    }
+
+    try {
+      const nextPosition = stages.length
+      const response = await pipelinesApi.createStage(selectedPipeline, {
+        name: newStageName,
+        position: nextPosition,
+        stage_category: newStageCategory
+      })
+
+      if (response.success) {
+        toast.success("Stage added successfully")
+        setShowAddStageModal(false)
+        setNewStageName("")
+        setNewStageCategory("Open")
+        loadPipelines(selectedPipeline)
+      }
+    } catch (error) {
+      console.error("Failed to add stage:", error)
+      toast.error("Failed to add stage")
     }
   }
 
@@ -144,7 +210,13 @@ export function KanbanBoard() {
         setDeals({})
         return
       }
-      const response = await dealsApi.getAll(selectedPipeline)
+
+      // If owners are selected, pass them as comma-separated string
+      // If no owners selected (all unticked), pass 'all' or empty to show according to user role
+      // But based on user request, by default show own deals.
+      const ownerIdsParam = selectedOwners.length > 0 ? selectedOwners.join(',') : 'all'
+
+      const response = await dealsApi.getAll(selectedPipeline, ownerIdsParam)
       if (response.success) {
         setDeals(response.data)
       }
@@ -169,6 +241,20 @@ export function KanbanBoard() {
     if (!draggedDeal) return
 
     const { deal, fromStage } = draggedDeal
+    const { hasPermission } = useAuthStore.getState()
+
+    // Ownership check for drag and drop
+    const isAdmin = user?.role === 'Admin' || user?.is_super_admin
+    const canMoveAll = hasPermission('manage_all_deals') || hasPermission('edit_all_deals')
+    const canMoveOwn = hasPermission('move_own_deals') || hasPermission('edit_deal')
+    const currentUserId = user ? String(user.id) : null
+    const isOwner = String(deal.owner_id) === currentUserId
+
+    if (!isAdmin && !canMoveAll && !(canMoveOwn && isOwner)) {
+      toast.error('You do not have permission to move this deal')
+      setDraggedDeal(null)
+      return
+    }
 
     if (fromStage === toStage) {
       setDraggedDeal(null)
@@ -179,7 +265,7 @@ export function KanbanBoard() {
     setDeals((prevDeals) => {
       const newDeals = { ...prevDeals }
       newDeals[fromStage] = newDeals[fromStage].filter((d) => d.id !== deal.id)
-      newDeals[toStage] = [...(newDeals[toStage] || []), deal]
+      newDeals[toStage] = [deal, ...(newDeals[toStage] || [])]
       return newDeals
     })
 
@@ -196,6 +282,38 @@ export function KanbanBoard() {
       toast.error('Failed to move deal')
       // Revert on error
       loadDeals()
+    }
+  }
+
+  const handleAssign = async (dealId: string, userId: string) => {
+    try {
+      const response = await dealsApi.update(dealId, { owner_id: userId })
+      if (response.success) {
+        toast.success('Deal reassigned successfully')
+        loadDeals() // Refresh board to show new owner
+      } else {
+        toast.error('Failed to reassign deal')
+      }
+    } catch (error) {
+      console.error('Failed to reassign deal:', error)
+      toast.error('Failed to reassign deal')
+    }
+  }
+
+  const handleDeleteDeal = async (deal: Deal) => {
+    if (!window.confirm(`Are you sure you want to delete "${deal.title}"?`)) return
+
+    try {
+      const response = await dealsApi.delete(deal.id)
+      if (response.success) {
+        toast.success("Deal deleted successfully")
+        loadDeals() // Refresh the board
+      } else {
+        toast.error(response.message || "Failed to delete deal")
+      }
+    } catch (error) {
+      toast.error("Failed to delete deal")
+      console.error(error)
     }
   }
 
@@ -227,6 +345,7 @@ export function KanbanBoard() {
           company: availableCompanies.find(c => c.id === newDealForm.company_id)?.name || "No company",
           amount: response.data.amount,
           owner: newDealForm.owner || "Unassigned",
+          owner_id: user ? String(user.id) : "",
           avatar: newDealForm.owner
             ? newDealForm.owner
               .split(" ")
@@ -241,7 +360,7 @@ export function KanbanBoard() {
 
         setDeals((prevDeals) => ({
           ...prevDeals,
-          [selectedStageForDeal]: [...(prevDeals[selectedStageForDeal] || []), newDeal],
+          [selectedStageForDeal]: [newDeal, ...(prevDeals[selectedStageForDeal] || [])],
         }))
 
         toast.success("Deal created successfully")
@@ -316,13 +435,142 @@ export function KanbanBoard() {
 
   return (
     <div className="h-full flex flex-col">
-      {/* Stats Bar with Pipeline Selector */}
+      {/* Stats Bar with Pipeline Selector and User Filter */}
       <div className="px-6 py-4 border-b border-border bg-card">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-4">
           {/* Left: Total Value */}
-          <div>
+          <div className="flex-shrink-0">
             <p className="text-sm text-muted-foreground">Total Pipeline Value</p>
             <p className="text-3xl font-bold text-foreground">${(getTotalValue() / 1000).toFixed(0)}K</p>
+          </div>
+
+          {/* User Filter (Jira style) */}
+          <div className="flex items-center gap-2 flex-1 max-w-xl">
+            <div className="flex -space-x-2 items-center p-2">
+              {(() => {
+                // Sort users: selected ones first
+                const sortedUsers = [...availableUsers].sort((a, b) => {
+                  const aSelected = selectedOwners.includes(String(a.id))
+                  const bSelected = selectedOwners.includes(String(b.id))
+                  if (aSelected && !bSelected) return -1
+                  if (!aSelected && bSelected) return 1
+                  return 0
+                })
+
+                const displayedUsers = sortedUsers.slice(0, 5)
+                const overflowCount = sortedUsers.length - 5
+
+                return (
+                  <>
+                    {displayedUsers.map((u) => {
+                      const userIdStr = String(u.id)
+                      const isSelected = selectedOwners.includes(userIdStr)
+                      const isMe = userIdStr === (user ? String(user.id) : null)
+                      const initials = `${u.first_name?.[0] || ""}${u.last_name?.[0] || ""}`.toUpperCase() || u.email[0].toUpperCase()
+
+                      return (
+                        <button
+                          key={u.id}
+                          onClick={() => {
+                            setSelectedOwners(prev =>
+                              prev.includes(userIdStr)
+                                ? prev.filter(id => id !== userIdStr)
+                                : [...prev, userIdStr]
+                            )
+                          }}
+                          className={cn(
+                            "relative inline-block transition-all focus:outline-none z-10 hover:z-20",
+                            isSelected ? "scale-110 z-30 ring-2 ring-blue-500 rounded-full" : "opacity-60 grayscale hover:opacity-100 hover:grayscale-0"
+                          )}
+                          title={`${u.first_name} ${u.last_name}${isMe ? " (You)" : ""}`}
+                        >
+                          <Avatar className={cn(
+                            "h-10 w-10 border-2 border-primary-foreground shadow-sm transition-transform duration-200",
+                            isMe && "ring-1 ring-blue-400"
+                          )}>
+                            {u.avatar ? <AvatarImage src={u.avatar} /> : null}
+                            <AvatarFallback className={cn(
+                              "text-xs font-bold text-white",
+                              isMe ? "bg-blue-600" : "bg-muted-foreground"
+                            )}>
+                              {initials}
+                            </AvatarFallback>
+                          </Avatar>
+                          {isMe && (
+                            <div className="absolute -top-1 -right-1 bg-blue-500 rounded-full p-0.5 border border-primary-foreground shadow-sm z-40">
+                              <Shield size={10} className="text-white" />
+                            </div>
+                          )}
+                        </button>
+                      )
+                    })}
+
+                    {overflowCount > 0 && (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <button className="z-10 h-10 w-10 rounded-full bg-muted border-2 border-primary-foreground flex items-center justify-center text-xs font-bold text-muted-foreground hover:bg-accent transition-colors">
+                            +{overflowCount}
+                          </button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="start" className="w-56 max-h-[400px] overflow-y-auto">
+                          <DropdownMenuLabel>All Team Members</DropdownMenuLabel>
+                          <DropdownMenuSeparator />
+                          {sortedUsers.map((u) => {
+                            const userIdStr = String(u.id)
+                            const isSelected = selectedOwners.includes(userIdStr)
+                            const initials = `${u.first_name?.[0] || ""}${u.last_name?.[0] || ""}`.toUpperCase() || u.email[0].toUpperCase()
+
+                            return (
+                              <DropdownMenuCheckboxItem
+                                key={u.id}
+                                checked={isSelected}
+                                onCheckedChange={() => {
+                                  setSelectedOwners(prev =>
+                                    prev.includes(userIdStr)
+                                      ? prev.filter(id => id !== userIdStr)
+                                      : [...prev, userIdStr]
+                                  )
+                                }}
+                                className="flex items-center gap-2"
+                              >
+                                <Avatar className="h-6 w-6">
+                                  {u.avatar ? <AvatarImage src={u.avatar} /> : null}
+                                  <AvatarFallback className="text-[10px] bg-muted-foreground text-white">
+                                    {initials}
+                                  </AvatarFallback>
+                                </Avatar>
+                                <span className="text-sm truncate">{u.first_name} {u.last_name}</span>
+                              </DropdownMenuCheckboxItem>
+                            )
+                          })}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    )}
+                  </>
+                )
+              })()}
+
+              <div className="flex items-center gap-2 ml-4 border-l border-border pl-4">
+                <button
+                  onClick={() => {
+                    const allIds = availableUsers.map(u => String(u.id))
+                    setSelectedOwners(allIds)
+                  }}
+                  className="group flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-blue-600 hover:bg-blue-50 rounded-lg transition-all active:scale-95 whitespace-nowrap"
+                >
+                  <Plus size={14} className="group-hover:rotate-90 transition-transform" />
+                  Select all
+                </button>
+
+                <button
+                  onClick={() => setSelectedOwners([])}
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground hover:text-destructive hover:bg-destructive/5 rounded-lg transition-all active:scale-95 whitespace-nowrap"
+                >
+                  <X size={14} />
+                  Clear all
+                </button>
+              </div>
+            </div>
           </div>
 
           {/* Right: Pipeline Selector */}
@@ -340,15 +588,22 @@ export function KanbanBoard() {
               ))}
             </select>
           </div>
-          {/* Center: Stage Stats */}
-          <div className="flex gap-6">
-            {stages.map((stage) => (
-              <div key={stage.id} className="text-center">
-                <p className="text-2xl font-bold text-foreground">{deals[stage.id]?.length || 0}</p>
-                <p className="text-xs text-muted-foreground">{stage.title}</p>
+        </div>
+
+        {/* Stage Stats */}
+        <div className="flex gap-8 mt-4 overflow-x-auto pb-2">
+          {stages.map((stage) => (
+            <div key={stage.id} className="flex flex-col">
+              <div className="flex items-center gap-2">
+                <div className={cn("w-2 h-2 rounded-full bg-gradient-to-r", stage.color)} />
+                <p className="text-xs uppercase tracking-wider font-semibold text-muted-foreground">{stage.title}</p>
               </div>
-            ))}
-          </div>
+              <div className="flex items-baseline gap-2">
+                <p className="text-xl font-bold text-foreground">{deals[stage.id]?.length || 0}</p>
+                <p className="text-[10px] text-muted-foreground font-medium">${(getStageValue(stage.id) / 1000).toFixed(1)}k</p>
+              </div>
+            </div>
+          ))}
         </div>
       </div>
 
@@ -362,9 +617,19 @@ export function KanbanBoard() {
               title={stage.title}
               color={stage.color}
               deals={deals[stage.id] || []}
+              availableUsers={availableUsers}
+              availableCompanies={availableCompanies}
               onDragStart={handleDragStart}
               onDragOver={handleDragOver}
               onDrop={handleDrop}
+              onAssign={handleAssign}
+              onEditDeal={(deal) => {
+                setSelectedDeal(deal)
+                const allDeals = Object.values(deals).flat()
+                setSelectedDealIndex(allDeals.findIndex(d => d.id === deal.id))
+              }}
+              onDeleteDeal={handleDeleteDeal}
+              onUpdateDeal={loadDeals}
               onDealClick={(deal) => {
                 setSelectedDeal(deal)
                 const allDeals = Object.values(deals).flat()
@@ -383,6 +648,24 @@ export function KanbanBoard() {
               onEditingStageName={() => { }}
             />
           ))}
+
+          {/* Add New Stage Placeholder */}
+          {(user?.is_super_admin || user?.permissions?.includes('create_stage')) && (
+            <div className="w-80 flex-shrink-0 mt-10">
+              <button
+                onClick={() => setShowAddStageModal(true)}
+                className="w-full h-[500px] border-2 border-dashed border-border rounded-lg flex flex-col items-center justify-center gap-3 text-muted-foreground hover:text-foreground hover:border-primary/50 hover:bg-muted/30 transition-all group"
+              >
+                <div className="p-4 rounded-full bg-muted group-hover:bg-primary/10 group-hover:text-primary transition-all duration-300">
+                  <Plus size={32} />
+                </div>
+                <div className="text-center">
+                  <p className="font-semibold text-base">Add New Stage</p>
+                  <p className="text-xs text-muted-foreground mt-1 px-4">Create a new column in your pipeline</p>
+                </div>
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -485,6 +768,66 @@ export function KanbanBoard() {
                 className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium"
               >
                 Add Deal
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Add Stage Modal */}
+      {showAddStageModal && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-card rounded-xl border border-border shadow-2xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in duration-200">
+            <div className="p-6 border-b border-border bg-muted/30">
+              <h2 className="text-xl font-bold text-foreground">Add New Stage</h2>
+              <p className="text-sm text-muted-foreground mt-1">Add a new step to your sales process</p>
+            </div>
+
+            <div className="p-6 space-y-5">
+              <div>
+                <label className="text-sm font-semibold text-foreground mb-1.5 block">Stage Name *</label>
+                <input
+                  type="text"
+                  value={newStageName}
+                  onChange={(e) => setNewStageName(e.target.value)}
+                  className="w-full px-4 py-2.5 border border-border rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all"
+                  placeholder="e.g. Negotiation"
+                  autoFocus
+                />
+              </div>
+
+              <div>
+                <label className="text-sm font-semibold text-foreground mb-1.5 block">Category</label>
+                <select
+                  value={newStageCategory}
+                  onChange={(e) => setNewStageCategory(e.target.value)}
+                  className="w-full px-4 py-2.5 border border-border rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all"
+                >
+                  <option value="Open">Open (Active Deal)</option>
+                  <option value="Closed Won">Won (Successful Deal)</option>
+                  <option value="Closed Lost">Lost (Unsuccessful Deal)</option>
+                </select>
+                <p className="text-[10px] text-muted-foreground mt-1.5 px-1">
+                  Catagories help in tracking conversion rates and final deal status.
+                </p>
+              </div>
+            </div>
+
+            <div className="p-6 bg-muted/30 border-t border-border flex gap-3">
+              <button
+                onClick={() => {
+                  setShowAddStageModal(false)
+                  setNewStageName("")
+                }}
+                className="flex-1 px-4 py-2.5 border border-border rounded-lg text-sm font-medium text-foreground hover:bg-muted transition-colors active:scale-95"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleAddStage}
+                className="flex-1 px-4 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-all font-semibold text-sm shadow-md active:scale-95"
+              >
+                Add Stage
               </button>
             </div>
           </div>

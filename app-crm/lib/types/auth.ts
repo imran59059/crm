@@ -1,6 +1,5 @@
-// User and Auth Types
 export interface User {
-    id: number
+    id: string | number
     email: string
     first_name?: string
     last_name?: string
@@ -8,6 +7,7 @@ export interface User {
     tenant_name: string
     role: string
     permissions: string[]
+    is_super_admin?: boolean
 }
 
 export interface AuthState {

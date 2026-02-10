@@ -10,27 +10,30 @@ const rbacMiddleware = (requiredPermission) => {
         return next();
       }
 
-      // Check role permissions
+      // Prepare permission check
+      const permissionsToCheck = Array.isArray(requiredPermission) ? requiredPermission : [requiredPermission];
+
+      // Check role permissions for any of the required permissions
       const roleCheck = await pool.query(
         `SELECT EXISTS(
           SELECT 1 FROM role_permissions rp
           JOIN permissions p ON rp.permission_id = p.id
-          WHERE rp.role_id = $1 AND p.slug = $2
+          WHERE rp.role_id = $1 AND p.slug = ANY($2)
         ) as has_permission`,
-        [role_id, requiredPermission]
+        [role_id, permissionsToCheck]
       );
 
       if (roleCheck.rows[0].has_permission) {
         return next();
       }
 
-      // Check custom user permissions (GRANT/REVOKE)
+      // Check custom user permissions (GRANT/REVOKE) for any of the required permissions
       const customCheck = await pool.query(
         `SELECT action FROM user_custom_permissions ucp
          JOIN permissions p ON ucp.permission_id = p.id
-         WHERE ucp.user_id = $1 AND p.slug = $2
+         WHERE ucp.user_id = $1 AND p.slug = ANY($2)
          ORDER BY ucp.created_at DESC LIMIT 1`,
-        [user_id, requiredPermission]
+        [user_id, permissionsToCheck]
       );
 
       if (customCheck.rows.length > 0 && customCheck.rows[0].action === 'GRANT') {

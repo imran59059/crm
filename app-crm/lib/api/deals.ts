@@ -5,9 +5,11 @@ export interface Deal {
     id: string;
     title: string;
     company: string;
+    company_id?: string;
     amount: number;
     currency?: string;
     owner: string;
+    owner_id: string;
     avatar: string;
     dueDate: string | null;
     priority: 'high' | 'medium' | 'low';
@@ -33,8 +35,13 @@ export interface PipelineStage {
 // API Functions
 export const dealsApi = {
     // Get all deals grouped by stage
-    getAll: async (pipelineId?: string) => {
-        const url = pipelineId ? `/sales/deals?pipeline_id=${pipelineId}` : '/sales/deals';
+    getAll: async (pipelineId?: string, ownerIds?: string) => {
+        const queryParams = new URLSearchParams();
+        if (pipelineId) queryParams.append('pipeline_id', pipelineId);
+        if (ownerIds) queryParams.append('owner_id', ownerIds);
+
+        const queryString = queryParams.toString();
+        const url = queryString ? `/sales/deals?${queryString}` : '/sales/deals';
         return apiClient.get<{ success: boolean; data: Record<string, Deal[]> }>(url);
     },
 
@@ -64,6 +71,7 @@ export const dealsApi = {
         expected_close_date?: string;
         contact_id?: string;
         company_id?: string;
+        owner_id?: string;
     }) => {
         return apiClient.put<{ success: boolean; data: any }>(`/sales/deals/${id}`, data);
     },
@@ -79,6 +87,10 @@ export const dealsApi = {
             `/sales/deals/${id}/stage`,
             { new_stage_id: stageId }
         );
+    },
+    // Get available owners for filters
+    getOwners: async () => {
+        return apiClient.get<{ success: boolean; data: any[] }>('/sales/owners');
     },
 };
 

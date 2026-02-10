@@ -131,16 +131,46 @@ export function RolesManagementView() {
         }
 
         allPermissions.forEach(perm => {
-            const parts = perm.slug.split('_')
-            if (parts.length >= 2) {
-                const action = parts[0]
-                const resource = normalizeResource(parts.slice(1).join('_'))
+            const slug = perm.slug
+            let action = ''
+            let resource = ''
 
-                if (!matrix[resource]) {
-                    matrix[resource] = {}
-                }
-                matrix[resource][action] = perm.slug
+            // Handle Deals explicitly to prevent splitting into multiple rows
+            if (slug.includes('deal')) {
+                const isAll = slug.includes('_all_') || slug === 'manage_all_deals' || slug === 'assign_all_deals'
+                resource = isAll ? 'deal_all' : 'deal_own'
+
+                if (slug.startsWith('view')) action = 'view'
+                else if (slug.startsWith('create')) action = 'create'
+                else if (slug.startsWith('edit')) action = 'edit'
+                else if (slug.startsWith('delete')) action = 'delete'
+                else if (slug.includes('move') || slug.includes('manage')) action = 'move'
+                else if (slug.startsWith('import')) action = 'import'
+                else if (slug.startsWith('export')) action = 'export'
+                else if (slug.startsWith('assign')) action = 'assign'
+                else action = slug.split('_')[0]
+            } else {
+                // Default logic for other resources
+                const parts = slug.split('_')
+                if (parts.length < 2) return
+                action = parts[0]
+                resource = normalizeResource(parts.slice(1).join('_'))
             }
+
+            // Hide import/export for deals as per user request
+            if (resource.startsWith('deal') && (action === 'import' || action === 'export')) {
+                return
+            }
+
+            // Hide create for global deals as per user request
+            if (resource === 'deal_all' && action === 'create') {
+                return
+            }
+
+            if (!matrix[resource]) {
+                matrix[resource] = {}
+            }
+            matrix[resource][action] = slug
         })
 
         return matrix
@@ -151,12 +181,13 @@ export function RolesManagementView() {
     }, [rolePermissions])
 
     const operations = [
-        { key: 'create', label: 'Create', color: 'text-green-600' },
         { key: 'view', label: 'View', color: 'text-blue-600' },
+        { key: 'create', label: 'Create', color: 'text-green-600' },
         { key: 'edit', label: 'Update', color: 'text-yellow-600' },
         { key: 'delete', label: 'Delete', color: 'text-red-600' },
         { key: 'import', label: 'Import', color: 'text-purple-600' },
         { key: 'export', label: 'Export', color: 'text-indigo-600' },
+        { key: 'move', label: 'Move', color: 'text-amber-600' },
         { key: 'manage', label: 'Manage', color: 'text-gray-600' },
         { key: 'assign', label: 'Assign', color: 'text-cyan-600' },
         { key: 'convert', label: 'Convert', color: 'text-pink-600' },
@@ -171,7 +202,8 @@ export function RolesManagementView() {
         const specialNames: Record<string, string> = {
             'contact': 'Contacts',
             'company': 'Companies',
-            'deal': 'Deals',
+            'deal_own': 'Deals (Own)',
+            'deal_all': 'Deals (Global)',
             'lead': 'Leads',
             'task': 'Tasks',
             'campaign': 'Campaigns',
@@ -221,30 +253,54 @@ export function RolesManagementView() {
 
         const scrollPosition = scrollContainerRef.current?.scrollTop || 0
 
+        // Mapping for Global to Own permissions
+        const globalToOwnMapping: Record<string, string> = {
+            'view_all_deals': 'view_deals',
+            'edit_all_deals': 'edit_deal',
+            'manage_all_deals': 'move_own_deals',
+            'delete_all_deals': 'delete_deal',
+            'assign_all_deals': 'assign_deal'
+        }
+
         // Simple UUID generator
         const generateId = () => {
             return Date.now().toString(36) + Math.random().toString(36).substring(2)
         }
 
-        // Optimistically update UI first
+        // List of slugs that will be updated
+        const targetSlugs = [slug]
+
+        // If granting a Global permission, also grant the Own one
+        const ownSlug = globalToOwnMapping[slug]
+        if (!currentlyHas && ownSlug && !rolePermissions.some(p => p.slug === ownSlug)) {
+            targetSlugs.push(ownSlug)
+        }
+
+        // Optimistically update UI
         if (currentlyHas) {
             setRolePermissions(prev => prev.filter(p => p.slug !== slug))
         } else {
-            const newPerm: RolePermission = {
+            const newPerms = targetSlugs.map(s => ({
                 id: generateId(),
-                slug,
-                description: allPermissions.find(p => p.slug === slug)?.description || ''
-            }
-            setRolePermissions(prev => [...prev, newPerm])
+                slug: s,
+                description: allPermissions.find(p => p.slug === s)?.description || ''
+            }))
+            setRolePermissions(prev => {
+                const unique = [...prev]
+                newPerms.forEach(np => {
+                    if (!unique.some(p => p.slug === np.slug)) {
+                        unique.push(np)
+                    }
+                })
+                return unique
+            })
         }
 
-        // Count will be calculated dynamically from rolePermissions.length for selected role
-
-        // Show instant feedback
+        // Show feedback
         if (currentlyHas) {
             toast.error("Permission revoked")
         } else {
-            toast.success("Permission granted")
+            toast.success(targetSlugs.length > 1 ? `Granted ${targetSlugs.length} permissions` : "Permission granted")
         }
 
         try {
@@ -253,7 +309,10 @@ export function RolesManagementView() {
             if (currentlyHas) {
                 await rolesApi.revokePermission(selectedRole.id, slug)
             } else {
-                await rolesApi.assignPermission(selectedRole.id, slug)
+                // Assign all target slugs
+                for (const targetSlug of targetSlugs) {
+                    await rolesApi.assignPermission(selectedRole.id, targetSlug)
+                }
             }
 
             setTimeout(() => {
@@ -264,17 +323,15 @@ export function RolesManagementView() {
         } catch (error: any) {
             // Revert on error
             if (currentlyHas) {
-                const newPerm: RolePermission = {
+                const newPerm = {
                     id: generateId(),
                     slug,
                     description: allPermissions.find(p => p.slug === slug)?.description || ''
                 }
                 setRolePermissions(prev => [...prev, newPerm])
             } else {
-                setRolePermissions(prev => prev.filter(p => p.slug !== slug))
+                setRolePermissions(prev => prev.filter(p => !targetSlugs.includes(p.slug)))
             }
-
-            // Count will auto-correct from rolePermissions.length
 
             toast.error(error.message || "Failed to update permission")
             console.error("Permission toggle error:", error)

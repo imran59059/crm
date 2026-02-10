@@ -24,7 +24,7 @@ const updateUserStatusSchema = Joi.object({
 
 // Routes
 router.post('/', rbacMiddleware('manage_users'), validate(addUserSchema), userController.addUser);
-router.get('/', rbacMiddleware('manage_users'), userController.getUsers);
+router.get('/', rbacMiddleware('view_users'), userController.getUsers);
 router.get('/:id', rbacMiddleware('manage_users'), userController.getUserById);
 router.put('/:id', rbacMiddleware('manage_users'), validate(updateUserSchema), userController.updateUser);
 router.delete('/:id', rbacMiddleware('manage_users'), userController.deleteUser);
