@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { DealColumn } from "./deal-column"
 import { DealDetails } from "./deal-details"
 import { Plus, Shield, X } from "lucide-react"
@@ -55,6 +55,8 @@ export function KanbanBoard() {
   const [selectedDealIndex, setSelectedDealIndex] = useState(0)
   const [showAddDealModal, setShowAddDealModal] = useState(false)
   const [selectedStageForDeal, setSelectedStageForDeal] = useState("")
+
+  const lastPipelineRef = useRef<string | null>(null)
 
   const [showAddStageModal, setShowAddStageModal] = useState(false)
   const [newStageName, setNewStageName] = useState("")
@@ -113,12 +115,15 @@ export function KanbanBoard() {
 
   useEffect(() => {
     if (selectedPipeline) {
-      loadDeals()
+      const isPipelineChange = selectedPipeline !== lastPipelineRef.current
+      loadDeals(isPipelineChange)
+      lastPipelineRef.current = selectedPipeline
     }
   }, [selectedPipeline, selectedOwners])
 
   const loadPipelines = async (selectedId?: string) => {
     setIsLoading(!selectedId)
+    let willLoadDeals = false
     try {
       const response = await pipelinesApi.getAll()
       if (response.success && response.data.length > 0) {
@@ -126,6 +131,7 @@ export function KanbanBoard() {
 
         const currentId = selectedId || selectedPipeline || (response.data.find(p => p.is_default) || response.data[0]).id
         setSelectedPipeline(currentId)
+        willLoadDeals = true
 
         const pipeline = response.data.find(p => p.id === currentId)
         if (pipeline) {
@@ -139,7 +145,6 @@ export function KanbanBoard() {
       } else {
         setPipelines([])
         setStages([])
-        setSelectedPipeline(null)
       }
     } catch (error) {
       console.error('Failed to load pipelines:', error)
@@ -148,7 +153,11 @@ export function KanbanBoard() {
       setStages([])
       setSelectedPipeline(null)
     } finally {
-      setIsLoading(false)
+      // Only turn off loading if we don't have a pipeline to load deals for
+      // If we have one, loadDeals will handle turning off the loader
+      if (!willLoadDeals) {
+        setIsLoading(false)
+      }
     }
   }
 
@@ -203,8 +212,8 @@ export function KanbanBoard() {
     }
   }
 
-  const loadDeals = async () => {
-    setIsLoading(true)
+  const loadDeals = async (showLoading = false) => {
+    if (showLoading) setIsLoading(true)
     try {
       if (!selectedPipeline) {
         setDeals({})
@@ -470,6 +479,7 @@ export function KanbanBoard() {
 
                       return (
                         <button
+                          type="button"
                           key={u.id}
                           onClick={() => {
                             setSelectedOwners(prev =>
@@ -508,7 +518,7 @@ export function KanbanBoard() {
                     {overflowCount > 0 && (
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                          <button className="z-10 h-10 w-10 rounded-full bg-muted border-2 border-primary-foreground flex items-center justify-center text-xs font-bold text-muted-foreground hover:bg-accent transition-colors">
+                          <button type="button" className="z-10 h-10 w-10 rounded-full bg-muted border-2 border-primary-foreground flex items-center justify-center text-xs font-bold text-muted-foreground hover:bg-accent transition-colors">
                             +{overflowCount}
                           </button>
                         </DropdownMenuTrigger>
@@ -552,6 +562,7 @@ export function KanbanBoard() {
 
               <div className="flex items-center gap-2 ml-4 border-l border-border pl-4">
                 <button
+                  type="button"
                   onClick={() => {
                     const allIds = availableUsers.map(u => String(u.id))
                     setSelectedOwners(allIds)
@@ -563,6 +574,7 @@ export function KanbanBoard() {
                 </button>
 
                 <button
+                  type="button"
                   onClick={() => setSelectedOwners([])}
                   className="flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground hover:text-destructive hover:bg-destructive/5 rounded-lg transition-all active:scale-95 whitespace-nowrap"
                 >

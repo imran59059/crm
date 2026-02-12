@@ -1,4 +1,5 @@
 const pool = require('../config/database');
+const auditLogger = require('../utils/auditLogger');
 
 const getLeadStatuses = async (req, res, next) => {
     try {
@@ -40,7 +41,7 @@ const getLeadStatuses = async (req, res, next) => {
 
 const createLeadStatus = async (req, res, next) => {
     try {
-        const { tenant_id } = req.user;
+        const { tenant_id, id: user_id } = req.user;
         const { label, color, order_index, category } = req.body;
         const value = label.toLowerCase().replace(/[^a-z0-9]/g, '_');
 
@@ -50,6 +51,15 @@ const createLeadStatus = async (req, res, next) => {
              RETURNING *`,
             [tenant_id, label, value, color, order_index || 0, category || 'OPEN']
         );
+
+        await auditLogger({
+            tenant_id,
+            user_id,
+            action: 'CREATE',
+            entity_table: 'lead_statuses',
+            entity_id: result.rows[0].id,
+            new_values: result.rows[0]
+        });
 
         res.status(201).json({ success: true, data: result.rows[0] });
     } catch (error) {
@@ -63,7 +73,7 @@ const createLeadStatus = async (req, res, next) => {
 const updateLeadStatus = async (req, res, next) => {
     try {
         const { id } = req.params;
-        const { tenant_id } = req.user;
+        const { tenant_id, id: user_id } = req.user;
         const { label, color, order_index, is_active, category } = req.body;
 
         // Check if it's a tenant status or global status
@@ -87,9 +97,18 @@ const updateLeadStatus = async (req, res, next) => {
                     updated_at = CURRENT_TIMESTAMP`,
                 [tenant_id, id, is_active !== undefined ? is_active : true, label, color]
             );
+
+            await auditLogger({
+                tenant_id,
+                user_id,
+                action: 'UPDATE',
+                entity_table: 'lead_status_overrides',
+                entity_id: id,
+                new_values: { is_active, custom_label: label, custom_color: color }
+            });
         } else if (status.tenant_id === tenant_id) {
             // It's a tenant-specific status, update directly
-            await pool.query(
+            const result = await pool.query(
                 `UPDATE lead_statuses SET 
                     label = COALESCE($1, label), 
                     color = COALESCE($2, color), 
@@ -97,9 +116,20 @@ const updateLeadStatus = async (req, res, next) => {
                     is_active = COALESCE($4, is_active),
                     status_category = COALESCE($5, status_category),
                     updated_at = CURRENT_TIMESTAMP
-                 WHERE id = $6 AND tenant_id = $7`,
+                 WHERE id = $6 AND tenant_id = $7
+                 RETURNING *`,
                 [label, color, order_index, is_active, category, id, tenant_id]
             );
+
+            await auditLogger({
+                tenant_id,
+                user_id,
+                action: 'UPDATE',
+                entity_table: 'lead_statuses',
+                entity_id: id,
+                old_values: status,
+                new_values: result.rows[0]
+            });
         } else {
             return res.status(403).json({ success: false, message: 'Unauthorized' });
         }
@@ -113,7 +143,7 @@ const updateLeadStatus = async (req, res, next) => {
 const deleteLeadStatus = async (req, res, next) => {
     try {
         const { id } = req.params;
-        const { tenant_id } = req.user;
+        const { tenant_id, id: user_id } = req.user;
 
         const statusRes = await pool.query('SELECT * FROM lead_statuses WHERE id = $1', [id]);
         if (statusRes.rows.length === 0) return res.status(404).json({ success: false, message: 'Status not found' });
@@ -129,8 +159,26 @@ const deleteLeadStatus = async (req, res, next) => {
                  DO UPDATE SET is_active = false, updated_at = CURRENT_TIMESTAMP`,
                 [tenant_id, id]
             );
+
+            await auditLogger({
+                tenant_id,
+                user_id,
+                action: 'UPDATE',
+                entity_table: 'lead_status_overrides',
+                entity_id: id,
+                new_values: { is_active: false, reason: 'Hide global status' }
+            });
         } else if (status.tenant_id === tenant_id) {
             await pool.query('DELETE FROM lead_statuses WHERE id = $1 AND tenant_id = $2', [id, tenant_id]);
+
+            await auditLogger({
+                tenant_id,
+                user_id,
+                action: 'DELETE',
+                entity_table: 'lead_statuses',
+                entity_id: id,
+                old_values: status
+            });
         } else {
             return res.status(403).json({ success: false, message: 'Unauthorized' });
         }

@@ -739,6 +739,15 @@ const updatePipeline = async (req, res, next) => {
       );
     }
 
+    const oldPipeline = await pool.query('SELECT * FROM pipelines WHERE id = $1 AND tenant_id = $2', [id, tenant_id]);
+
+    if (oldPipeline.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Pipeline not found'
+      });
+    }
+
     const result = await pool.query(
       `UPDATE pipelines 
        SET name = COALESCE($1, name), 
@@ -748,13 +757,6 @@ const updatePipeline = async (req, res, next) => {
       [name, is_default, id, tenant_id]
     );
 
-    if (result.rowCount === 0) {
-      return res.status(404).json({
-        success: false,
-        message: 'Pipeline not found'
-      });
-    }
-
     // Log in audit trail
     await auditLogger({
       tenant_id,
@@ -762,7 +764,8 @@ const updatePipeline = async (req, res, next) => {
       action: 'UPDATE',
       entity_table: 'pipelines',
       entity_id: id,
-      new_values: { name, is_default }
+      old_values: oldPipeline.rows[0],
+      new_values: result.rows[0]
     });
 
     return res.json({
@@ -851,6 +854,12 @@ const updatePipelineStage = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'No fields to update' });
     }
 
+    const oldStage = await pool.query('SELECT * FROM pipeline_stages WHERE id = $1 AND tenant_id = $2', [id, tenant_id]);
+
+    if (oldStage.rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Pipeline stage not found' });
+    }
+
     values.push(id, tenant_id);
 
     const result = await pool.query(
@@ -861,17 +870,14 @@ const updatePipelineStage = async (req, res, next) => {
       values
     );
 
-    if (result.rows.length === 0) {
-      return res.status(404).json({ success: false, message: 'Pipeline stage not found' });
-    }
-
     await auditLogger({
       tenant_id,
       user_id,
       action: 'UPDATE',
       entity_table: 'pipeline_stages',
       entity_id: id,
-      new_values: req.body,
+      old_values: oldStage.rows[0],
+      new_values: result.rows[0],
     });
 
     return res.json({
