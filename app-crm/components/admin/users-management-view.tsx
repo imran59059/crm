@@ -164,38 +164,66 @@ export function UsersManagementView() {
             return
         }
 
+        // Mapping for Global to Own permissions
+        const globalToOwnMapping: Record<string, string> = {
+            'view_all_deals': 'view_deals',
+            'edit_all_deals': 'edit_deal',
+            'manage_all_deals': 'move_own_deals',
+            'delete_all_deals': 'delete_deal',
+            'assign_all_deals': 'assign_deal'
+        }
+
+        const targetSlugs = [permissionSlug]
+
+        // If granting a Global permission, also grant the Own one
+        const ownSlug = globalToOwnMapping[permissionSlug]
+        if (!currentlyHas && ownSlug && !userPermissions.some(p => p.slug === ownSlug)) {
+            targetSlugs.push(ownSlug)
+        }
+
         // Optimistic UI update
         if (currentlyHas) {
-            setUserPermissions(prev => prev.filter(p => p.slug !== permissionSlug))
+            setUserPermissions(prev => prev.filter(p => !targetSlugs.includes(p.slug)))
             toast.error("Permission revoked")
         } else {
-            const newPerm = allPermissions.find(p => p.slug === permissionSlug)
-            if (newPerm && !userPermissions.some(p => p.slug === permissionSlug)) {
-                setUserPermissions(prev => [...prev, { ...newPerm, source: 'custom_grant' }])
-            }
-            toast.success("Permission granted")
+            const newPerms = allPermissions
+                .filter(p => targetSlugs.includes(p.slug))
+                .map(p => ({ ...p, source: 'custom_grant' as const }))
+
+            setUserPermissions(prev => {
+                const unique = [...prev]
+                newPerms.forEach(np => {
+                    if (!unique.some(p => p.slug === np.slug)) {
+                        unique.push(np)
+                    }
+                })
+                return unique
+            })
+            toast.success(targetSlugs.length > 1 ? `Granted ${targetSlugs.length} permissions` : "Permission granted")
         }
 
         try {
             if (currentlyHas) {
                 await permissionsApi.revokePermission(selectedUser.id, permissionSlug)
             } else {
-                await permissionsApi.grantPermission(selectedUser.id, permissionSlug)
+                for (const targetSlug of targetSlugs) {
+                    await permissionsApi.grantPermission(selectedUser.id, targetSlug)
+                }
             }
         } catch (error) {
             // Revert on error
             if (currentlyHas) {
-                const newPerm = allPermissions.find(p => p.slug === permissionSlug)
-                if (newPerm) {
-                    setUserPermissions(prev => [...prev, { ...newPerm, source: 'custom_grant' }])
-                }
+                const revertedPerms = allPermissions
+                    .filter(p => targetSlugs.includes(p.slug))
+                    .map(p => ({ ...p, source: 'custom_grant' as const }))
+                setUserPermissions(prev => [...prev, ...revertedPerms])
             } else {
-                setUserPermissions(prev => prev.filter(p => p.slug !== permissionSlug))
+                setUserPermissions(prev => prev.filter(p => !targetSlugs.includes(p.slug)))
             }
             toast.error("Failed to update permission")
             console.error(error)
         }
-    }, [selectedUser, allPermissions, userPermissions])
+    }, [selectedUser, allPermissions, userPermissions, currentUser])
 
     // Build permission matrix from available permissions
     const permissionMatrix = useMemo(() => {
@@ -214,22 +242,58 @@ export function UsersManagementView() {
                 'users': 'user',
                 'roles': 'role',
                 'products': 'product',
-                'inventories': 'inventory',
+                'tasks': 'task',
+                'events': 'event',
+                'emails': 'email',
+                'documents': 'document',
+                'notes': 'note',
+                'pipelines': 'pipeline',
+                'stages': 'stage',
             }
             return pluralMap[resource] || resource
         }
 
         allPermissions.forEach(perm => {
-            const parts = perm.slug.split('_')
-            if (parts.length >= 2) {
-                const action = parts[0]
-                const resource = normalizeResource(parts.slice(1).join('_'))
+            const slug = perm.slug
+            let action = ''
+            let resource = ''
 
-                if (!matrix[resource]) {
-                    matrix[resource] = {}
-                }
-                matrix[resource][action] = perm.slug
+            // Handle Deals explicitly to prevent splitting into multiple rows
+            if (slug.includes('deal')) {
+                const isAll = slug.includes('_all_') || slug === 'manage_all_deals' || slug === 'assign_all_deals'
+                resource = isAll ? 'deal_all' : 'deal_own'
+
+                if (slug.startsWith('view')) action = 'view'
+                else if (slug.startsWith('create')) action = 'create'
+                else if (slug.startsWith('edit')) action = 'edit'
+                else if (slug.startsWith('delete')) action = 'delete'
+                else if (slug.includes('move') || slug.includes('manage')) action = 'move'
+                else if (slug.startsWith('import')) action = 'import'
+                else if (slug.startsWith('export')) action = 'export'
+                else if (slug.startsWith('assign')) action = 'assign'
+                else action = slug.split('_')[0]
+            } else {
+                // Default logic for other resources
+                const parts = slug.split('_')
+                if (parts.length < 2) return
+                action = parts[0]
+                resource = normalizeResource(parts.slice(1).join('_'))
             }
+
+            // Hide import/export for deals as per user request
+            if (resource.startsWith('deal') && (action === 'import' || action === 'export')) {
+                return
+            }
+
+            // Hide create for global deals as per user request
+            if (resource === 'deal_all' && action === 'create') {
+                return
+            }
+
+            if (!matrix[resource]) {
+                matrix[resource] = {}
+            }
+            matrix[resource][action] = slug
         })
 
         return matrix
@@ -259,21 +323,31 @@ export function UsersManagementView() {
 
     const formatResourceName = (resource: string) => {
         const specialNames: Record<string, string> = {
-            'company': 'Companies',
             'contact': 'Contacts',
-            'deal': 'Deals',
+            'company': 'Companies',
+            'deal_own': 'Deals (Own)',
+            'deal_all': 'Deals (Global)',
             'lead': 'Leads',
-            'ticket': 'Tickets',
+            'task': 'Tasks',
             'campaign': 'Campaigns',
-            'activity': 'Activities',
+            'ticket': 'Tickets',
+            'product': 'Products',
+            'pipeline': 'Pipelines',
+            'stage': 'Stages',
             'user': 'Users',
             'role': 'Roles',
-            'product': 'Products',
-            'inventory': 'Inventory',
-            'audit': 'Audit Logs',
+            'document': 'Documents',
+            'email': 'Emails',
+            'event': 'Events',
+            'note': 'Notes',
+            'calendar': 'Calendar',
+            'audit_logs': 'Audit Logs',
             'public_apis': 'Public APIs',
-            'pipeline': 'Pipelines',
-            'task': 'Tasks',
+            'settings': 'Settings',
+            'integrations': 'Integrations',
+            'billing': 'Billing',
+            'email_template': 'Email Templates',
+            'reports': 'Reports',
         }
 
         if (specialNames[resource]) {
@@ -307,12 +381,13 @@ export function UsersManagementView() {
     }, [users])
 
     const operations = [
-        { key: 'create', label: 'Create', color: 'text-green-600' },
         { key: 'view', label: 'View', color: 'text-blue-600' },
+        { key: 'create', label: 'Create', color: 'text-green-600' },
         { key: 'edit', label: 'Update', color: 'text-yellow-600' },
         { key: 'delete', label: 'Delete', color: 'text-red-600' },
         { key: 'import', label: 'Import', color: 'text-purple-600' },
         { key: 'export', label: 'Export', color: 'text-indigo-600' },
+        { key: 'move', label: 'Move', color: 'text-amber-600' },
         { key: 'manage', label: 'Manage', color: 'text-gray-600' },
         { key: 'assign', label: 'Assign', color: 'text-cyan-600' },
         { key: 'convert', label: 'Convert', color: 'text-pink-600' },

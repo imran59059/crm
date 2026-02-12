@@ -6,6 +6,7 @@ export interface LeadStatus {
     label: string;
     value: string;
     color: string;
+    category?: 'OPEN' | 'WORKING' | 'DISQUALIFIED' | 'CONVERTED' | 'ON_HOLD_NURTURING' | 'UNQUALIFIED';
     order_index: number;
     is_active: boolean;
     is_global: boolean;

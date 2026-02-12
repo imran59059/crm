@@ -10,5 +10,6 @@ router.use(setTenantContext);
 
 // STEP 15: Log Activities
 router.post('/', validate(logActivitySchema), activityController.logActivity);
+router.get('/lead/:lead_id', activityController.getActivitiesByLead);
 
 module.exports = router;

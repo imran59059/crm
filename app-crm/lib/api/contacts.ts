@@ -16,6 +16,12 @@ export const contactListsApi = {
 
     create: (data: CreateContactListInput) =>
         apiClient.post<{ success: boolean; data: ContactList }>('/contacts/lists', data),
+
+    update: (id: string, data: Partial<CreateContactListInput>) =>
+        apiClient.patch<{ success: boolean; data: ContactList }>(`/contacts/lists/${id}`, data),
+
+    delete: (id: string) =>
+        apiClient.delete<{ success: boolean; message: string }>(`/contacts/lists/${id}`),
 }
 
 // Contacts

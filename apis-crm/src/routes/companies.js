@@ -24,6 +24,7 @@ const createCompanySchema = Joi.object({
 
 // Routes
 router.post('/', validate(createCompanySchema), companyController.createCompany);
+router.get('/industries', companyController.getIndustries);
 router.get('/', companyController.getCompanies);
 router.get('/:id', companyController.getCompanyById);
 

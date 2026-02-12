@@ -15,12 +15,17 @@ const createContactListSchema = Joi.object({
   description: Joi.string().allow('').optional(),
 });
 
+const updateContactListSchema = Joi.object({
+  name: Joi.string().min(2).max(100).optional(),
+  description: Joi.string().allow('').optional(),
+});
+
 const createContactSchema = Joi.object({
   first_name: Joi.string().min(1).max(100).required(),
   last_name: Joi.string().min(1).max(100).required(),
   email: Joi.string().email().required(),
-  phone: Joi.string().max(50).optional().allow(''),
-  position: Joi.string().max(100).optional().allow(''),
+  phone: Joi.string().max(50).optional().allow('', null),
+  position: Joi.string().max(100).optional().allow('', null),
   company_id: Joi.string().uuid().optional().allow(null),
   is_vip: Joi.boolean().optional(),
   list_ids: Joi.array().items(Joi.string().uuid()).optional(),
@@ -29,16 +34,19 @@ const createContactSchema = Joi.object({
 const updateContactSchema = Joi.object({
   first_name: Joi.string().min(1).max(100).optional(),
   last_name: Joi.string().min(1).max(100).optional(),
-  email: Joi.string().email().optional(),
-  phone: Joi.string().max(50).optional().allow(''),
-  position: Joi.string().max(100).optional().allow(''),
+  email: Joi.string().email().optional().allow('', null),
+  phone: Joi.string().max(50).optional().allow('', null),
+  position: Joi.string().max(100).optional().allow('', null),
   company_id: Joi.string().uuid().optional().allow(null),
   is_vip: Joi.boolean().optional(),
+  list_ids: Joi.array().items(Joi.string().uuid()).optional(),
 });
 
 // Contact List Routes
 router.post('/lists', validate(createContactListSchema), contactController.createContactList);
 router.get('/lists', contactController.getContactLists);
+router.patch('/lists/:id', validate(updateContactListSchema), contactController.updateContactList);
+router.delete('/lists/:id', contactController.deleteContactList);
 
 // Contact Routes - with RBAC protection
 const rbacMiddleware = require('../middleware/rbac');

@@ -302,7 +302,7 @@ export function HomeDashboard() {
         )}
       </div>
 
-      {/* Third Row: Your Last Campaigns and Automation Activity */}
+      {/* Third Row: Your Last Campaigns and Workflow Activity */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Your Last Campaigns Widget */}
         {isWidgetVisible("campaigns") && (
@@ -402,15 +402,15 @@ export function HomeDashboard() {
           </Card>
         )}
 
-        {/* Your Automation and Transactional Emails Activity */}
-        {isWidgetVisible("automation") && (
+        {/* Your Workflow and Transactional Emails Activity */}
+        {isWidgetVisible("workflows") && (
           <Card className="p-6 bg-white border border-gray-200">
             <div className="flex items-center justify-between mb-6">
-              <h2 className="text-lg font-semibold text-gray-900">Your automation and transactional emails activity</h2>
+              <h2 className="text-lg font-semibold text-gray-900">Your workflow and transactional emails activity</h2>
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => toggleWidget("automation")}
+                onClick={() => toggleWidget("workflows")}
                 className="flex items-center gap-2"
               >
                 <X className="w-4 h-4" />

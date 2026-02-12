@@ -38,7 +38,11 @@ export function MobileSidebar({ activeView, setActiveView, isOpen, onClose }: Mo
     }
 
     const handleNavClick = (view: string) => {
-        setActiveView(view)
+        if (view === "home") {
+            router.push("/dashboard")
+        } else {
+            router.push(`/${view}`)
+        }
         onClose() // Close mobile menu after navigation
     }
 
@@ -61,8 +65,11 @@ export function MobileSidebar({ activeView, setActiveView, isOpen, onClose }: Mo
     const canManageRoles = hasPermission("manage_roles")
     const canViewAuditLogs = hasPermission("view_audit_logs")
     const canViewStages = hasPermission("view_stages")
+    const canViewReports = hasPermission("view_reports")
 
-    const showCrmMenu = canViewContacts || canViewCompanies || canViewDeals || canViewLeads
+    const isAdmin = user?.role === "Admin" || user?.role === "super_admin"
+
+    const showCrmMenu = canViewContacts || canViewCompanies || canViewDeals || canViewLeads || isAdmin
 
     const getUserInitials = () => {
         if (user?.first_name && user?.last_name) {
@@ -83,9 +90,9 @@ export function MobileSidebar({ activeView, setActiveView, isOpen, onClose }: Mo
                     <div className="py-6 px-2 border-b border-sidebar-border flex items-center justify-start">
                         <div className="flex items-center justify-between gap-2">
                             <div className="flex items-center gap-2">
-                                <div className="w-12 h-12 rounded-lg flex-shrink-0">
+                                <div className="w-8 h-8 rounded-lg flex-shrink-0">
                                     <Image
-                                        src="/crm-favicon.jpg"
+                                        src="/images/vitwo-logo.png"
                                         alt="Logo"
                                         width={64}
                                         height={64}
@@ -180,34 +187,72 @@ export function MobileSidebar({ activeView, setActiveView, isOpen, onClose }: Mo
                             </button>
                         )}
 
-                        {/* Automations */}
-                        <button
-                            onClick={() => handleNavClick("automations")}
-                            className={cn(
-                                "w-full px-4 py-3 flex items-center gap-3 text-sm font-medium transition-colors",
-                                activeView === "automations"
-                                    ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                                    : "text-sidebar-foreground hover:bg-sidebar-accent/50",
-                            )}
-                        >
-                            <Zap size={18} />
-                            Automations
-                        </button>
-
-                        {/* Support */}
-                        {canViewTickets && (
+                        {/* Workflows */}
+                        {(hasPermission("manage_workflows") || isAdmin) && (
                             <button
-                                onClick={() => handleNavClick("support")}
+                                onClick={() => handleNavClick("workflows")}
                                 className={cn(
                                     "w-full px-4 py-3 flex items-center gap-3 text-sm font-medium transition-colors",
-                                    activeView === "support"
+                                    activeView === "workflows"
+                                        ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                                        : "text-sidebar-foreground hover:bg-sidebar-accent/50",
+                                )}
+                            >
+                                <Zap size={18} />
+                                Workflows
+                            </button>
+                        )}
+
+                        {/* Tickets */}
+                        {canViewTickets && (
+                            <button
+                                onClick={() => handleNavClick("tickets")}
+                                className={cn(
+                                    "w-full px-4 py-3 flex items-center gap-3 text-sm font-medium transition-colors",
+                                    activeView === "tickets"
                                         ? "bg-sidebar-accent text-sidebar-accent-foreground"
                                         : "text-sidebar-foreground hover:bg-sidebar-accent/50",
                                 )}
                             >
                                 <MessageSquare size={18} />
-                                Support
+                                Tickets
                             </button>
+                        )}
+
+                        {/* Reports */}
+                        {(canViewReports || isAdmin) && (
+                            <div className="px-2 mt-2">
+                                <button
+                                    onClick={() => toggleMenu("reports")}
+                                    className={cn(
+                                        "w-full px-2 py-3 flex items-center justify-between text-sm font-medium transition-colors",
+                                        "text-sidebar-foreground hover:bg-sidebar-accent/30",
+                                    )}
+                                >
+                                    <div className="flex items-center gap-3">
+                                        <BarChart3 size={18} />
+                                        Reports
+                                    </div>
+                                    <ChevronDown size={16} className={cn("transition-transform", expandedMenu === "reports" && "rotate-180")} />
+                                </button>
+
+                                {expandedMenu === "reports" && (
+                                    <div className="ml-2 space-y-1 mt-1">
+                                        <MenuItemSub label="Lead Source Performance" active={activeView === "lead-source-performance"} onClick={() => handleNavClick("lead-source-performance")} />
+                                        <MenuItemSub label="Lead Funnel Tracking" active={activeView === "lead-funnel-tracking"} onClick={() => handleNavClick("lead-funnel-tracking")} />
+                                        <MenuItemSub label="Conversion Ratio" active={activeView === "lead-conversion-ratio"} onClick={() => handleNavClick("lead-conversion-ratio")} />
+                                        <MenuItemSub label="Lead Aging" active={activeView === "lead-aging"} onClick={() => handleNavClick("lead-aging")} />
+                                        <MenuItemSub label="Operational Dashboard" active={activeView === "operational-dashboard"} onClick={() => handleNavClick("operational-dashboard")} />
+                                        <MenuItemSub label="MQL / SQL Qualification" active={activeView === "mql-sql-qualification"} onClick={() => handleNavClick("mql-sql-qualification")} />
+                                        <MenuItemSub label="Team / Agent Performance" active={activeView === "team-agent-performance"} onClick={() => handleNavClick("team-agent-performance")} />
+                                        <MenuItemSub label="Audit Logs" active={activeView === "audit-logs"} onClick={() => handleNavClick("audit-logs")} />
+                                        <MenuItemSub label="Revenue Tracking" active={activeView === "revenue-tracking"} onClick={() => handleNavClick("revenue-tracking")} />
+                                        <MenuItemSub label="Company Portfolio" active={activeView === "company-portfolio"} onClick={() => handleNavClick("company-portfolio")} />
+                                        <MenuItemSub label="Company Aging" active={activeView === "company-aging"} onClick={() => handleNavClick("company-aging")} />
+                                        <MenuItemSub label="Deal Funnel Tracking" active={activeView === "deal-funnel-tracking"} onClick={() => handleNavClick("deal-funnel-tracking")} />
+                                    </div>
+                                )}
+                            </div>
                         )}
 
                         {/* Admin Section */}
@@ -240,6 +285,12 @@ export function MobileSidebar({ activeView, setActiveView, isOpen, onClose }: Mo
                                         )} */}
                                         {canViewAuditLogs && (
                                             <MenuItemSub label="Public APIs" active={activeView === "public-apis"} onClick={() => handleNavClick("public-apis")} />
+                                        )}
+                                        {canViewAuditLogs && (
+                                            <MenuItemSub label="Scoring Rules" active={activeView === "scoring-rules"} onClick={() => handleNavClick("scoring-rules")} />
+                                        )}
+                                        {canViewAuditLogs && (
+                                            <MenuItemSub label="Lead Pipeline" active={activeView === "lead-pipeline"} onClick={() => handleNavClick("lead-pipeline")} />
                                         )}
                                     </div>
                                 )}

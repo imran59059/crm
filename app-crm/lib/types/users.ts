@@ -9,6 +9,8 @@ export interface User {
     created_at: string
     role_id?: string
     role_name?: string
+    role?: string
+    is_super_admin?: boolean
 }
 
 export interface Permission {

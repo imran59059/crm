@@ -115,15 +115,42 @@ export function ContactsView() {
     }
   }
 
-  const handleDeleteList = (listId: string) => {
-    if (lists.length === 1) return
-    toast.info("Delete functionality coming soon")
+  const handleDeleteList = async (listId: string) => {
+    if (listId === "all") return
+    if (!confirm("Are you sure you want to delete this list? Contacts will not be deleted, only the group.")) return
+
+    try {
+      await contactListsApi.delete(listId)
+      toast.success("List deleted successfully")
+      if (selectedListId === listId) {
+        setSelectedListId("all")
+      }
+      fetchContactLists()
+    } catch (error) {
+      toast.error("Failed to delete list")
+      console.error(error)
+    }
   }
 
-  const handleRenameList = (listId: string, newName: string) => {
-    if (newName.trim()) {
+  const handleRenameList = async (listId: string, newName: string) => {
+    const list = lists.find(l => l.id === listId)
+    if (!list || list.name === newName) {
       setEditingListId(null)
-      toast.info("Rename functionality coming soon")
+      return
+    }
+
+    if (newName.trim()) {
+      try {
+        await contactListsApi.update(listId, { name: newName })
+        toast.success("List renamed successfully")
+        setEditingListId(null)
+        fetchContactLists()
+      } catch (error) {
+        toast.error("Failed to rename list")
+        console.error(error)
+      }
+    } else {
+      setEditingListId(null)
     }
   }
 
@@ -155,6 +182,29 @@ export function ContactsView() {
 
   const getListColor = (index: number) => {
     return LIST_COLORS[index % LIST_COLORS.length]
+  }
+
+  const handleMoveContact = async (contact: Contact, newListId: string) => {
+    try {
+      // Determine new list_ids array
+      let newListIds: string[] = []
+      if (newListId === "none") {
+        newListIds = []
+      } else {
+        newListIds = [newListId] // Moving to a single list for now as per "move" requirement
+      }
+
+      await contactsApi.update(contact.id, {
+        list_ids: newListIds
+      })
+
+      toast.success("Contact moved successfully")
+      fetchContacts()
+      fetchContactLists()
+    } catch (error) {
+      toast.error("Failed to move contact")
+      console.error(error)
+    }
   }
 
   if (isLoading) {
@@ -201,7 +251,6 @@ export function ContactsView() {
             </button>
           )}
         </div>
-
         {/* Lists */}
         <div className="flex-1 overflow-auto">
           {lists.map((list, index) => (
@@ -390,6 +439,9 @@ export function ContactsView() {
                     Position
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                    List
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide">
                     Actions
                   </th>
                 </tr>
@@ -423,6 +475,51 @@ export function ContactsView() {
                     </td>
                     <td className="px-6 py-4 text-sm text-foreground">{contact.company_name || "-"}</td>
                     <td className="px-6 py-4 text-sm text-muted-foreground">{contact.position || "-"}</td>
+                    <td className="px-6 py-4" onClick={(e) => e.stopPropagation()}>
+                      <Select
+                        value={contact.list_ids?.[0] || "none"}
+                        onValueChange={(value) => handleMoveContact(contact, value)}
+                      >
+                        <SelectTrigger className="h-7 w-fit min-w-[120px] text-[11px] font-semibold rounded-full bg-muted/60 hover:bg-muted border-none transition-all px-3 shadow-sm">
+                          <div className="flex items-center gap-2">
+                            {(() => {
+                              const listId = contact.list_ids?.[0]
+                              if (!listId) return <div className="w-1.5 h-1.5 rounded-full bg-slate-400" />
+                              const listIndex = lists.findIndex((l) => l.id === listId)
+                              return (
+                                <div
+                                  className={cn("w-1.5 h-1.5 rounded-full bg-gradient-to-r shadow-sm", getListColor(listIndex))}
+                                />
+                              )
+                            })()}
+                            <SelectValue placeholder="Assign List" />
+                          </div>
+                        </SelectTrigger>
+                        <SelectContent className="rounded-xl border-border/50">
+                          <SelectItem value="none" className="text-xs">
+                            <div className="flex items-center gap-2">
+                              {/* <div className="w-1.5 h-1.5 rounded-full bg-slate-400" /> */}
+                              <span>No List</span>
+                            </div>
+                          </SelectItem>
+                          {lists
+                            .filter((l) => l.id !== "all")
+                            .map((list) => {
+                              const listIndex = lists.findIndex((l) => l.id === list.id)
+                              return (
+                                <SelectItem key={list.id} value={list.id} className="text-xs">
+                                  <div className="flex items-center gap-2">
+                                    {/* <div
+                                      className={cn("w-1.5 h-1.5 rounded-full bg-gradient-to-r", getListColor(listIndex))}
+                                    /> */}
+                                    <span>{list.name}</span>
+                                  </div>
+                                </SelectItem>
+                              )
+                            })}
+                        </SelectContent>
+                      </Select>
+                    </td>
                     <td className="px-6 py-4">
                       <button className="text-muted-foreground hover:text-foreground transition-colors p-2">
                         <MoreVertical size={18} />
@@ -503,6 +600,56 @@ export function ContactsView() {
                         <span className="text-muted-foreground truncate">{contact.company_name}</span>
                       </div>
                     )}
+
+                    {/* List Selector - Mobile */}
+                    <div className="pt-3 border-t border-border/50 mt-2" onClick={(e) => e.stopPropagation()}>
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">List</span>
+                        <Select
+                          value={contact.list_ids?.[0] || "none"}
+                          onValueChange={(value) => handleMoveContact(contact, value)}
+                        >
+                          <SelectTrigger className="h-7 w-[140px] text-[11px] font-semibold rounded-full bg-muted/60 border-none transition-all px-3">
+                            <div className="flex items-center gap-2">
+                              {(() => {
+                                const listId = contact.list_ids?.[0]
+                                if (!listId) return <div className="w-1.5 h-1.5 rounded-full bg-slate-400" />
+                                const listIndex = lists.findIndex((l) => l.id === listId)
+                                return (
+                                  <div
+                                    className={cn("w-1.5 h-1.5 rounded-full bg-gradient-to-r shadow-sm", getListColor(listIndex))}
+                                  />
+                                )
+                              })()}
+                              <SelectValue placeholder="Assign List" />
+                            </div>
+                          </SelectTrigger>
+                          <SelectContent className="rounded-xl border-border/50">
+                            <SelectItem value="none" className="text-xs">
+                              <div className="flex items-center gap-2">
+                                {/* <div className="w-1.5 h-1.5 rounded-full bg-slate-400" /> */}
+                                <span>No List</span>
+                              </div>
+                            </SelectItem>
+                            {lists
+                              .filter((l) => l.id !== "all")
+                              .map((list) => {
+                                const listIndex = lists.findIndex((l) => l.id === list.id)
+                                return (
+                                  <SelectItem key={list.id} value={list.id} className="text-xs">
+                                    <div className="flex items-center gap-2">
+                                      <div
+                                        className={cn("w-1.5 h-1.5 rounded-full bg-gradient-to-r", getListColor(listIndex))}
+                                      />
+                                      <span>{list.name}</span>
+                                    </div>
+                                  </SelectItem>
+                                )
+                              })}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
                   </div>
                 </div>
               ))}

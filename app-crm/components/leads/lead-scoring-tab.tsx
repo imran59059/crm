@@ -19,7 +19,7 @@ interface LeadScoringTabProps {
 }
 
 export function LeadScoringTab({ leadId, onScoreUpdate }: LeadScoringTabProps) {
-    const [framework, setFramework] = useState<'BANT' | 'CHAMP' | 'MANUAL'>('BANT')
+    const [framework, setFramework] = useState<'BANT' | 'CHAMP'>('BANT')
     const [data, setData] = useState<any>({})
     const [history, setHistory] = useState<any[]>([])
     const [isLoading, setIsLoading] = useState(false)
@@ -244,13 +244,16 @@ export function LeadScoringTab({ leadId, onScoreUpdate }: LeadScoringTabProps) {
         if (latestByFramework['CHAMP']) champ = latestByFramework['CHAMP'];
 
         const totalSum = automated + bant + champ;
-        const avgScore = Math.round(totalSum / 3);
 
-        // Calculate percentages
+        // Dynamic Denominator: Divide by number of frameworks that have a score
+        const activeFrameworkCount = [automated, bant, champ].filter(s => s > 0).length;
+        const avgScore = activeFrameworkCount > 0 ? Math.round(totalSum / activeFrameworkCount) : 0;
+
+        // Calculate raw points display
         const getData = (name: string, value: number, color: string) => ({
             name,
             value, // Absolute value for chart sizing
-            percentage: totalSum > 0 ? ((value / totalSum) * 100).toFixed(1) : "0.0",
+            raw: value.toString(),
             fill: color
         });
 
@@ -262,7 +265,7 @@ export function LeadScoringTab({ leadId, onScoreUpdate }: LeadScoringTabProps) {
 
         // Fallback for empty chart
         if (pieData.length === 0) {
-            pieData.push({ name: 'None', value: 1, percentage: "0.0", fill: '#e5e7eb' });
+            pieData.push({ name: 'None', value: 1, raw: "0", fill: '#e5e7eb' });
         }
 
         return (
@@ -292,7 +295,7 @@ export function LeadScoringTab({ leadId, onScoreUpdate }: LeadScoringTabProps) {
                                         <div className="w-3 h-3 rounded-full" style={{ backgroundColor: entry.fill }} />
                                         <span className="text-gray-600">{entry.name}</span>
                                     </div>
-                                    <span className="font-semibold text-gray-900">{entry.percentage}%</span>
+                                    <span className="font-semibold text-gray-900">{entry.raw}/100</span>
                                 </div>
                             ))}
                             {pieData.length === 1 && pieData[0].name === 'None' && (
@@ -348,7 +351,6 @@ export function LeadScoringTab({ leadId, onScoreUpdate }: LeadScoringTabProps) {
                                 <SelectContent>
                                     <SelectItem value="BANT">BANT</SelectItem>
                                     <SelectItem value="CHAMP">CHAMP</SelectItem>
-                                    <SelectItem value="MANUAL">Manual</SelectItem>
                                 </SelectContent>
                             </Select>
                         </div>
@@ -356,17 +358,10 @@ export function LeadScoringTab({ leadId, onScoreUpdate }: LeadScoringTabProps) {
                     <CardContent className="pt-6">
                         {framework === 'BANT' && renderBANTForm()}
                         {framework === 'CHAMP' && renderCHAMPForm()}
-                        {framework === 'MANUAL' && (
-                            <div className="py-8 text-center border-2 border-dashed rounded-lg bg-gray-50/50">
-                                <Target className="h-8 w-8 mx-auto text-gray-300 mb-2" />
-                                <p className="text-sm text-gray-500">Manual scorecard coming soon.</p>
-                            </div>
-                        )}
-
                         <Button
                             onClick={handleScoreSubmit}
                             className="w-full mt-6 bg-blue-600 hover:bg-blue-700 font-semibold"
-                            disabled={isSubmitting || framework === 'MANUAL'}
+                            disabled={isSubmitting}
                         >
                             {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Zap className="mr-2 h-4 w-4" />}
                             {latestScore ? "Update Score" : "Calculate & Save Score"}
@@ -491,7 +486,7 @@ function CustomTooltip({ active, payload }: any) {
                     <p className="text-sm font-semibold text-gray-700">{data.name}</p>
                 </div>
                 <p className="text-xs text-gray-500 font-medium whitespace-nowrap">
-                    {data.value} pts <span className="text-gray-400">({data.percentage}%)</span>
+                    Score: <span className="text-gray-900 font-bold">{data.value}/100</span>
                 </p>
             </div>
         );

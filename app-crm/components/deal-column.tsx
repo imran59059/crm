@@ -3,8 +3,11 @@
 import type React from "react"
 
 import { DealCard } from "./deal-card"
-import type { Deal } from "./kanban-board"
+import type { Deal } from "@/lib/api/deals"
 import { Plus, Edit2, Check, X } from "lucide-react"
+import { useAuthStore } from "@/lib/store/auth-store"
+import type { User } from "@/lib/types/users"
+import type { Company } from "@/lib/types/companies"
 
 interface DealColumnProps {
   stageId: string
@@ -12,6 +15,8 @@ interface DealColumnProps {
   deals: Deal[]
   color: string
   stageValue: number
+  availableUsers?: User[]
+  availableCompanies?: Company[]
   onDragStart: (deal: Deal, stage: string) => void
   onDragOver: (e: React.DragEvent) => void
   onDrop: (stage: string) => void
@@ -23,6 +28,10 @@ interface DealColumnProps {
   onSaveEditStage: () => void
   onCancelEditStage: () => void
   onEditingStageName: (name: string) => void
+  onAssign?: (dealId: string, userId: string) => void
+  onEditDeal?: (deal: Deal) => void
+  onDeleteDeal?: (deal: Deal) => void
+  onUpdateDeal?: () => void
 }
 
 export function DealColumn({
@@ -42,7 +51,15 @@ export function DealColumn({
   onSaveEditStage,
   onCancelEditStage,
   onEditingStageName,
+  onAssign,
+  onEditDeal,
+  onDeleteDeal,
+  onUpdateDeal,
+  availableUsers = [],
+  availableCompanies = []
 }: DealColumnProps) {
+  const { user } = useAuthStore()
+
   return (
     <div className="w-80 flex flex-col gap-4 flex-shrink-0">
       {/* Column Header */}
@@ -68,13 +85,15 @@ export function DealColumn({
           ) : (
             <>
               <h3 className="font-semibold text-foreground">{title}</h3>
-              <button
-                onClick={onEditStage}
-                className="p-1 opacity-0 group-hover:opacity-100 hover:bg-muted rounded transition-all"
-                title="Edit stage name"
-              >
-                <Edit2 size={14} className="text-muted-foreground" />
-              </button>
+              {(user?.is_super_admin || user?.permissions?.includes('edit_stage')) && (
+                <button
+                  onClick={onEditStage}
+                  className="p-1 opacity-0 group-hover:opacity-100 hover:bg-muted rounded transition-all"
+                  title="Edit stage name"
+                >
+                  <Edit2 size={14} className="text-muted-foreground" />
+                </button>
+              )}
             </>
           )}
           <span className="text-xs font-medium text-muted-foreground bg-muted px-2 py-1 rounded">{deals.length}</span>
@@ -90,9 +109,37 @@ export function DealColumn({
         onDrop={() => onDrop(stageId)}
         className="flex-1 bg-card rounded-lg border border-border p-4 space-y-3 min-h-96"
       >
-        {deals.map((deal) => (
-          <DealCard key={deal.id} deal={deal} stageId={stageId} onDragStart={onDragStart} onDealClick={onDealClick} />
-        ))}
+        {deals.map((deal) => {
+          const isAdmin = !!(user?.role === 'Admin' || user?.is_super_admin)
+          const perms = user?.permissions || []
+
+          // Explicitly check for MOVING permissions
+          const canMoveAll = isAdmin || perms.includes('manage_all_deals') || perms.includes('edit_all_deals')
+          const canMoveOwn = perms.includes('move_own_deals') || perms.includes('edit_deal')
+
+          const currentUserId = user ? String(user.id) : null
+          const isOwner = String(deal.owner_id) === currentUserId
+
+          // Movable if: Admin OR has global move rights OR has own move rights and is the owner
+          const isEditable = canMoveAll || (canMoveOwn && isOwner)
+
+          return (
+            <DealCard
+              key={deal.id}
+              deal={deal}
+              stageId={stageId}
+              isEditable={isEditable}
+              availableUsers={availableUsers}
+              availableCompanies={availableCompanies}
+              onDragStart={onDragStart}
+              onDealClick={onDealClick}
+              onAssign={onAssign}
+              onEdit={onEditDeal}
+              onDelete={onDeleteDeal}
+              onUpdate={onUpdateDeal}
+            />
+          )
+        })}
 
         {deals.length === 0 && (
           <div className="flex items-center justify-center h-96 text-center">
@@ -101,14 +148,16 @@ export function DealColumn({
         )}
 
         {/* Add Deal Button */}
-        <button
-          onClick={onAddDeal}
-          className="w-full flex items-center justify-center gap-2 py-2 text-muted-foreground hover:text-foreground hover:bg-muted rounded transition-colors mt-2"
-        >
-          <Plus size={16} />
-          <span className="text-sm font-medium">Add Deal</span>
-        </button>
+        {(user?.is_super_admin || user?.permissions?.includes('create_deal')) && (
+          <button
+            onClick={onAddDeal}
+            className="w-full flex items-center justify-center gap-2 py-2 text-muted-foreground hover:text-foreground hover:bg-muted rounded transition-colors mt-2"
+          >
+            <Plus size={16} />
+            <span className="text-sm font-medium">Add Deal</span>
+          </button>
+        )}
       </div>
-    </div>
+    </div >
   )
 }

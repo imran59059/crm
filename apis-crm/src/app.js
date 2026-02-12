@@ -19,12 +19,16 @@ const adminRoutes = require('./routes/admin');
 const companyRoutes = require('./routes/companies');
 const scoringRoutes = require('./routes/scoring');
 const statusRoutes = require('./routes/statuses');
+const auditRoutes = require('./routes/audit');
 
 const app = express();
 
 // Middleware
 app.use(cors({
   origin: [
+    'https://alpha.crm.wazo.one',
+    'https://www.alpha.crm.wazo.one',
+    'https://main.d3a1d5ganvrhmx.amplifyapp.com',
     'http://localhost:3000',
     'http://192.168.1.17:3000',
     'http://192.168.1.17:5000',
@@ -64,6 +68,8 @@ app.use('/api/companies', companyRoutes);
 app.use('/api/scoring', scoringRoutes);
 app.use('/api/statuses', statusRoutes);
 app.use('/api/tasks', require('./routes/tasks'));
+app.use('/api/reports', require('./routes/reports'));
+app.use('/api/audit', auditRoutes);
 
 // 404 Handler
 app.use((req, res) => {

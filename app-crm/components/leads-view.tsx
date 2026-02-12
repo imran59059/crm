@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
+import { Textarea } from "@/components/ui/textarea"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { leadsApi } from "@/lib/api/leads"
@@ -74,6 +75,19 @@ export function LeadsView() {
     } | null>(null)
     const [showImportConfirm, setShowImportConfirm] = useState(false)
     const [updatingLeadId, setUpdatingLeadId] = useState<string | null>(null)
+    const [isBulkLoading, setIsBulkLoading] = useState(false)
+    const [disqualificationModal, setDisqualificationModal] = useState<{
+        isOpen: boolean;
+        leadIds: string[];
+        status: string;
+        remarks: string;
+    }>({
+        isOpen: false,
+        leadIds: [],
+        status: "",
+        remarks: "",
+    })
+    const [targetConvertedStatus, setTargetConvertedStatus] = useState<string | null>(null)
 
     useEffect(() => {
         fetchLeads()
@@ -95,9 +109,18 @@ export function LeadsView() {
 
     const fetchLeads = async () => {
         try {
-            setLoading(true)
+            // Only show global loader if we don't have leads yet
+            if (leads.length === 0) setLoading(true)
+
             const response = await leadsApi.getAll()
-            setLeads(response.data)
+            const freshLeads = response.data
+            setLeads(freshLeads)
+
+            // Update selectedLead reference if one is open to keep data fresh
+            if (selectedLead) {
+                const updatedLead = freshLeads.find((l: Lead) => l.id === selectedLead.id)
+                if (updatedLead) setSelectedLead(updatedLead)
+            }
         } catch (error) {
             toast.error("Failed to fetch leads")
             console.error(error)
@@ -165,16 +188,42 @@ export function LeadsView() {
         }
     }
 
-    const handleUpdateStatus = async (leadId: string, newStatus: string) => {
+    const handleUpdateStatus = async (leadId: string, newStatusValue: string, remarks?: string) => {
+        const targetStatus = statuses.find(s => s.value === newStatusValue)
+        const isTerminalLost = targetStatus?.category === 'DISQUALIFIED' || targetStatus?.category === 'UNQUALIFIED'
+        const isConverted = targetStatus?.category === 'CONVERTED'
+
+        // If status category is CONVERTED, trigger the full conversion flow
+        if (isConverted) {
+            const lead = leads.find(l => l.id === leadId)
+            if (lead) {
+                setSelectedLead(lead)
+                setTargetConvertedStatus(newStatusValue)
+                setShowConvertDialog(true)
+                return
+            }
+        }
+
+        if (!remarks && isTerminalLost) {
+            setDisqualificationModal({
+                isOpen: true,
+                leadIds: [leadId],
+                status: targetStatus?.label || newStatusValue,
+                remarks: "",
+            })
+            return
+        }
+
         try {
             setUpdatingLeadId(leadId)
-            await leadsApi.updateStatus(leadId, newStatus)
+            await leadsApi.updateStatus(leadId, newStatusValue, remarks)
             toast.success("Lead status updated")
 
-            // Optimistic local update to prevent full table reload
+            // Optimistic local update
             setLeads(prev => prev.map(lead =>
-                lead.id === leadId ? { ...lead, status: newStatus as any } : lead
+                lead.id === leadId ? { ...lead, status: newStatusValue as any } : lead
             ))
+            setDisqualificationModal(prev => ({ ...prev, isOpen: false }))
         } catch (error) {
             toast.error("Failed to update lead status")
             console.error(error)
@@ -189,10 +238,12 @@ export function LeadsView() {
         try {
             await leadsApi.convert(selectedLead.id, {
                 conversion_note: "Lead converted to contact",
+                status: targetConvertedStatus || undefined
             })
             toast.success("Lead converted successfully")
             setShowConvertDialog(false)
             setSelectedLead(null)
+            setTargetConvertedStatus(null)
             fetchLeads()
         } catch (error) {
             toast.error("Failed to convert lead")
@@ -232,8 +283,114 @@ export function LeadsView() {
         }
     }
 
-    const handleExport = () => {
-        toast.info("Export functionality coming soon")
+    const handleExport = (leadsToExport: Lead[] = filteredLeads) => {
+        if (leadsToExport.length === 0) {
+            toast.error("No leads to export")
+            return
+        }
+
+        if (leadsToExport.length > 1000) {
+            toast.error(`Maximum 1000 leads can be exported at once. Currently selected: ${leadsToExport.length}`)
+            return
+        }
+
+        try {
+            const exportData = leadsToExport.map(lead => ({
+                'First Name': lead.first_name,
+                'Last Name': lead.last_name,
+                'Email': lead.email,
+                'Phone': lead.phone || '',
+                'Company': lead.company_name || '',
+                'Status': lead.status,
+                'Source': lead.source || '',
+                'Country': lead.country || '',
+                'Created At': new Date(lead.created_at).toLocaleDateString()
+            }))
+
+            const worksheet = XLSX.utils.json_to_sheet(exportData)
+            const workbook = XLSX.utils.book_new()
+            XLSX.utils.book_append_sheet(workbook, worksheet, "Leads")
+            XLSX.writeFile(workbook, `leads_export_${new Date().toISOString().split('T')[0]}.xlsx`)
+            toast.success("Leads exported successfully")
+        } catch (error) {
+            console.error("Export error:", error)
+            toast.error("Failed to export leads")
+        }
+    }
+
+    const handleBulkDelete = async () => {
+        if (selectedLeads.size === 0) return
+        if (!confirm(`Are you sure you want to delete ${selectedLeads.size} leads?`)) return
+
+        try {
+            setIsBulkLoading(true)
+            await leadsApi.bulkDelete(Array.from(selectedLeads))
+            toast.success(`Successfully deleted ${selectedLeads.size} leads`)
+            setSelectedLeads(new Set())
+            fetchLeads()
+        } catch (error) {
+            console.error("Bulk delete error:", error)
+            toast.error("Failed to delete leads")
+        } finally {
+            setIsBulkLoading(false)
+        }
+    }
+
+    const handleDeleteLead = async (leadId: string) => {
+        if (!confirm("Are you sure you want to delete this lead?")) return
+
+        try {
+            await leadsApi.bulkDelete([leadId])
+            toast.success("Lead deleted successfully")
+            fetchLeads()
+        } catch (error) {
+            console.error("Delete lead error:", error)
+            toast.error("Failed to delete lead")
+        }
+    }
+
+    const handleBulkStatusUpdate = async (newStatusValue: string, remarks?: string) => {
+        if (selectedLeads.size === 0) return
+
+        const targetStatus = statuses.find(s => s.value === newStatusValue)
+        const isTerminalLost = targetStatus?.category === 'DISQUALIFIED' || targetStatus?.category === 'UNQUALIFIED'
+
+        if (!remarks && isTerminalLost) {
+            setDisqualificationModal({
+                isOpen: true,
+                leadIds: Array.from(selectedLeads),
+                status: targetStatus?.label || newStatusValue,
+                remarks: "",
+            })
+            return
+        }
+
+        try {
+            setIsBulkLoading(true)
+            await leadsApi.bulkUpdateStatus(Array.from(selectedLeads), newStatusValue, remarks)
+            toast.success(`Successfully updated ${selectedLeads.size} leads`)
+            setSelectedLeads(new Set())
+            fetchLeads()
+            setDisqualificationModal(prev => ({ ...prev, isOpen: false }))
+        } catch (error) {
+            console.error("Bulk status update error:", error)
+            toast.error("Failed to update status")
+        } finally {
+            setIsBulkLoading(false)
+        }
+    }
+
+    const handleConfirmDisqualification = () => {
+        if (!disqualificationModal.remarks.trim()) {
+            toast.error("Please provide a reason/remarks")
+            return
+        }
+
+        if (disqualificationModal.leadIds.length === 1) {
+            handleUpdateStatus(disqualificationModal.leadIds[0], disqualificationModal.status, disqualificationModal.remarks)
+        } else {
+            handleBulkStatusUpdate(disqualificationModal.status, disqualificationModal.remarks)
+        }
     }
 
     const [showImportDialog, setShowImportDialog] = useState(false)
@@ -251,6 +408,12 @@ export function LeadsView() {
                 const sheetName = workbook.SheetNames[0]
                 const sheet = workbook.Sheets[sheetName]
                 const jsonData: any[] = XLSX.utils.sheet_to_json(sheet)
+
+                if (jsonData.length > 1000) {
+                    toast.error(`Maximum 1000 leads can be imported at once. Your file has ${jsonData.length} leads.`)
+                    e.target.value = ''
+                    return
+                }
 
                 let total = jsonData.length
                 let invalid = 0
@@ -451,10 +614,68 @@ export function LeadsView() {
 
                     {/* Right side - Export */}
                     <div className="flex items-center gap-2 flex-wrap">
-                        <Button variant="outline" onClick={handleExport} className="gap-2 hidden md:flex">
-                            <Download className="h-4 w-4" />
-                            Export
-                        </Button>
+                        {selectedLeads.size > 0 ? (
+                            <div className="flex items-center gap-2 bg-primary/5 p-1 rounded-lg border border-primary/20 animate-in fade-in slide-in-from-right-4">
+                                <span className="px-2 text-xs font-medium text-primary border-r border-primary/20">
+                                    {selectedLeads.size} Selected
+                                </span>
+                                <div className="flex items-center gap-1">
+                                    <DropdownMenu>
+                                        <DropdownMenuTrigger asChild>
+                                            <Button variant="ghost" size="sm" className="h-8 gap-2 text-xs" disabled={isBulkLoading}>
+                                                <UserCheck className="h-3.5 w-3.5" />
+                                                Update Status
+                                            </Button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent align="end">
+                                            {statuses.filter(s => s.is_active).map((status) => (
+                                                <DropdownMenuItem
+                                                    key={status.id}
+                                                    onClick={() => handleBulkStatusUpdate(status.value)}
+                                                >
+                                                    <div className="flex items-center gap-2 w-full justify-between">
+                                                        <div className="flex items-center gap-2">
+                                                            <div className="w-2 h-2 rounded-full" style={{ backgroundColor: status.color }} />
+                                                            {status.label}
+                                                        </div>
+                                                        {status.category === 'CONVERTED' && (
+                                                            <UserCheck className="h-3.5 w-3.5 text-emerald-600" />
+                                                        )}
+                                                    </div>
+                                                </DropdownMenuItem>
+                                            ))}
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
+
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        className="h-8 gap-2 text-xs"
+                                        onClick={() => handleExport(filteredLeads.filter(l => selectedLeads.has(l.id)))}
+                                        disabled={isBulkLoading}
+                                    >
+                                        <Download className="h-3.5 w-3.5" />
+                                        Export
+                                    </Button>
+
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        className="h-8 gap-2 text-xs text-destructive hover:text-destructive hover:bg-destructive/10"
+                                        onClick={handleBulkDelete}
+                                        disabled={isBulkLoading}
+                                    >
+                                        <Trash2 className="h-3.5 w-3.5" />
+                                        Delete
+                                    </Button>
+                                </div>
+                            </div>
+                        ) : (
+                            <Button variant="outline" onClick={() => handleExport()} className="gap-2 hidden md:flex">
+                                <Download className="h-4 w-4" />
+                                Export
+                            </Button>
+                        )}
                     </div>
                 </div>
 
@@ -544,10 +765,11 @@ export function LeadsView() {
                     <tbody className="divide-y divide-border">
                         {filteredLeads.map((lead) => {
                             const statusObj = statuses.find(s => s.value === lead.status)
-                            const statusLabel = lead.status === "converted" ? "Converted" : (statusObj?.label || lead.status)
-                            // Use statusObj.color or generate a class if hex
-                            const statusStyle = lead.status === "converted"
-                                ? "bg-blue-100 text-blue-800 border-blue-200"
+                            const isConverted = statusObj?.category === 'CONVERTED' || lead.status === 'converted'
+                            const statusLabel = statusObj?.label || lead.status
+
+                            const statusStyle = isConverted
+                                ? "bg-emerald-100 text-emerald-800 border-emerald-200"
                                 : statusObj ? { backgroundColor: `${statusObj.color}15`, color: statusObj.color, borderColor: `${statusObj.color}30` }
                                     : undefined
 
@@ -588,7 +810,7 @@ export function LeadsView() {
                                         </div>
                                     </td>
                                     <td className="px-4 py-3">
-                                        {lead.status === "converted" ? (
+                                        {isConverted ? (
                                             <Badge
                                                 variant="outline"
                                                 onClick={(e) => e.stopPropagation()}
@@ -625,24 +847,17 @@ export function LeadsView() {
                                                             onClick={() => handleUpdateStatus(lead.id, status.value)}
                                                             disabled={lead.status === status.value}
                                                         >
-                                                            <div className="flex items-center gap-2">
-                                                                <div className="w-2 h-2 rounded-full" style={{ backgroundColor: status.color }} />
-                                                                {status.label}
+                                                            <div className="flex items-center gap-2 w-full justify-between">
+                                                                <div className="flex items-center gap-2">
+                                                                    <div className="w-2 h-2 rounded-full" style={{ backgroundColor: status.color }} />
+                                                                    {status.label}
+                                                                </div>
+                                                                {status.category === 'CONVERTED' && (
+                                                                    <UserCheck className="h-3.5 w-3.5 text-emerald-600" />
+                                                                )}
                                                             </div>
                                                         </DropdownMenuItem>
                                                     ))}
-                                                    <DropdownMenuSeparator />
-                                                    <DropdownMenuItem
-                                                        onClick={() => {
-                                                            setSelectedLead(lead)
-                                                            setShowConvertDialog(true)
-                                                        }}
-                                                    >
-                                                        <div className="flex items-center gap-2">
-                                                            <UserCheck className="h-3.5 w-3.5" />
-                                                            Convert to Contact
-                                                        </div>
-                                                    </DropdownMenuItem>
                                                 </DropdownMenuContent>
                                             </DropdownMenu>
                                         )}
@@ -697,22 +912,18 @@ export function LeadsView() {
                                                     </Button>
                                                 </DropdownMenuTrigger>
                                                 <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-                                                    <DropdownMenuItem
-                                                        onClick={() => {
-                                                            setSelectedLead(lead)
-                                                            setShowConvertDialog(true)
-                                                        }}
-                                                        disabled={lead.status === "converted"}
-                                                    >
-                                                        <UserCheck className="h-4 w-4 mr-2" />
-                                                        Convert to Contact
-                                                    </DropdownMenuItem>
                                                     <DropdownMenuItem>
                                                         <Edit2 className="h-4 w-4 mr-2" />
                                                         Edit Lead
                                                     </DropdownMenuItem>
                                                     <DropdownMenuSeparator />
-                                                    <DropdownMenuItem className="text-destructive">
+                                                    <DropdownMenuItem
+                                                        className="text-destructive"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation()
+                                                            handleDeleteLead(lead.id)
+                                                        }}
+                                                    >
                                                         <Trash2 className="h-4 w-4 mr-2" />
                                                         Delete Lead
                                                     </DropdownMenuItem>
@@ -738,9 +949,10 @@ export function LeadsView() {
                 <div className="space-y-3">
                     {filteredLeads.map((lead) => {
                         const statusObj = statuses.find(s => s.value === lead.status)
-                        const statusLabel = lead.status === "converted" ? "Converted" : (statusObj?.label || lead.status)
-                        const statusStyle = lead.status === "converted"
-                            ? "bg-blue-100 text-blue-800 border-blue-200"
+                        const isConverted = statusObj?.category === 'CONVERTED' || lead.status === 'converted'
+                        const statusLabel = statusObj?.label || lead.status
+                        const statusStyle = isConverted
+                            ? "bg-emerald-100 text-emerald-800 border-emerald-200"
                             : statusObj ? { backgroundColor: `${statusObj.color}15`, color: statusObj.color, borderColor: `${statusObj.color}30` }
                                 : DEFAULT_STATUS_COLOR
 
@@ -778,19 +990,20 @@ export function LeadsView() {
                                             <DropdownMenuItem
                                                 onClick={() => {
                                                     setSelectedLead(lead)
-                                                    setShowConvertDialog(true)
+                                                    setShowCreateDialog(true)
                                                 }}
-                                                disabled={lead.status === "converted"}
                                             >
-                                                <UserCheck className="h-4 w-4 mr-2" />
-                                                Convert to Contact
-                                            </DropdownMenuItem>
-                                            <DropdownMenuItem>
                                                 <Edit2 className="h-4 w-4 mr-2" />
                                                 Edit Lead
                                             </DropdownMenuItem>
                                             <DropdownMenuSeparator />
-                                            <DropdownMenuItem className="text-destructive">
+                                            <DropdownMenuItem
+                                                className="text-destructive"
+                                                onClick={(e) => {
+                                                    e.stopPropagation()
+                                                    handleDeleteLead(lead.id)
+                                                }}
+                                            >
                                                 <Trash2 className="h-4 w-4 mr-2" />
                                                 Delete Lead
                                             </DropdownMenuItem>
@@ -818,7 +1031,7 @@ export function LeadsView() {
 
                                 {/* Status and Source */}
                                 <div className="flex items-center gap-2 flex-wrap">
-                                    {lead.status === "converted" ? (
+                                    {isConverted ? (
                                         <Badge
                                             variant="outline"
                                             className={cn(
@@ -854,24 +1067,17 @@ export function LeadsView() {
                                                         onClick={() => handleUpdateStatus(lead.id, status.value)}
                                                         disabled={lead.status === status.value}
                                                     >
-                                                        <div className="flex items-center gap-2">
-                                                            <div className="w-2 h-2 rounded-full" style={{ backgroundColor: status.color }} />
-                                                            {status.label}
+                                                        <div className="flex items-center gap-2 w-full justify-between">
+                                                            <div className="flex items-center gap-2">
+                                                                <div className="w-2 h-2 rounded-full" style={{ backgroundColor: status.color }} />
+                                                                {status.label}
+                                                            </div>
+                                                            {status.category === 'CONVERTED' && (
+                                                                <UserCheck className="h-3.5 w-3.5 text-emerald-600" />
+                                                            )}
                                                         </div>
                                                     </DropdownMenuItem>
                                                 ))}
-                                                <DropdownMenuSeparator />
-                                                <DropdownMenuItem
-                                                    onClick={() => {
-                                                        setSelectedLead(lead)
-                                                        setShowConvertDialog(true)
-                                                    }}
-                                                >
-                                                    <div className="flex items-center gap-2">
-                                                        <UserCheck className="h-3.5 w-3.5" />
-                                                        Convert to Contact
-                                                    </div>
-                                                </DropdownMenuItem>
                                             </DropdownMenuContent>
                                         </DropdownMenu>
                                     )}
@@ -1158,6 +1364,51 @@ export function LeadsView() {
             </Sheet>
 
             {/* Convert Lead Dialog */}
+            {/* Disqualification Reason Dialog */}
+            <Dialog
+                open={disqualificationModal.isOpen}
+                onOpenChange={(open) => setDisqualificationModal(prev => ({ ...prev, isOpen: open }))}
+            >
+                <DialogContent className="sm:max-w-[425px]">
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2 text-destructive">
+                            <span className="capitalize">{disqualificationModal.status}</span> Reason
+                        </DialogTitle>
+                        <DialogDescription>
+                            Please provide the reason for marking {disqualificationModal.leadIds.length > 1 ? `${disqualificationModal.leadIds.length} leads` : "this lead"} as {disqualificationModal.status}.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="grid gap-4 py-4">
+                        <div className="grid gap-2">
+                            <Label htmlFor="remarks">Remarks / Reason</Label>
+                            <Textarea
+                                id="remarks"
+                                placeholder="Enter details why this lead is being disqualified..."
+                                value={disqualificationModal.remarks}
+                                onChange={(e) => setDisqualificationModal(prev => ({ ...prev, remarks: e.target.value }))}
+                                className="min-h-[100px]"
+                            />
+                        </div>
+                    </div>
+                    <DialogFooter>
+                        <Button
+                            variant="outline"
+                            onClick={() => setDisqualificationModal(prev => ({ ...prev, isOpen: false }))}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            variant="destructive"
+                            onClick={handleConfirmDisqualification}
+                            disabled={isBulkLoading || !disqualificationModal.remarks.trim()}
+                        >
+                            {isBulkLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            Confirm {disqualificationModal.status === 'lost' ? 'Lost' : 'Disqualify'}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
             <Dialog open={showConvertDialog} onOpenChange={setShowConvertDialog}>
                 <DialogContent>
                     <DialogHeader>
@@ -1257,6 +1508,8 @@ export function LeadsView() {
                     currentIndex={selectedLeadIndex}
                     onNavigate={handleNavigateLead}
                     onUpdate={fetchLeads}
+                    onConvert={() => setShowConvertDialog(true)}
+                    statuses={statuses}
                 />
             )}
         </div>

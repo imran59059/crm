@@ -36,7 +36,11 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
   }
 
   const handleNavClick = (view: string) => {
-    setActiveView(view)
+    if (view === "home") {
+      router.push("/dashboard")
+    } else {
+      router.push(`/${view}`)
+    }
   }
 
   const handleLogout = () => {
@@ -57,9 +61,12 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
   const canManageRoles = hasPermission("manage_roles")
   const canViewAuditLogs = hasPermission("view_audit_logs")
   const canViewStages = hasPermission("view_stages") // View stages permission
+  const canViewReports = hasPermission("view_reports")
+
+  const isAdmin = user?.role === "Admin" || user?.role === "super_admin"
 
   // Show CRM menu if user has any CRM view permissions
-  const showCrmMenu = canViewContacts || canViewCompanies || canViewDeals || canViewLeads
+  const showCrmMenu = canViewContacts || canViewCompanies || canViewDeals || canViewLeads || isAdmin
 
   const getUserInitials = () => {
     if (user?.first_name && user?.last_name) {
@@ -80,9 +87,9 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
       {/* Logo */}
       <div className="py-6 px-2 border-b border-sidebar-border h-16 flex items-center">
         <div className="flex items-center gap-2">
-          <div className={cn("w-16 h-16 rounded-lg flex-shrink-0", isCollapsed ? "w-12 h-12" : "w-16 h-16")}>
+          <div className={cn("w-12 h-12 rounded-lg flex-shrink-0", isCollapsed ? "w-10 h-10" : "w-8 h-8")}>
             <Image
-              src="/crm-favicon.jpg"
+              src="/images/vitwo-logo.png"
               alt="Logo"
               width={64}
               height={64}
@@ -168,9 +175,6 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
                 {canViewDeals && (
                   <MenuItemSub label="Deals" active={activeView === "deals"} onClick={() => handleNavClick("deals")} />
                 )}
-                {canViewStages && (
-                  <MenuItemSub label="Pipelines" active={activeView === "pipelines"} onClick={() => handleNavClick("pipelines")} />
-                )}
                 {canViewTasks && (
                   <MenuItemSub label="Tasks" active={activeView === "tasks"} onClick={() => handleNavClick("tasks")} />
                 )}
@@ -197,38 +201,78 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
           </button>
         )}
 
-        {/* Automations */}
-        <button
-          onClick={() => handleNavClick("automations")}
-          className={cn(
-            "w-full px-4 py-3 flex items-center gap-3 text-sm font-medium transition-colors",
-            activeView === "automations"
-              ? "bg-sidebar-accent text-sidebar-accent-foreground"
-              : "text-sidebar-foreground hover:bg-sidebar-accent/50",
-            isCollapsed && "justify-center px-0"
-          )}
-          title={isCollapsed ? "Automations" : ""}
-        >
-          <Zap size={18} />
-          {!isCollapsed && "Automations"}
-        </button>
-
-        {/* Support */}
-        {canViewTickets && (
+        {/* Workflows */}
+        {(hasPermission("manage_workflows") || isAdmin) && (
           <button
-            onClick={() => handleNavClick("support")}
+            onClick={() => handleNavClick("workflows")}
             className={cn(
               "w-full px-4 py-3 flex items-center gap-3 text-sm font-medium transition-colors",
-              activeView === "support"
+              activeView === "workflows"
                 ? "bg-sidebar-accent text-sidebar-accent-foreground"
                 : "text-sidebar-foreground hover:bg-sidebar-accent/50",
               isCollapsed && "justify-center px-0"
             )}
-            title={isCollapsed ? "Support" : ""}
+            title={isCollapsed ? "Workflows" : ""}
+          >
+            <Zap size={18} />
+            {!isCollapsed && "Workflows"}
+          </button>
+        )}
+
+        {/* Tickets */}
+        {canViewTickets && (
+          <button
+            onClick={() => handleNavClick("tickets")}
+            className={cn(
+              "w-full px-4 py-3 flex items-center gap-3 text-sm font-medium transition-colors",
+              activeView === "tickets"
+                ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                : "text-sidebar-foreground hover:bg-sidebar-accent/50",
+              isCollapsed && "justify-center px-0"
+            )}
+            title={isCollapsed ? "Tickets" : ""}
           >
             <MessageSquare size={18} />
-            {!isCollapsed && "Support"}
+            {!isCollapsed && "Tickets"}
           </button>
+        )}
+
+        {/* Reports */}
+        {(canViewReports || isAdmin) && (
+          <div className="px-2 mt-2">
+            <button
+              onClick={() => toggleMenu("reports")}
+              className={cn(
+                "w-full px-2 py-3 flex items-center justify-between text-sm font-medium transition-colors",
+                "text-sidebar-foreground hover:bg-sidebar-accent/30",
+                isCollapsed && "justify-center px-0"
+              )}
+              title={isCollapsed ? "Reports" : ""}
+            >
+              <div className="flex items-center gap-3">
+                <BarChart3 size={18} />
+                {!isCollapsed && "Reports"}
+              </div>
+              {!isCollapsed && <ChevronDown size={16} className={cn("transition-transform", expandedMenu === "reports" && "rotate-180")} />}
+            </button>
+
+            {expandedMenu === "reports" && !isCollapsed && (
+              <div className="ml-2 space-y-1 mt-1">
+                <MenuItemSub label="Lead Source Performance" active={activeView === "lead-source-performance"} onClick={() => handleNavClick("lead-source-performance")} />
+                <MenuItemSub label="Lead Funnel Tracking" active={activeView === "lead-funnel-tracking"} onClick={() => handleNavClick("lead-funnel-tracking")} />
+                <MenuItemSub label="Conversion Ratio" active={activeView === "lead-conversion-ratio"} onClick={() => handleNavClick("lead-conversion-ratio")} />
+                <MenuItemSub label="Lead Aging" active={activeView === "lead-aging"} onClick={() => handleNavClick("lead-aging")} />
+                <MenuItemSub label="Operational Dashboard" active={activeView === "operational-dashboard"} onClick={() => handleNavClick("operational-dashboard")} />
+                <MenuItemSub label="MQL / SQL Qualification" active={activeView === "mql-sql-qualification"} onClick={() => handleNavClick("mql-sql-qualification")} />
+                <MenuItemSub label="Team / Agent Performance" active={activeView === "team-agent-performance"} onClick={() => handleNavClick("team-agent-performance")} />
+                <MenuItemSub label="Audit Logs" active={activeView === "audit-logs"} onClick={() => handleNavClick("audit-logs")} />
+                <MenuItemSub label="Revenue Tracking" active={activeView === "revenue-tracking"} onClick={() => handleNavClick("revenue-tracking")} />
+                <MenuItemSub label="Company Portfolio" active={activeView === "company-portfolio"} onClick={() => handleNavClick("company-portfolio")} />
+                <MenuItemSub label="Company Aging" active={activeView === "company-aging"} onClick={() => handleNavClick("company-aging")} />
+                <MenuItemSub label="Deal Funnel Tracking" active={activeView === "deal-funnel-tracking"} onClick={() => handleNavClick("deal-funnel-tracking")} />
+              </div>
+            )}
+          </div>
         )}
 
         {/* Admin Section */}
@@ -293,6 +337,9 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
                     active={activeView === "lead-statuses"}
                     onClick={() => handleNavClick("lead-statuses")}
                   />
+                )}
+                {canViewStages && (
+                  <MenuItemSub label="Deal Pipeline" active={activeView === "pipelines"} onClick={() => handleNavClick("pipelines")} />
                 )}
               </div>
             )}

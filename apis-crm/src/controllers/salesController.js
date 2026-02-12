@@ -45,7 +45,7 @@ const createDeal = async (req, res, next) => {
       action: 'CREATE',
       entity_table: 'deals',
       entity_id: deal.id,
-      new_values: { title, amount },
+      new_values: deal,
     });
 
     await createActivity({
@@ -137,26 +137,108 @@ const addDealProducts = async (req, res, next) => {
 
 // ========== STEP 16: Update Deal Stage ==========
 const updateDealStage = async (req, res, next) => {
+  const client = await pool.connect();
   try {
     const { id: deal_id } = req.params;
     const { new_stage_id } = req.body;
     const { tenant_id, id: user_id } = req.user;
 
-    const oldResult = await pool.query(
-      'SELECT stage_id FROM deals WHERE id = $1 AND tenant_id = $2',
+    await client.query('BEGIN');
+
+    const oldDealRes = await client.query(
+      'SELECT * FROM deals WHERE id = $1 AND tenant_id = $2',
       [deal_id, tenant_id]
     );
 
-    if (oldResult.rows.length === 0) {
+    if (oldDealRes.rows.length === 0) {
+      await client.query('ROLLBACK');
       return res.status(404).json({ success: false, message: 'Deal not found' });
     }
 
-    const old_stage_id = oldResult.rows[0].stage_id;
+    const oldDeal = oldDealRes.rows[0];
 
-    await pool.query(
-      'UPDATE deals SET stage_id = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2',
-      [new_stage_id, deal_id]
+    // Ownership check: Only owner, admin, or user with move permissions can update
+    const isSuperAdmin = req.user.is_super_admin;
+
+    // Check for permissions in DB
+    const permRes = await client.query(
+      `SELECT p.slug FROM role_permissions rp
+       JOIN permissions p ON rp.permission_id = p.id
+       WHERE rp.role_id = $1 AND p.slug IN ('manage_all_deals', 'move_own_deals', 'edit_all_deals', 'edit_deal')
+       UNION
+       SELECT p.slug FROM user_custom_permissions ucp
+       JOIN permissions p ON ucp.permission_id = p.id
+       WHERE ucp.user_id = $2 AND ucp.action = 'GRANT' AND p.slug IN ('manage_all_deals', 'move_own_deals', 'edit_all_deals', 'edit_deal')`,
+      [req.user.role_id, user_id]
     );
+
+    const userPerms = permRes.rows.map(r => r.slug);
+    const canMoveAll = isSuperAdmin || userPerms.includes('manage_all_deals') || userPerms.includes('edit_all_deals');
+    const canMoveOwn = userPerms.includes('move_own_deals') || userPerms.includes('edit_deal');
+
+    // Also check if they are an Admin role (fallback)
+    const roleRes = await client.query('SELECT name FROM roles WHERE id = $1', [req.user.role_id]);
+    const isAdmin = isSuperAdmin || (roleRes.rows.length > 0 && roleRes.rows[0].name === 'Admin');
+
+    const isOwner = oldDeal.owner_id === user_id;
+
+    if (!isAdmin && !canMoveAll && !(canMoveOwn && isOwner)) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({ success: false, message: 'Permission denied: You do not have permission to move this deal' });
+    }
+
+    // Fetch new stage info to check category
+    const stageRes = await client.query(
+      'SELECT name, stage_category FROM pipeline_stages WHERE id = $1',
+      [new_stage_id]
+    );
+
+    const newStage = stageRes.rows[0];
+    let won_at = oldDeal.won_at;
+    let lost_at = oldDeal.lost_at;
+    let status = oldDeal.status;
+
+    if (newStage) {
+      const category = newStage.stage_category; // 'Open', 'Closed Won', 'Closed Lost'
+
+      if (category === 'Closed Won') {
+        won_at = new Date();
+        status = 'won';
+      } else if (category === 'Closed Lost') {
+        lost_at = new Date();
+        status = 'lost';
+      } else {
+        // If it's 'Open'
+        status = 'open';
+      }
+    }
+
+    const updatedResult = await client.query(
+      `UPDATE deals 
+       SET stage_id = $1, 
+           status = $2,
+           won_at = $3,
+           lost_at = $4,
+           updated_at = CURRENT_TIMESTAMP 
+       WHERE id = $5 RETURNING *`,
+      [new_stage_id, status, won_at, lost_at, deal_id]
+    );
+
+    // Record Stage History
+    await client.query(
+      `INSERT INTO deal_stage_history (tenant_id, deal_id, old_stage_id, new_stage_id, moved_by)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [tenant_id, deal_id, oldDeal.stage_id, new_stage_id, user_id]
+    );
+
+    // Fetch stage names for better audit logging
+    const stagesNamesRes = await client.query(
+      'SELECT id, name FROM pipeline_stages WHERE id IN ($1, $2)',
+      [oldDeal.stage_id, new_stage_id]
+    );
+
+    const stageMap = {};
+    stagesNamesRes.rows.forEach(s => stageMap[s.id] = s.name);
 
     await auditLogger({
       tenant_id,
@@ -164,16 +246,22 @@ const updateDealStage = async (req, res, next) => {
       action: 'UPDATE',
       entity_table: 'deals',
       entity_id: deal_id,
-      old_values: { stage_id: old_stage_id },
-      new_values: { stage_id: new_stage_id },
+      old_values: { ...oldDeal, stage_name: stageMap[oldDeal.stage_id] || 'Unknown' },
+      new_values: { ...updatedResult.rows[0], stage_name: stageMap[new_stage_id] || 'Unknown' },
     });
+
+    await client.query('COMMIT');
 
     return res.json({
       success: true,
       message: 'Deal stage updated',
+      data: updatedResult.rows[0]
     });
   } catch (error) {
+    await client.query('ROLLBACK');
     next(error);
+  } finally {
+    client.release();
   }
 };
 
@@ -185,15 +273,65 @@ const getDeals = async (req, res, next) => {
 
     // Get default pipeline if not specified
     let pipelineFilter = '';
+    const params = [tenant_id];
+    let paramIndex = 2;
+
     if (pipeline_id) {
-      pipelineFilter = 'AND d.pipeline_id = $2';
+      pipelineFilter = `AND d.pipeline_id = $${paramIndex++}`;
+      params.push(pipeline_id);
+    }
+
+    // Check for view_all_deals permission
+    const viewAllRes = await pool.query(
+      `SELECT EXISTS(
+        SELECT 1 FROM role_permissions rp
+        JOIN permissions p ON rp.permission_id = p.id
+        WHERE rp.role_id = $1 AND p.slug = 'view_all_deals'
+      ) OR EXISTS(
+        SELECT 1 FROM user_custom_permissions ucp
+        JOIN permissions p ON ucp.permission_id = p.id
+        WHERE ucp.user_id = $2 AND p.slug = 'view_all_deals' AND ucp.action = 'GRANT'
+      ) as has_permission`,
+      [req.user.role_id, req.user.id]
+    );
+    const canViewAll = req.user.is_super_admin || viewAllRes.rows[0].has_permission;
+
+    const { owner_id } = req.query;
+    let ownerFilter = '';
+
+    if (owner_id && owner_id !== 'all') {
+      const ownerIds = owner_id.split(',').map(id => id.trim());
+
+      // If filtering by specific owners, check if all IDs match current user or they have view_all
+      const onlySelf = ownerIds.every(id => String(id) === String(req.user.id));
+      if (!onlySelf && !canViewAll) {
+        // Force filter to own ID if trying to see others without permission
+        ownerFilter = `AND d.owner_id = $${paramIndex++}`;
+        params.push(req.user.id);
+      } else {
+        ownerFilter = `AND d.owner_id = ANY($${paramIndex++})`;
+        params.push(ownerIds);
+      }
+    } else if (owner_id === 'all') {
+      if (!canViewAll) {
+        // Cannot see all without permission, fallback to own
+        ownerFilter = `AND d.owner_id = $${paramIndex++}`;
+        params.push(req.user.id);
+      } else {
+        // Can see all, no owner filter needed
+        ownerFilter = '';
+      }
+    } else if (!owner_id) {
+      // Default to current user's deals if no owner_id filter is provided
+      ownerFilter = `AND d.owner_id = $${paramIndex++}`;
+      params.push(req.user.id);
     }
 
     const result = await pool.query(
       `SELECT 
         d.id, d.title, d.amount, d.currency, d.priority, d.status,
         d.expected_close_date, d.created_at, d.updated_at,
-        d.stage_id,
+        d.stage_id, d.owner_id,
         ps.name as stage_name,
         ps.position as stage_position,
         c.name as company_name,
@@ -205,9 +343,9 @@ const getDeals = async (req, res, next) => {
       LEFT JOIN companies c ON d.company_id = c.id
       LEFT JOIN contacts co ON d.contact_id = co.id
       LEFT JOIN users u ON d.owner_id = u.id
-      WHERE d.tenant_id = $1 ${pipelineFilter}
+      WHERE d.tenant_id = $1 ${pipelineFilter} ${ownerFilter}
       ORDER BY ps.position, d.created_at DESC`,
-      pipeline_id ? [tenant_id, pipeline_id] : [tenant_id]
+      params
     );
 
     // Group deals by stage
@@ -221,9 +359,11 @@ const getDeals = async (req, res, next) => {
         id: deal.id,
         title: deal.title,
         company: deal.company_name || 'No Company',
+        company_id: deal.company_id,
         amount: parseFloat(deal.amount) || 0,
         currency: deal.currency,
         owner: deal.owner_name || 'Unassigned',
+        owner_id: deal.owner_id,
         avatar: deal.owner_avatar || (deal.owner_name ? deal.owner_name.substring(0, 2).toUpperCase() : 'U'),
         dueDate: deal.expected_close_date || null,
         priority: deal.priority || 'medium',
@@ -285,13 +425,27 @@ const getDealById = async (req, res, next) => {
 const updateDeal = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { title, amount, priority, expected_close_date, contact_id, company_id } = req.body;
+    const { title, amount, priority, expected_close_date, contact_id, company_id, status, loss_reason, owner_id } = req.body;
     const { tenant_id, id: user_id } = req.user;
+
+    // Fetch old record first for audit and ownership check
+    const oldDealResult = await pool.query('SELECT * FROM deals WHERE id = $1 AND tenant_id = $2', [id, tenant_id]);
+    if (oldDealResult.rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Deal not found' });
+    }
+    const oldDeal = oldDealResult.rows[0];
 
     // Build dynamic update query
     const updates = [];
     const values = [];
     let paramCount = 1;
+
+    let tryingToAssign = false;
+    if (owner_id !== undefined && String(owner_id) !== String(oldDeal.owner_id)) {
+      tryingToAssign = true;
+      updates.push(`owner_id = $${paramCount++}`);
+      values.push(owner_id);
+    }
 
     if (title !== undefined) {
       updates.push(`title = $${paramCount++}`);
@@ -317,6 +471,20 @@ const updateDeal = async (req, res, next) => {
       updates.push(`company_id = $${paramCount++}`);
       values.push(company_id);
     }
+    if (status !== undefined) {
+      updates.push(`status = $${paramCount++}`);
+      values.push(status);
+
+      if (status === 'won') {
+        updates.push(`won_at = CURRENT_TIMESTAMP`);
+      } else if (status === 'lost') {
+        updates.push(`lost_at = CURRENT_TIMESTAMP`);
+      }
+    }
+    if (loss_reason !== undefined) {
+      updates.push(`loss_reason = $${paramCount++}`);
+      values.push(loss_reason);
+    }
 
     if (updates.length === 0) {
       return res.status(400).json({ success: false, message: 'No fields to update' });
@@ -324,6 +492,52 @@ const updateDeal = async (req, res, next) => {
 
     updates.push(`updated_at = CURRENT_TIMESTAMP`);
     values.push(id, tenant_id);
+
+    // Ownership check: Only owner, admin, or user with edit permissions can update
+    const isSuperAdmin = req.user.is_super_admin;
+
+    // Check for permissions in DB
+    const permRes = await pool.query(
+      `SELECT p.slug FROM role_permissions rp
+       JOIN permissions p ON rp.permission_id = p.id
+       WHERE rp.role_id = $1 AND p.slug IN ('edit_all_deals', 'edit_deal', 'assign_all_deals', 'assign_deal')
+       UNION
+       SELECT p.slug FROM user_custom_permissions ucp
+       JOIN permissions p ON ucp.permission_id = p.id
+       WHERE ucp.user_id = $2 AND ucp.action = 'GRANT' AND p.slug IN ('edit_all_deals', 'edit_deal', 'assign_all_deals', 'assign_deal')`,
+      [req.user.role_id, user_id]
+    );
+
+    const userPerms = permRes.rows.map(r => r.slug);
+
+    // Also check if they are an Admin role (fallback)
+    const roleRes = await pool.query('SELECT name FROM roles WHERE id = $1', [req.user.role_id]);
+    const isAdmin = isSuperAdmin || (roleRes.rows.length > 0 && roleRes.rows[0].name === 'Admin');
+
+    const isOwner = oldDeal.owner_id === user_id;
+
+    // Determine if any fields other than owner_id or updated_at are being changed
+    const isUpdatingOtherFields = updates.some(u => !u.startsWith('owner_id') && !u.startsWith('updated_at'));
+
+    // 1. General Edit Check (Only if updating fields other than owner)
+    if (isUpdatingOtherFields) {
+      const canEditAll = isAdmin || userPerms.includes('edit_all_deals');
+      const canEditOwn = userPerms.includes('edit_deal');
+
+      if (!canEditAll && !(canEditOwn && isOwner)) {
+        return res.status(403).json({ success: false, message: 'Permission denied: You do not have permission to update this deal fields' });
+      }
+    }
+
+    // 2. Assign Specific Check (if owner_id is being changed)
+    if (tryingToAssign) {
+      const canAssignAll = isAdmin || userPerms.includes('assign_all_deals');
+      const canAssignOwn = userPerms.includes('assign_deal');
+
+      if (!canAssignAll && !(canAssignOwn && isOwner)) {
+        return res.status(403).json({ success: false, message: 'Permission denied: You do not have permission to reassign this deal' });
+      }
+    }
 
     const result = await pool.query(
       `UPDATE deals SET ${updates.join(', ')} 
@@ -342,7 +556,8 @@ const updateDeal = async (req, res, next) => {
       action: 'UPDATE',
       entity_table: 'deals',
       entity_id: id,
-      new_values: req.body,
+      old_values: oldDeal,
+      new_values: result.rows[0],
     });
 
     return res.json({
@@ -361,14 +576,50 @@ const deleteDeal = async (req, res, next) => {
     const { id } = req.params;
     const { tenant_id, id: user_id } = req.user;
 
-    const result = await pool.query(
-      'DELETE FROM deals WHERE id = $1 AND tenant_id = $2 RETURNING title',
+    const oldDeal = await pool.query(
+      'SELECT * FROM deals WHERE id = $1 AND tenant_id = $2',
       [id, tenant_id]
     );
 
-    if (result.rows.length === 0) {
+    if (oldDeal.rows.length === 0) {
       return res.status(404).json({ success: false, message: 'Deal not found' });
     }
+
+    const deal = oldDeal.rows[0];
+
+    // Ownership check: Only owner, admin, or user with delete permissions can delete
+    const isSuperAdmin = req.user.is_super_admin;
+
+    // Check for permissions in DB
+    const permRes = await pool.query(
+      `SELECT p.slug FROM role_permissions rp
+       JOIN permissions p ON rp.permission_id = p.id
+       WHERE rp.role_id = $1 AND p.slug IN ('delete_all_deals', 'delete_deal')
+       UNION
+       SELECT p.slug FROM user_custom_permissions ucp
+       JOIN permissions p ON ucp.permission_id = p.id
+       WHERE ucp.user_id = $2 AND ucp.action = 'GRANT' AND p.slug IN ('delete_all_deals', 'delete_deal')`,
+      [req.user.role_id, user_id]
+    );
+
+    const userPerms = permRes.rows.map(r => r.slug);
+    const canDeleteAll = isSuperAdmin || userPerms.includes('delete_all_deals');
+    const canDeleteOwn = userPerms.includes('delete_deal');
+
+    // Also check if they are an Admin role (fallback)
+    const roleRes = await pool.query('SELECT name FROM roles WHERE id = $1', [req.user.role_id]);
+    const isAdmin = isSuperAdmin || (roleRes.rows.length > 0 && roleRes.rows[0].name === 'Admin');
+
+    const isOwner = deal.owner_id === user_id;
+
+    if (!isAdmin && !canDeleteAll && !(canDeleteOwn && isOwner)) {
+      return res.status(403).json({ success: false, message: 'Permission denied: You do not have permission to delete this deal' });
+    }
+
+    await pool.query(
+      'DELETE FROM deals WHERE id = $1 AND tenant_id = $2',
+      [id, tenant_id]
+    );
 
     await auditLogger({
       tenant_id,
@@ -376,7 +627,7 @@ const deleteDeal = async (req, res, next) => {
       action: 'DELETE',
       entity_table: 'deals',
       entity_id: id,
-      old_values: { title: result.rows[0].title },
+      old_values: deal,
     });
 
     return res.json({
@@ -402,7 +653,7 @@ const getPipelines = async (req, res, next) => {
     );
 
     const stagesResult = await pool.query(
-      `SELECT id, pipeline_id, name, win_probability, position
+      `SELECT id, pipeline_id, name, win_probability, position, stage_category
        FROM pipeline_stages
        WHERE tenant_id = $1
        ORDER BY pipeline_id, position ASC`,
@@ -419,6 +670,7 @@ const getPipelines = async (req, res, next) => {
           name: stage.name,
           position: stage.position,
           winProbability: stage.win_probability,
+          category: stage.stage_category,
         })),
     }));
 
@@ -527,7 +779,7 @@ const updatePipeline = async (req, res, next) => {
 const createPipelineStage = async (req, res, next) => {
   try {
     const { pipelineId } = req.params;
-    const { name, position, win_probability } = req.body;
+    const { name, position, win_probability, stage_category } = req.body;
     const { tenant_id, id: user_id } = req.user;
 
     // Get max position if not provided
@@ -541,10 +793,10 @@ const createPipelineStage = async (req, res, next) => {
     }
 
     const result = await pool.query(
-      `INSERT INTO pipeline_stages (tenant_id, pipeline_id, name, position, win_probability)
-       VALUES ($1, $2, $3, $4, $5)
+      `INSERT INTO pipeline_stages (tenant_id, pipeline_id, name, position, win_probability, stage_category)
+       VALUES ($1, $2, $3, $4, $5, $6)
        RETURNING *`,
-      [tenant_id, pipelineId, name, stagePosition, win_probability || 0]
+      [tenant_id, pipelineId, name, stagePosition, win_probability || 0, stage_category || 'Open']
     );
 
     await auditLogger({
@@ -570,7 +822,7 @@ const createPipelineStage = async (req, res, next) => {
 const updatePipelineStage = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { name, position, win_probability } = req.body;
+    const { name, position, win_probability, stage_category } = req.body;
     const { tenant_id, id: user_id } = req.user;
 
     // Build dynamic update query
@@ -589,6 +841,10 @@ const updatePipelineStage = async (req, res, next) => {
     if (win_probability !== undefined) {
       updates.push(`win_probability = $${paramCount++}`);
       values.push(win_probability);
+    }
+    if (stage_category !== undefined) {
+      updates.push(`stage_category = $${paramCount++}`);
+      values.push(stage_category);
     }
 
     if (updates.length === 0) {
@@ -674,6 +930,29 @@ const deletePipelineStage = async (req, res, next) => {
   }
 };
 
+// ========== GET AVAILABLE OWNERS (FOR FILTERS) ==========
+const getAvailableOwners = async (req, res, next) => {
+  try {
+    const { tenant_id } = req.user;
+
+    // Fetch all active users in the tenant
+    const result = await pool.query(
+      `SELECT id, first_name, last_name, email, avatar 
+       FROM users 
+       WHERE tenant_id = $1 AND is_active = TRUE
+       ORDER BY first_name ASC`,
+      [tenant_id]
+    );
+
+    return res.json({
+      success: true,
+      data: result.rows,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 // ========== EXPORTS ==========
 module.exports = {
   setSalesGoal,
@@ -690,4 +969,5 @@ module.exports = {
   createPipelineStage,
   updatePipelineStage,
   deletePipelineStage,
+  getAvailableOwners,
 };

@@ -25,6 +25,26 @@ export function Header({ currentView, isCollapsed, onToggle, isMobileMenuOpen, o
       "public-apis": "Public APIs",
       "scoring-rules": "Scoring Rules",
       "lead-statuses": "Lead Statuses",
+      "lead-source-performance": "Lead Source Performance",
+      "lead-funnel-tracking": "Lead Funnel Tracking",
+      "lead-conversion-ratio": "Conversion Ratio",
+      "lead-aging": "Lead Aging",
+      "operational-dashboard": "Operational Dashboard",
+      "mql-sql-qualification": "MQL / SQL Qualification",
+      "team-agent-performance": "Team / Agent Performance",
+      "audit-logs": "Audit Logs",
+      "revenue-tracking": "Revenue Tracking",
+      "company-portfolio": "Company Portfolio",
+      "company-aging": "Company Aging",
+      "deal-funnel-tracking": "Deal Funnel Tracking",
+      "settings": "Settings",
+      "marketing": "Marketing",
+      "workflows": "Workflows",
+      "tickets": "Tickets",
+      "audit": "Audit Logs",
+      "report-deals": "Deal Reports",
+      "report-tasks": "Task Reports",
+      "report-sales": "Sales Performance"
     }
     return titles[currentView] || "CRM"
   }

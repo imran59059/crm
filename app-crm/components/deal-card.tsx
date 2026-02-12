@@ -1,17 +1,98 @@
 "use client"
 
-import type { Deal } from "./kanban-board"
+import type { Deal } from "@/lib/api/deals"
 import { cn } from "@/lib/utils"
-import { GripVertical, ChevronRight } from "lucide-react"
+import { GripVertical, ChevronRight, Lock, UserPlus, MoreVertical, Pencil, Trash2 } from "lucide-react"
+import type { User } from "@/lib/types/users"
+import type { Company } from "@/lib/types/companies"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { useAuthStore } from "@/lib/store/auth-store"
+import { useState, useEffect } from "react"
+import { Input } from "@/components/ui/input"
+import { Button } from "@/components/ui/button"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from "@/components/ui/select"
+import { toast } from "sonner"
+import { dealsApi } from "@/lib/api/deals"
 
 interface DealCardProps {
   deal: Deal
   stageId: string
+  isEditable: boolean
+  availableUsers?: User[]
+  availableCompanies?: Company[]
   onDragStart: (deal: Deal, stage: string) => void
   onDealClick: (deal: Deal) => void
+  onAssign?: (dealId: string, userId: string) => void
+  onEdit?: (deal: Deal) => void
+  onDelete?: (deal: Deal) => void
+  onUpdate?: () => void
 }
 
-export function DealCard({ deal, stageId, onDragStart, onDealClick }: DealCardProps) {
+export function DealCard({
+  deal,
+  stageId,
+  isEditable,
+  availableUsers = [],
+  availableCompanies = [],
+  onDragStart,
+  onDealClick,
+  onAssign,
+  onEdit,
+  onDelete,
+  onUpdate
+}: DealCardProps) {
+  const { user } = useAuthStore()
+  const [isInlineEditing, setIsInlineEditing] = useState(false)
+  const [isSaving, setIsSaving] = useState(false)
+
+  // Helper to format date for HTML input (YYYY-MM-DD)
+  const formatDateForInput = (dateStr: string | null | undefined) => {
+    if (!dateStr) return ""
+    try {
+      const date = new Date(dateStr)
+      if (isNaN(date.getTime())) return ""
+      return date.toISOString().split('T')[0]
+    } catch (e) {
+      return ""
+    }
+  }
+
+  // Local form state for inline editing
+  const [formData, setFormData] = useState({
+    title: deal.title,
+    company_id: deal.company_id || "",
+    amount: deal.amount,
+    priority: deal.priority,
+    dueDate: formatDateForInput(deal.dueDate)
+  })
+
+  // Sync state when entering edit mode or when deal updates
+  useEffect(() => {
+    if (isInlineEditing) {
+      setFormData({
+        title: deal.title,
+        company_id: deal.company_id || "",
+        amount: deal.amount,
+        priority: deal.priority,
+        dueDate: formatDateForInput(deal.dueDate)
+      })
+    }
+  }, [isInlineEditing, deal])
+
   const getPriorityColor = (priority: string) => {
     const colors = {
       high: "bg-red-100 text-red-700",
@@ -21,24 +102,206 @@ export function DealCard({ deal, stageId, onDragStart, onDealClick }: DealCardPr
     return colors[priority as keyof typeof colors] || colors.low
   }
 
+  const isAdmin = !!(user?.role === 'Admin' || user?.is_super_admin)
+  const perms = user?.permissions || []
+
+  const canAssignAll = isAdmin || perms.includes('assign_all_deals')
+  const canAssignOwn = perms.includes('assign_deal')
+  const isOwner = String(deal.owner_id) === String(user?.id)
+  const canAssign = canAssignAll || (canAssignOwn && isOwner)
+
+  const canEditAll = isAdmin || perms.includes('edit_all_deals')
+  const canEditOwn = perms.includes('edit_deal')
+  const canEdit = canEditAll || (canEditOwn && isOwner)
+
+  const canDeleteAll = isAdmin || perms.includes('delete_all_deals')
+  const canDeleteOwn = perms.includes('delete_deal')
+  const canDelete = canDeleteAll || (canDeleteOwn && isOwner)
+
+  const handleInlineSave = async (e: React.MouseEvent) => {
+    e.stopPropagation()
+    setIsSaving(true)
+    try {
+      const response = await dealsApi.update(deal.id, {
+        title: formData.title,
+        company_id: formData.company_id,
+        amount: Number(formData.amount),
+        priority: formData.priority as any,
+        expected_close_date: formData.dueDate
+      })
+
+      if (response.success) {
+        toast.success("Deal updated successfully")
+        setIsInlineEditing(false)
+        onUpdate?.()
+      } else {
+        toast.error("Failed to update deal")
+      }
+    } catch (error) {
+      console.error(error)
+      toast.error("An error occurred")
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  const handleCancelInline = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    setFormData({
+      title: deal.title,
+      company_id: deal.company_id || "",
+      amount: deal.amount,
+      priority: deal.priority,
+      dueDate: formatDateForInput(deal.dueDate)
+    })
+    setIsInlineEditing(false)
+  }
+
+  if (isInlineEditing) {
+    return (
+      <div
+        className="bg-card border-2 border-primary rounded-lg p-3 shadow-lg space-y-3"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="space-y-1">
+          <label className="text-[10px] uppercase font-bold text-muted-foreground ml-1">Title</label>
+          <Input
+            value={formData.title}
+            onChange={(e) => setFormData(prev => ({ ...prev, title: e.target.value }))}
+            className="h-8 text-sm"
+          />
+        </div>
+
+        <div className="space-y-1">
+          <label className="text-[10px] uppercase font-bold text-muted-foreground ml-1">Company</label>
+          <Select
+            value={formData.company_id}
+            onValueChange={(val) => setFormData(prev => ({ ...prev, company_id: val }))}
+          >
+            <SelectTrigger className="h-8 text-xs w-full">
+              <SelectValue placeholder="Select Company" />
+            </SelectTrigger>
+            <SelectContent>
+              {availableCompanies.map((c) => (
+                <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          <div className="space-y-1">
+            <label className="text-[10px] uppercase font-bold text-muted-foreground ml-1">Amount ($)</label>
+            <Input
+              type="number"
+              value={formData.amount}
+              onChange={(e) => setFormData(prev => ({ ...prev, amount: Number(e.target.value) }))}
+              className="h-8 text-sm px-2"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-[10px] uppercase font-bold text-muted-foreground ml-1">Priority</label>
+            <Select
+              value={formData.priority}
+              onValueChange={(val: any) => setFormData(prev => ({ ...prev, priority: val }))}
+            >
+              <SelectTrigger className="h-8 text-xs w-full">
+                <SelectValue placeholder="Priority" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="low">Low</SelectItem>
+                <SelectItem value="medium">Medium</SelectItem>
+                <SelectItem value="high">High</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <label className="text-[10px] uppercase font-bold text-muted-foreground ml-1">Due Date</label>
+          <Input
+            type="date"
+            value={formData.dueDate}
+            onChange={(e) => setFormData(prev => ({ ...prev, dueDate: e.target.value }))}
+            className="h-8 text-xs"
+          />
+        </div>
+
+        <div className="flex gap-2 pt-1 border-t border-border mt-2">
+          <Button
+            variant="default"
+            size="sm"
+            className="flex-1 h-8 text-xs"
+            onClick={handleInlineSave}
+            disabled={isSaving}
+          >
+            {isSaving ? "Saving..." : "Save"}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="flex-1 h-8 text-xs"
+            onClick={handleCancelInline}
+            disabled={isSaving}
+          >
+            Cancel
+          </Button>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div
-      draggable
-      onDragStart={() => onDragStart(deal, stageId)}
-      className="group bg-card border border-border rounded-lg p-4 cursor-grab active:cursor-grabbing hover:shadow-md hover:border-primary/50 transition-all"
+      draggable={isEditable}
+      onDragStart={() => isEditable && onDragStart(deal, stageId)}
+      className={cn(
+        "group bg-card border border-border rounded-lg p-4 transition-all relative",
+        isEditable ? "cursor-grab active:cursor-grabbing hover:shadow-md hover:border-primary/50" : "opacity-95 cursor-default",
+        !isEditable && "bg-muted/30"
+      )}
     >
-      {/* Header with drag handle */}
+      {/* Header with drag handle and actions */}
       <div className="flex items-start justify-between gap-2 mb-3">
-        <div className="flex-1">
-          <h4 className="font-medium text-foreground text-sm group-hover:text-primary transition-colors line-clamp-2">
+        <div className="flex-1" onClick={() => onDealClick(deal)}>
+          <h4 className="font-medium text-foreground text-sm group-hover:text-primary transition-colors line-clamp-2 cursor-pointer">
             {deal.title}
           </h4>
           <p className="text-xs text-muted-foreground mt-1">{deal.company}</p>
         </div>
-        <GripVertical
-          size={16}
-          className="text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity"
-        />
+
+        <div className="flex items-center gap-1">
+          {(canEdit || canDelete) && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button className="p-1 hover:bg-muted rounded-md transition-colors opacity-0 group-hover:opacity-100">
+                  <MoreVertical size={14} className="text-muted-foreground" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-40">
+                {canEdit && (
+                  <DropdownMenuItem onClick={() => setIsInlineEditing(true)} className="gap-2">
+                    <Pencil size={14} />
+                    <span>Inline Edit</span>
+                  </DropdownMenuItem>
+                )}
+                {canDelete && (
+                  <DropdownMenuItem
+                    onClick={() => onDelete?.(deal)}
+                    className="gap-2 text-destructive focus:text-destructive focus:bg-destructive/10"
+                  >
+                    <Trash2 size={14} />
+                    <span>Delete Deal</span>
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+
+          {!isEditable && !isAdmin && (
+            <Lock size={14} className="text-muted-foreground/50" />
+          )}
+        </div>
       </div>
 
       {/* Amount */}
@@ -49,12 +312,57 @@ export function DealCard({ deal, stageId, onDragStart, onDealClick }: DealCardPr
       {/* Meta Info */}
       <div className="space-y-2 mb-3">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="w-6 h-6 rounded-full bg-gradient-to-br from-blue-400 to-cyan-400 flex items-center justify-center text-xs font-bold text-white">
-              {deal.avatar}
-            </div>
-            <span className="text-xs text-muted-foreground">{deal.owner}</span>
-          </div>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <div
+                className={cn(
+                  "flex items-center gap-2 group/assign px-1 py-0.5 rounded-md transition-colors",
+                  canAssign ? "cursor-pointer hover:bg-muted" : "cursor-default"
+                )}
+              >
+                <div className="relative">
+                  <Avatar className="w-6 h-6 border border-border shadow-sm">
+                    {deal.avatar && deal.avatar.startsWith('http') ? (
+                      <AvatarImage src={deal.avatar} alt={deal.owner} />
+                    ) : null}
+                    <AvatarFallback className="bg-gradient-to-br from-blue-400 to-cyan-400 text-[10px] font-bold text-white uppercase">
+                      {deal.avatar?.substring(0, 2) || (deal.owner ? deal.owner.substring(0, 2) : 'U')}
+                    </AvatarFallback>
+                  </Avatar>
+                  {canAssign && (
+                    <div className="absolute -top-1 -right-1 bg-primary text-primary-foreground rounded-full p-0.5 opacity-0 group-hover/assign:opacity-100 transition-opacity">
+                      <UserPlus size={8} />
+                    </div>
+                  )}
+                </div>
+                <span className="text-xs text-muted-foreground group-hover/assign:text-foreground transition-colors max-w-[100px] truncate">
+                  {deal.owner}
+                </span>
+              </div>
+            </DropdownMenuTrigger>
+            {canAssign && (
+              <DropdownMenuContent align="start" className="w-48">
+                <DropdownMenuLabel className="text-xs">Reassign Deal</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {availableUsers.map((u) => (
+                  <DropdownMenuItem
+                    key={u.id}
+                    className="flex items-center gap-2 text-xs"
+                    onClick={() => onAssign?.(deal.id, u.id)}
+                    disabled={String(u.id) === String(deal.owner_id)}
+                  >
+                    <Avatar className="w-5 h-5">
+                      {u.avatar ? <AvatarImage src={u.avatar} /> : null}
+                      <AvatarFallback className="text-[8px] bg-muted uppercase">
+                        {u.first_name?.[0]}{u.last_name?.[0]}
+                      </AvatarFallback>
+                    </Avatar>
+                    <span className="truncate">{u.first_name} {u.last_name}</span>
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            )}
+          </DropdownMenu>
           <span className={cn("text-xs font-medium px-2 py-1 rounded", getPriorityColor(deal.priority))}>
             {deal.priority.charAt(0).toUpperCase() + deal.priority.slice(1)}
           </span>

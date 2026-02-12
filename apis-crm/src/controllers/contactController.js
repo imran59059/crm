@@ -57,6 +57,96 @@ exports.getContactLists = async (req, res, next) => {
   }
 };
 
+// Update contact list
+exports.updateContactList = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { name, description } = req.body;
+    const { tenant_id, id: user_id } = req.user;
+
+    const result = await pool.query(
+      `UPDATE contact_lists 
+       SET name = COALESCE($1, name), 
+           description = COALESCE($2, description)
+       WHERE id = $3 AND tenant_id = $4
+       RETURNING *`,
+      [name, description, id, tenant_id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Contact list not found',
+      });
+    }
+
+    await auditLogger({
+      tenant_id,
+      user_id,
+      action: 'UPDATE',
+      entity_table: 'contact_lists',
+      entity_id: id,
+      new_values: { name, description },
+    });
+
+    return res.json({
+      success: true,
+      message: 'Contact list updated successfully',
+      data: result.rows[0],
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Delete contact list
+exports.deleteContactList = async (req, res, next) => {
+  const client = await pool.connect();
+  try {
+    const { id } = req.params;
+    const { tenant_id, id: user_id } = req.user;
+
+    await client.query('BEGIN');
+
+    // Remove members first (if not cascading)
+    await client.query('DELETE FROM contact_list_members WHERE list_id = $1', [id]);
+
+    const result = await client.query(
+      `DELETE FROM contact_lists WHERE id = $1 AND tenant_id = $2 RETURNING *`,
+      [id, tenant_id]
+    );
+
+    if (result.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({
+        success: false,
+        message: 'Contact list not found',
+      });
+    }
+
+    await client.query('COMMIT');
+
+    await auditLogger({
+      tenant_id,
+      user_id,
+      action: 'DELETE',
+      entity_table: 'contact_lists',
+      entity_id: id,
+      old_values: result.rows[0],
+    });
+
+    return res.json({
+      success: true,
+      message: 'Contact list deleted successfully',
+    });
+  } catch (error) {
+    await client.query('ROLLBACK');
+    next(error);
+  } finally {
+    client.release();
+  }
+};
+
 // Get Contact Stats
 exports.getContactStats = async (req, res, next) => {
   try {
@@ -239,7 +329,7 @@ exports.createContact = async (req, res, next) => {
       action: 'CREATE',
       entity_table: 'contacts',
       entity_id: contact.id,
-      new_values: { first_name, last_name, email },
+      new_values: contact,
     });
 
     return res.status(201).json({
@@ -254,6 +344,7 @@ exports.createContact = async (req, res, next) => {
 
 // Update contact
 exports.updateContact = async (req, res, next) => {
+  const client = await pool.connect();
   try {
     const { tenant_id, id: user_id } = req.user;
     const { id } = req.params;
@@ -264,41 +355,118 @@ exports.updateContact = async (req, res, next) => {
       phone,
       position,
       company_id,
-      is_vip
+      is_vip,
+      list_ids,
     } = req.body;
 
-    const result = await pool.query(
-      `UPDATE contacts 
-       SET first_name = $1, last_name = $2, email = $3, phone = $4,
-           position = $5, company_id = $6, is_vip = $7, updated_at = CURRENT_TIMESTAMP
-       WHERE id = $8 AND tenant_id = $9
-       RETURNING *`,
-      [first_name, last_name, email, phone, position, company_id, is_vip, id, tenant_id]
-    );
+    await client.query('BEGIN');
 
-    if (result.rows.length === 0) {
-      return res.status(404).json({
-        success: false,
-        message: 'Contact not found',
-      });
+    // Build dynamic update query for the contact record
+    const updates = [];
+    const queryParams = [];
+    let paramIndex = 1;
+
+    const fields = {
+      first_name,
+      last_name,
+      email,
+      phone,
+      position,
+      company_id,
+      is_vip,
+    };
+
+    for (const [key, value] of Object.entries(fields)) {
+      if (value !== undefined) {
+        updates.push(`${key} = $${paramIndex}`);
+        queryParams.push(value);
+        paramIndex++;
+      }
     }
 
-    await auditLogger({
-      tenant_id,
-      user_id,
-      action: 'UPDATE',
-      entity_table: 'contacts',
-      entity_id: id,
-      new_values: { first_name, last_name, email },
-    });
+    if (updates.length > 0) {
+      queryParams.push(id, tenant_id);
 
-    return res.json({
-      success: true,
-      message: 'Contact updated successfully',
-      data: result.rows[0],
-    });
+      // Fetch old values for audit
+      const oldContact = await client.query('SELECT * FROM contacts WHERE id = $1', [id]);
+
+      const query = `
+        UPDATE contacts 
+        SET ${updates.join(', ')}, updated_at = CURRENT_TIMESTAMP
+        WHERE id = $${paramIndex} AND tenant_id = $${paramIndex + 1}
+        RETURNING *`;
+
+      const result = await client.query(query, queryParams);
+      if (result.rows.length === 0) {
+        await client.query('ROLLBACK');
+        return res.status(404).json({
+          success: false,
+          message: 'Contact not found',
+        });
+      }
+
+      const updatedRecord = result.rows[0];
+
+      // Sync lists if provided
+      if (list_ids !== undefined) {
+        // Remove existing list assignments
+        await client.query('DELETE FROM contact_list_members WHERE contact_id = $1', [id]);
+
+        // Add new ones
+        if (Array.isArray(list_ids) && list_ids.length > 0) {
+          for (const list_id of list_ids) {
+            await client.query(
+              `INSERT INTO contact_list_members (list_id, contact_id) VALUES ($1, $2)`,
+              [list_id, id]
+            );
+          }
+        }
+      }
+
+      await client.query('COMMIT');
+
+      await auditLogger({
+        tenant_id,
+        user_id,
+        action: 'UPDATE',
+        entity_table: 'contacts',
+        entity_id: id,
+        old_values: oldContact.rows[0],
+        new_values: updatedRecord,
+      });
+
+      // Fetch the updated contact with lists
+      const updatedContact = await client.query(
+        `SELECT 
+          c.*, 
+          comp.name as company_name,
+          comp.id as company_id,
+          u.first_name || ' ' || u.last_name as owner_name,
+          COALESCE(
+            (SELECT array_agg(list_id) FROM contact_list_members WHERE contact_id = c.id),
+            ARRAY[]::uuid[]
+          ) as list_ids
+        FROM contacts c
+        LEFT JOIN companies comp ON c.company_id = comp.id
+        LEFT JOIN users u ON c.owner_id = u.id
+        WHERE c.id = $1`,
+        [id]
+      );
+
+      return res.json({
+        success: true,
+        message: 'Contact updated successfully',
+        data: updatedContact.rows[0],
+      });
+    } else {
+      await client.query('COMMIT');
+      return res.json({ success: true, message: 'No changes provided' });
+    }
   } catch (error) {
+    await client.query('ROLLBACK');
     next(error);
+  } finally {
+    client.release();
   }
 };
 

@@ -13,20 +13,20 @@ export const metadata: Metadata = {
   icons: {
     icon: [
       {
-        url: '/crm-favicon.jpg',
+        url: '/images/vitwo-logo.png',
         media: '(prefers-color-scheme: light)',
       },
       {
-        url: '/crm-favicon.jpg',
+        url: '/images/vitwo-logo.png',
         media: '(prefers-color-scheme: dark)',
       },
       {
-        url: '/crm-favicon.jpg',
+        url: '/images/vitwo-logo.png',
         sizes: '64x64',
-        type: 'image/jpeg',
+        type: 'image/vitwo-logo.png',
       },
     ],
-    apple: '/crm-favicon.jpg',
+    apple: '/images/vitwo-logo.png',
   },
 }
 

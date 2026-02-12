@@ -44,6 +44,7 @@ export interface UpdateContactInput {
     position?: string
     company_id?: string
     is_vip?: boolean
+    list_ids?: string[]
 }
 
 export interface CreateContactListInput {
