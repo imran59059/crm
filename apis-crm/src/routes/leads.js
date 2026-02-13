@@ -15,6 +15,9 @@ router.use(setTenantContext);
 // Get all leads
 router.get('/', rbacMiddleware('view_leads'), leadController.getLeads);
 
+// Export leads (Needs to be above :id)
+router.get('/export', rbacMiddleware('export_leads'), leadController.exportLeads);
+
 // Get single lead by ID
 router.get('/:id', rbacMiddleware('view_leads'), leadController.getLeadById);
 
@@ -35,5 +38,8 @@ router.patch('/bulk-status', rbacMiddleware('edit_lead'), leadController.bulkUpd
 
 // Bulk delete leads
 router.post('/bulk-delete', rbacMiddleware('delete_lead'), leadController.bulkDeleteLeads);
+
+// Export leads
+router.get('/export', rbacMiddleware('export_leads'), leadController.exportLeads);
 
 module.exports = router;

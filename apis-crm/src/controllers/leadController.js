@@ -211,6 +211,20 @@ const createPublicLead = async (req, res, next) => {
         );
 
         if (tenantCheck.rows.length === 0) {
+            // Log security alert for invalid API key usage
+            await auditLogger({
+                tenant_id: null, // Unknown tenant context
+                user_id: null,   // Anonymous external request
+                action: 'API_SECURITY_ALERT',
+                entity_table: 'tenants',
+                entity_id: null,
+                new_values: {
+                    reason: 'Invalid Public API Key or Tenant ID',
+                    attempted_key: tenant_param,
+                    ip: req.ip,
+                    user_agent: req.headers['user-agent']
+                }
+            });
             return res.status(404).json({ success: false, message: 'Invalid API Key or Tenant ID' });
         }
         tenant_id = tenantCheck.rows[0].id;
@@ -505,7 +519,8 @@ const bulkImportLeads = async (req, res, next) => {
             entity_table: 'leads',
             new_values: {
                 count: importedIds.length,
-                skipped: skippedLeads.length
+                skipped_count: skippedLeads.length,
+                skipped_details: skippedLeads // Log reasons for audit
             }
         });
 
@@ -521,6 +536,53 @@ const bulkImportLeads = async (req, res, next) => {
         next(error);
     } finally {
         client.release();
+    }
+};
+
+/**
+ * Lead Export
+ */
+const exportLeads = async (req, res, next) => {
+    try {
+        const { tenant_id, id: user_id } = req.user;
+        const { format = 'json', status, source } = req.query;
+
+        // Fetch leads for export
+        let query = `SELECT * FROM leads WHERE tenant_id = $1 AND deleted_at IS NULL`;
+        const params = [tenant_id];
+        let paramIndex = 2;
+
+        if (status) {
+            query += ` AND status = $${paramIndex++}`;
+            params.push(status);
+        }
+        if (source) {
+            query += ` AND source = $${paramIndex++}`;
+            params.push(source);
+        }
+
+        const result = await pool.query(query, params);
+
+        // Log EXPORT action (Security Sensitive)
+        await auditLogger({
+            tenant_id,
+            user_id,
+            action: 'EXPORT',
+            entity_table: 'leads',
+            new_values: {
+                format,
+                record_count: result.rows.length,
+                filters: { status, source }
+            }
+        });
+
+        res.json({
+            success: true,
+            count: result.rows.length,
+            data: result.rows
+        });
+    } catch (error) {
+        next(error);
     }
 };
 
@@ -647,5 +709,6 @@ module.exports = {
     convertLead,
     bulkImportLeads,
     bulkUpdateLeadsStatus,
-    bulkDeleteLeads
+    bulkDeleteLeads,
+    exportLeads
 };

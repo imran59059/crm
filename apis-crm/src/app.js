@@ -5,6 +5,7 @@ const { errorHandler } = require('./utils/errorHandler');
 
 // Import Routes
 const systemRoutes = require('./routes/system');
+const emailTraceRoutes = require('./routes/emailTrace');
 const authRoutes = require('./routes/auth');
 const configRoutes = require('./routes/config');
 const userRoutes = require('./routes/users');
@@ -51,6 +52,7 @@ app.get('/health', (req, res) => {
 
 // API Routes
 app.use('/api/system', systemRoutes);
+app.use('/api/email', emailTraceRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/config', configRoutes);
 app.use('/api/users', userRoutes);

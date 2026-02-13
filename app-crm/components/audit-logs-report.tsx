@@ -47,7 +47,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 // Config types and data
 const savedViews = ["Default View", "Status Changes Only", "Ownership Changes", "Today's Activity", "My Actions"]
 const users = ["All Users", "Sarah Johnson", "John Smith", "Mike Chen", "Emily Davis", "Alex Wilson"]
-const actionTypes = ["All Actions", "Create", "Update", "Delete", "Convert", "Restore"]
+const actionTypes = ["All Actions", "Create", "Update", "Delete", "Convert", "Restore", "Export", "Bulk Delete", "API Security"]
 const dateRanges = ["Today", "Yesterday", "Last 7 Days", "Last 30 Days", "This Month", "Custom"]
 
 const actionTypeConfig: Record<string, any> = {
@@ -56,6 +56,10 @@ const actionTypeConfig: Record<string, any> = {
   DELETE: { label: "Delete", icon: X, color: "text-red-600", bg: "bg-red-50", border: "border-red-200" },
   CONVERT: { label: "Convert", icon: History, color: "text-purple-600", bg: "bg-purple-50", border: "border-purple-200" },
   RESTORE: { label: "Restore", icon: RefreshCw, color: "text-indigo-600", bg: "bg-indigo-50", border: "border-indigo-200" },
+  EXPORT: { label: "Export", icon: Download, color: "text-amber-600", bg: "bg-amber-50", border: "border-amber-200" },
+  BULK_DELETE: { label: "Bulk Delete", icon: X, color: "text-rose-600", bg: "bg-rose-50", border: "border-rose-200" },
+  API_SECURITY_ALERT: { label: "API Alert", icon: Shield, color: "text-red-700", bg: "bg-red-100", border: "border-red-300" },
+  ROTATE_API_KEY: { label: "API Key Rotate", icon: RefreshCw, color: "text-blue-700", bg: "bg-blue-100", border: "border-blue-300" },
 }
 
 const entityTypeConfig: Record<string, any> = {
@@ -73,6 +77,7 @@ const entityTypeConfig: Record<string, any> = {
   pipelines: { label: "Pipeline", icon: Layout, color: "text-blue-500" },
   pipeline_stages: { label: "Stage", icon: Layout, color: "text-violet-500" },
   tags: { label: "Tag", icon: Tag, color: "text-slate-500" },
+  tenants: { label: "System/Tenant", icon: Shield, color: "text-slate-700" },
 }
 
 // Helper to get item from entity_table
@@ -156,6 +161,18 @@ export function AuditLogsReport() {
     if (changes.length === 0) {
       if (entry.action === 'CREATE') return <span className="text-[10px] font-bold text-emerald-600 uppercase bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100">Record Created</span>
       if (entry.action === 'DELETE') return <span className="text-[10px] font-bold text-red-600 uppercase bg-red-50 px-2 py-0.5 rounded border border-red-100">Record Deleted</span>
+      if (entry.action === 'EXPORT') {
+        const vals = entry.new_values || {}
+        return <span className="text-[10px] font-bold text-amber-600 uppercase bg-amber-50 px-2 py-0.5 rounded border border-amber-100">
+          Exported {vals.record_count || 0} Records ({vals.format || 'JSON'})
+        </span>
+      }
+      if (entry.action === 'BULK_DELETE') {
+        const vals = entry.new_values || {}
+        return <span className="text-[10px] font-bold text-rose-600 uppercase bg-rose-50 px-2 py-0.5 rounded border border-rose-100">
+          Bulk Deleted {vals.count || 0} Records
+        </span>
+      }
       return <span className="text-slate-400 text-xs italic">No relevant data changes</span>
     }
 

@@ -11,5 +11,7 @@ router.use(setTenantContext);
 
 // STEP 7: Add Product
 router.post('/products', rbacMiddleware('manage_users'), validate(addProductSchema), inventoryController.addProduct);
+router.put('/products/:id', rbacMiddleware('manage_users'), inventoryController.updateProduct);
+router.delete('/products/:id', rbacMiddleware('manage_users'), inventoryController.deleteProduct);
 
 module.exports = router;

@@ -22,5 +22,6 @@ router.post('/custom-fields', rbacMiddleware('manage_users'), validate(createCus
 // Public API Config
 router.get('/public-api', configController.getPublicApiConfig);
 router.post('/generate-public-api', configController.generatePublicApiKey);
+router.delete('/revoke-public-api', configController.revokePublicApiKey);
 
 module.exports = router;

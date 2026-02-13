@@ -505,3 +505,91 @@ exports.deleteContact = async (req, res, next) => {
     next(error);
   }
 };
+// Bulk delete contacts
+exports.bulkDeleteContacts = async (req, res, next) => {
+  try {
+    const { contact_ids } = req.body;
+    const { tenant_id, id: user_id } = req.user;
+
+    if (!Array.isArray(contact_ids) || contact_ids.length === 0) {
+      return res.status(400).json({ success: false, message: 'No contacts selected' });
+    }
+
+    // Fetch contacts before deletion for audit log
+    const contactsToDelete = await pool.query(
+      'SELECT * FROM contacts WHERE id = ANY($1) AND tenant_id = $2',
+      [contact_ids, tenant_id]
+    );
+
+    const result = await pool.query(
+      'DELETE FROM contacts WHERE id = ANY($1) AND tenant_id = $2 RETURNING id',
+      [contact_ids, tenant_id]
+    );
+
+    // Individual audit logs
+    for (const contact of contactsToDelete.rows) {
+      await auditLogger({
+        tenant_id,
+        user_id,
+        action: 'DELETE',
+        entity_table: 'contacts',
+        entity_id: contact.id,
+        old_values: contact,
+      });
+    }
+
+    // Bulk audit log
+    await auditLogger({
+      tenant_id,
+      user_id,
+      action: 'BULK_DELETE',
+      entity_table: 'contacts',
+      new_values: { count: result.rowCount, ids: contact_ids },
+    });
+
+    return res.json({
+      success: true,
+      message: `Successfully deleted ${result.rowCount} contacts`,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Export contacts
+exports.exportContacts = async (req, res, next) => {
+  try {
+    const { tenant_id, id: user_id } = req.user;
+    const { format = 'json', company_id } = req.query;
+
+    let query = 'SELECT * FROM contacts WHERE tenant_id = $1';
+    const params = [tenant_id];
+
+    if (company_id) {
+      query += ' AND company_id = $2';
+      params.push(company_id);
+    }
+
+    const result = await pool.query(query, params);
+
+    await auditLogger({
+      tenant_id,
+      user_id,
+      action: 'EXPORT',
+      entity_table: 'contacts',
+      new_values: {
+        format,
+        record_count: result.rows.length,
+        filters: { company_id }
+      },
+    });
+
+    return res.json({
+      success: true,
+      count: result.rows.length,
+      data: result.rows,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
