@@ -71,6 +71,7 @@ app.use('/api/scoring', scoringRoutes);
 app.use('/api/statuses', statusRoutes);
 app.use('/api/tasks', require('./routes/tasks'));
 app.use('/api/reports', require('./routes/reports'));
+app.use('/api/smtp', require('./routes/smtp'));
 app.use('/api/audit', auditRoutes);
 
 // 404 Handler
