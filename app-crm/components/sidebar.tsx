@@ -68,6 +68,9 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
   // Show CRM menu if user has any CRM view permissions
   const showCrmMenu = canViewContacts || canViewCompanies || canViewDeals || canViewLeads || isAdmin
 
+  // Show Marketing menu if user has marketing permissions
+  const showMarketingMenu = canViewCampaigns || isAdmin
+
   const getUserInitials = () => {
     if (user?.first_name && user?.last_name) {
       return `${user.first_name[0]}${user.last_name[0]}`.toUpperCase()
@@ -183,22 +186,46 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
           </div>
         )}
 
-        {/* Marketing */}
-        {canViewCampaigns && (
-          <button
-            onClick={() => handleNavClick("marketing")}
-            className={cn(
-              "w-full px-4 py-3 flex items-center gap-3 text-sm font-medium transition-colors mt-4",
-              activeView === "marketing"
-                ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                : "text-sidebar-foreground hover:bg-sidebar-accent/50",
-              isCollapsed && "justify-center px-0"
+        {/* Marketing Menu */}
+        {showMarketingMenu && (
+          <div className="px-2 mt-4">
+            <button
+              onClick={() => toggleMenu("marketing")}
+              className={cn(
+                "w-full px-2 py-3 flex items-center justify-between text-sm font-medium transition-colors",
+                "text-sidebar-foreground hover:bg-sidebar-accent/30",
+                isCollapsed && "justify-center px-0"
+              )}
+              title={isCollapsed ? "Marketing" : ""}
+            >
+              <div className="flex items-center gap-3">
+                <Send size={18} />
+                {!isCollapsed && "Marketing"}
+              </div>
+              {!isCollapsed && <ChevronDown size={16} className={cn("transition-transform", expandedMenu === "marketing" && "rotate-180")} />}
+            </button>
+
+            {expandedMenu === "marketing" && !isCollapsed && (
+              <div className="ml-2 space-y-1 mt-1">
+                <MenuItemSub
+                  label="SMTP Settings"
+                  active={activeView === "smtp"}
+                  onClick={() => handleNavClick("smtp")}
+                />
+                <MenuItemSub
+                  label="Email Sequences"
+                  active={activeView === "email-sequences"}
+                  onClick={() => handleNavClick("email-sequences")}
+                />
+                <MenuItemSub
+                  label="Campaigns"
+                  active={activeView === "campaigns"}
+                  onClick={() => handleNavClick("campaigns")}
+                />
+                {/* Future marketing modules can go here */}
+              </div>
             )}
-            title={isCollapsed ? "Marketing" : ""}
-          >
-            <Send size={18} />
-            {!isCollapsed && "Marketing"}
-          </button>
+          </div>
         )}
 
         {/* Workflows */}

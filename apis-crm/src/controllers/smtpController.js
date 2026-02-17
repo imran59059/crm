@@ -43,6 +43,29 @@ const createSmtpConfig = async (req, res, next) => {
             is_default
         } = req.body;
 
+        // Verify connection before saving
+        const transporter = nodemailer.createTransport({
+            host: smtp_host,
+            port: smtp_port,
+            secure: encryption === 'ssl' || smtp_port == 465,
+            auth: {
+                user: smtp_user,
+                pass: smtp_pass,
+            },
+            tls: {
+                rejectUnauthorized: false
+            }
+        });
+
+        try {
+            await transporter.verify();
+        } catch (verifyError) {
+            return res.status(400).json({
+                success: false,
+                message: 'Failed to verify SMTP credentials: ' + verifyError.message
+            });
+        }
+
         // If is_default is true, reset other defaults for this tenant
         if (is_default) {
             await pool.query(
@@ -152,6 +175,29 @@ const updateSmtpConfig = async (req, res, next) => {
         ];
 
         if (smtp_pass) {
+            // Verify new connection if password is being changed
+            const transporter = nodemailer.createTransport({
+                host: smtp_host || oldValues.smtp_host,
+                port: smtp_port || oldValues.smtp_port,
+                secure: (encryption || oldValues.encryption) === 'ssl' || (smtp_port || oldValues.smtp_port) == 465,
+                auth: {
+                    user: smtp_user || oldValues.smtp_user,
+                    pass: smtp_pass,
+                },
+                tls: {
+                    rejectUnauthorized: false
+                }
+            });
+
+            try {
+                await transporter.verify();
+            } catch (verifyError) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Failed to verify updated SMTP credentials: ' + verifyError.message
+                });
+            }
+
             query += `, smtp_pass = $${params.length + 1}`;
             params.push(encrypt(smtp_pass));
         }

@@ -39,6 +39,8 @@ export function Header({ currentView, isCollapsed, onToggle, isMobileMenuOpen, o
       "deal-funnel-tracking": "Deal Funnel Tracking",
       "settings": "Settings",
       "marketing": "Marketing",
+      "email-sequences": "Email Sequences",
+      "campaigns": "Campaigns",
       "workflows": "Workflows",
       "tickets": "Tickets",
       "audit": "Audit Logs",
