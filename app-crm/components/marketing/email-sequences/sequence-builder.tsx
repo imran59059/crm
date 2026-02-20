@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useRef } from "react"
+import { useState, useRef, useEffect } from "react"
 import {
   ArrowLeft,
   Plus,
@@ -40,6 +40,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { sequenceApi } from "@/lib/api/sequences"
+import { toast } from "sonner"
 
 interface Step {
   id: string
@@ -48,10 +50,14 @@ interface Step {
   body?: string
   delayDays?: number
   delayHours?: number
-  conditionType?: string
+  delayMinutes?: number
+  conditionType?: "opened" | "not_opened"
   conditionValue?: string
-  trueBranch?: string
-  falseBranch?: string
+  trueStepIndex?: number
+  falseStepIndex?: number
+  nextStepIndex?: number // NEW: specify next step or -1 for end
+  trueBranch?: string // frontend label
+  falseBranch?: string // frontend label
 }
 
 interface SequenceBuilderProps {
@@ -74,24 +80,22 @@ const defaultSteps: Step[] = [
     subject: "Quick intro from {{company}}",
     body: "Hi {{first_name}},\n\nI came across your profile and noticed you're heading up growth at {{company}}. We've been helping similar companies streamline their outbound process and I thought it'd be worth connecting.\n\nWould you be open to a quick 15-min call this week?\n\nBest,\nAlex",
   },
-  { id: "2", type: "delay", delayDays: 2, delayHours: 0 },
+  { id: "2", type: "delay", delayDays: 2, delayHours: 0, delayMinutes: 0 },
   {
     id: "3",
+    type: "condition",
+    conditionType: "opened",
+    trueStepIndex: 3,
+    falseStepIndex: 4
+  },
+  {
+    id: "4",
     type: "email",
     subject: "Re: Quick intro from {{company}}",
     body: "Hi {{first_name}},\n\nJust following up on my previous note. I understand things get busy.\n\nHere's a quick case study showing how we helped a team similar to yours increase qualified meetings by 3x: [link]\n\nWorth a look?\n\nBest,\nAlex",
   },
-  { id: "4", type: "delay", delayDays: 3, delayHours: 0 },
   {
     id: "5",
-    type: "condition",
-    conditionType: "opened",
-    conditionValue: "Step 1 or Step 3",
-    trueBranch: "Send personalized follow-up",
-    falseBranch: "Try different subject line",
-  },
-  {
-    id: "6",
     type: "email",
     subject: "Last try, {{first_name}}",
     body: "Hi {{first_name}},\n\nI'll keep this short - I don't want to be a bother. If outbound optimization isn't a priority right now, no worries at all.\n\nBut if it is, I'd love 15 minutes to show you what we're building.\n\nEither way, wishing you and the {{company}} team all the best.\n\nCheers,\nAlex",
@@ -102,10 +106,88 @@ export function SequenceBuilder({ sequenceId, onBack }: SequenceBuilderProps) {
   const [steps, setSteps] = useState<Step[]>(defaultSteps)
   const [selectedStepId, setSelectedStepId] = useState<string | null>("1")
   const [showPreview, setShowPreview] = useState(true)
-  const [sequenceName, setSequenceName] = useState(sequenceId ? "Inbound Lead Nurture" : "New Sequence")
+  const [sequenceName, setSequenceName] = useState(sequenceId ? "" : "New Sequence")
   const [editingName, setEditingName] = useState(false)
   const [settingsTab, setSettingsTab] = useState<"settings" | "analytics">("settings")
+  const [loading, setLoading] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [status, setStatus] = useState<"active" | "paused" | "draft">("draft")
   const editorRef = useRef<HTMLTextAreaElement>(null)
+
+  useEffect(() => {
+    if (sequenceId) {
+      fetchSequence()
+    }
+  }, [sequenceId])
+
+  const fetchSequence = async () => {
+    try {
+      setLoading(true)
+      const res = await sequenceApi.getById(sequenceId!)
+      if (res.success) {
+        const seq = res.data
+        setSequenceName(seq.name)
+        setStatus(seq.status)
+        const mappedSteps = seq.steps.map((s: any) => ({
+          id: s.id.toString(),
+          type: s.step_type,
+          subject: s.subject,
+          body: s.body,
+          delayDays: s.delay_days,
+          delayHours: s.delay_hours,
+          delayMinutes: s.delay_minutes,
+          conditionType: s.condition_type,
+          conditionValue: s.condition_value,
+          trueStepIndex: s.true_step_index,
+          falseStepIndex: s.false_step_index,
+          nextStepIndex: s.next_step_index
+        }))
+        setSteps(mappedSteps.length > 0 ? mappedSteps : defaultSteps)
+        if (mappedSteps.length > 0) setSelectedStepId(mappedSteps[0].id)
+      }
+    } catch (error) {
+      toast.error("Failed to load sequence")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleSave = async (activate = false) => {
+    try {
+      setSaving(true)
+      const payload = {
+        name: sequenceName,
+        status: activate ? "active" : status,
+        steps: steps.map((s, idx) => ({
+          step_type: s.type,
+          order_index: idx,
+          subject: s.subject,
+          body: s.body,
+          delay_days: s.delayDays || 0,
+          delay_hours: s.delayHours || 0,
+          delay_minutes: s.delayMinutes || 0,
+          condition_type: s.conditionType,
+          condition_value: s.conditionValue,
+          true_step_index: s.trueStepIndex,
+          false_step_index: s.falseStepIndex,
+          next_step_index: s.nextStepIndex
+        }))
+      }
+
+      const res = sequenceId
+        ? await sequenceApi.update(sequenceId, payload)
+        : await sequenceApi.create(payload)
+
+      if (res.success) {
+        toast.success(sequenceId ? "Sequence updated" : "Sequence created")
+        if (activate || !sequenceId) onBack()
+      }
+    } catch (error) {
+      toast.error("Failed to save sequence")
+    } finally {
+      setSaving(false)
+    }
+  }
 
   const selectedStep = steps.find((s) => s.id === selectedStepId)
 
@@ -201,13 +283,22 @@ export function SequenceBuilder({ sequenceId, onBack }: SequenceBuilderProps) {
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <button className="hidden sm:inline-flex items-center gap-2 rounded-lg border border-border bg-transparent px-3 py-2 text-sm font-medium text-foreground hover:bg-secondary transition-colors">
+          {loading && <span className="text-xs text-muted-foreground animate-pulse mr-2">Loading...</span>}
+          <button
+            onClick={() => handleSave(false)}
+            disabled={saving || loading}
+            className="hidden sm:inline-flex items-center gap-2 rounded-lg border border-border bg-transparent px-3 py-2 text-sm font-medium text-foreground hover:bg-secondary transition-colors disabled:opacity-50"
+          >
             <Save size={15} />
-            Save Draft
+            {saving ? "Saving..." : "Save Draft"}
           </button>
-          <button className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90 transition-colors">
+          <button
+            onClick={() => handleSave(true)}
+            disabled={saving || loading}
+            className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90 transition-colors disabled:opacity-50"
+          >
             <Play size={15} />
-            <span className="hidden sm:inline">Activate</span>
+            <span className="hidden sm:inline">{saving ? "Activating..." : "Activate"}</span>
           </button>
         </div>
       </div>
@@ -409,6 +500,31 @@ export function SequenceBuilder({ sequenceId, onBack }: SequenceBuilderProps) {
                       </div>
                     )}
                   </div>
+                  {/* Next Step Logic */}
+                  <div className="mt-8 pt-6 border-t border-border">
+                    <div className="flex items-center gap-2 mb-3">
+                      <div className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 text-primary">
+                        <Play size={12} />
+                      </div>
+                      <h4 className="text-sm font-semibold text-foreground">Next Action</h4>
+                    </div>
+                    <div className="max-w-xs">
+                      <select
+                        value={selectedStep.nextStepIndex ?? ""}
+                        onChange={(e) => updateStep(selectedStep.id, { nextStepIndex: e.target.value === "" ? undefined : Number(e.target.value) })}
+                        className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                      >
+                        <option value="">Then: Continue Linearly</option>
+                        <option value="-1">Then: End Sequence</option>
+                        {steps.map((s, idx) => (
+                          <option key={s.id} value={idx}>Then: Go to Step {idx + 1}</option>
+                        ))}
+                      </select>
+                      <p className="mt-1.5 text-[11px] text-muted-foreground">
+                        Define what happens after this email is sent.
+                      </p>
+                    </div>
+                  </div>
                 </div>
               )}
 
@@ -423,7 +539,7 @@ export function SequenceBuilder({ sequenceId, onBack }: SequenceBuilderProps) {
                       <p className="text-sm text-muted-foreground">Pause the sequence before the next step.</p>
                     </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-3 gap-4">
                     <div>
                       <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">Days</label>
                       <input
@@ -445,10 +561,36 @@ export function SequenceBuilder({ sequenceId, onBack }: SequenceBuilderProps) {
                         className="w-full rounded-lg border border-border bg-card px-4 py-2.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
                       />
                     </div>
+                    <div>
+                      <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">Minutes</label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={59}
+                        value={selectedStep.delayMinutes || 0}
+                        onChange={(e) => updateStep(selectedStep.id, { delayMinutes: Number.parseInt(e.target.value) || 0 })}
+                        className="w-full rounded-lg border border-border bg-card px-4 py-2.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                      />
+                    </div>
                   </div>
                   <p className="mt-3 text-xs text-muted-foreground">
-                    Contacts will wait {selectedStep.delayDays || 0} day{(selectedStep.delayDays || 0) !== 1 ? "s" : ""} and {selectedStep.delayHours || 0} hour{(selectedStep.delayHours || 0) !== 1 ? "s" : ""} before proceeding.
+                    Wait for {selectedStep.delayDays || 0}d {selectedStep.delayHours || 0}h {selectedStep.delayMinutes || 0}m before proceeding.
                   </p>
+
+                  <div className="mt-8 pt-6 border-t border-border">
+                    <label className="mb-2 block text-sm font-semibold text-foreground">After delay finishes...</label>
+                    <select
+                      value={selectedStep.nextStepIndex ?? ""}
+                      onChange={(e) => updateStep(selectedStep.id, { nextStepIndex: e.target.value === "" ? undefined : Number(e.target.value) })}
+                      className="w-full rounded-lg border border-border bg-card px-4 py-2.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                    >
+                      <option value="">Then: Continue Linearly</option>
+                      <option value="-1">Then: End Sequence</option>
+                      {steps.map((s, idx) => (
+                        <option key={s.id} value={idx}>Then: Go to Step {idx + 1}</option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
               )}
 
@@ -468,35 +610,41 @@ export function SequenceBuilder({ sequenceId, onBack }: SequenceBuilderProps) {
                       <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">If contact has...</label>
                       <select
                         value={selectedStep.conditionType || "opened"}
-                        onChange={(e) => updateStep(selectedStep.id, { conditionType: e.target.value })}
+                        onChange={(e) => updateStep(selectedStep.id, { conditionType: e.target.value as "opened" | "not_opened" })}
                         className="w-full rounded-lg border border-border bg-card px-4 py-2.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
                       >
-                        <option value="opened">Opened any email</option>
-                        <option value="clicked">Clicked a link</option>
-                        <option value="replied">Replied to email</option>
-                        <option value="not_opened">Not opened any email</option>
+                        <option value="opened">Opened</option>
+                        {/* <option value="clicked">Clicked a link</option>
+                        <option value="replied">Replied to email</option> */}
+                        <option value="not_opened">Not opened</option>
                       </select>
                     </div>
                     <div className="grid grid-cols-2 gap-4">
                       <div className="rounded-lg border-2 border-emerald-200 bg-emerald-50/50 p-3">
-                        <p className="mb-1 text-xs font-semibold text-emerald-700">Yes branch</p>
-                        <input
-                          type="text"
-                          value={selectedStep.trueBranch || ""}
-                          onChange={(e) => updateStep(selectedStep.id, { trueBranch: e.target.value })}
-                          placeholder="Action if true..."
-                          className="w-full rounded-md border border-emerald-200 bg-card px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-emerald-400"
-                        />
+                        <p className="mb-1 text-xs font-semibold text-emerald-700 uppercase tracking-wider">If True (Yes)</p>
+                        <select
+                          value={selectedStep.trueStepIndex ?? ""}
+                          onChange={(e) => updateStep(selectedStep.id, { trueStepIndex: e.target.value ? Number(e.target.value) : undefined })}
+                          className="w-full rounded-md border border-emerald-200 bg-card px-3 py-2 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-emerald-400"
+                        >
+                          <option value="">End Sequence</option>
+                          {steps.map((s, idx) => (
+                            <option key={s.id} value={idx}>Step {idx + 1}: {s.type.toUpperCase()}</option>
+                          ))}
+                        </select>
                       </div>
                       <div className="rounded-lg border-2 border-rose-200 bg-rose-50/50 p-3">
-                        <p className="mb-1 text-xs font-semibold text-rose-700">No branch</p>
-                        <input
-                          type="text"
-                          value={selectedStep.falseBranch || ""}
-                          onChange={(e) => updateStep(selectedStep.id, { falseBranch: e.target.value })}
-                          placeholder="Action if false..."
-                          className="w-full rounded-md border border-rose-200 bg-card px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-rose-400"
-                        />
+                        <p className="mb-1 text-xs font-semibold text-rose-700 uppercase tracking-wider">If False (No)</p>
+                        <select
+                          value={selectedStep.falseStepIndex ?? ""}
+                          onChange={(e) => updateStep(selectedStep.id, { falseStepIndex: e.target.value ? Number(e.target.value) : undefined })}
+                          className="w-full rounded-md border border-rose-200 bg-card px-3 py-2 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-rose-400"
+                        >
+                          <option value="">End Sequence</option>
+                          {steps.map((s, idx) => (
+                            <option key={s.id} value={idx}>Step {idx + 1}: {s.type.toUpperCase()}</option>
+                          ))}
+                        </select>
                       </div>
                     </div>
                   </div>

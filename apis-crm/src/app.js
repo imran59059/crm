@@ -21,6 +21,7 @@ const companyRoutes = require('./routes/companies');
 const scoringRoutes = require('./routes/scoring');
 const statusRoutes = require('./routes/statuses');
 const auditRoutes = require('./routes/audit');
+const bullBoardAdapter = require('./config/bullBoard');
 
 const app = express();
 
@@ -72,7 +73,11 @@ app.use('/api/statuses', statusRoutes);
 app.use('/api/tasks', require('./routes/tasks'));
 app.use('/api/reports', require('./routes/reports'));
 app.use('/api/smtp', require('./routes/smtp'));
+app.use('/api/sequences', require('./routes/sequences'));
 app.use('/api/audit', auditRoutes);
+
+// Monitoring - Bull-board
+app.use('/admin/queues', bullBoardAdapter.getRouter());
 
 // 404 Handler
 app.use((req, res) => {

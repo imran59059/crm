@@ -19,7 +19,7 @@ export function EmailSequences() {
   }
 
   if (view === "builder") {
-    return <SequenceBuilder sequenceId={activeSequenceId} onBack={backToList} />
+    return <SequenceBuilder key={activeSequenceId || "new"} sequenceId={activeSequenceId} onBack={backToList} />
   }
 
   return <SequencesList onOpenBuilder={openBuilder} />

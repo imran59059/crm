@@ -17,8 +17,10 @@ import {
   Pencil,
   Trash2,
   BarChart3,
+  Zap
 } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { EnrollmentModal } from "./enrollment-modal"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -27,105 +29,50 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 
-interface Sequence {
-  id: string
-  name: string
-  status: "active" | "paused" | "draft"
-  steps: number
-  enrolled: number
-  openRate: number
-  replyRate: number
-  lastEdited: string
-}
-
-const initialSequences: Sequence[] = [
-  {
-    id: "1",
-    name: "Inbound Lead Nurture",
-    status: "active",
-    steps: 5,
-    enrolled: 342,
-    openRate: 48.2,
-    replyRate: 12.5,
-    lastEdited: "2 hours ago",
-  },
-  {
-    id: "2",
-    name: "Enterprise Outbound Cadence",
-    status: "active",
-    steps: 7,
-    enrolled: 156,
-    openRate: 35.8,
-    replyRate: 8.3,
-    lastEdited: "1 day ago",
-  },
-  {
-    id: "3",
-    name: "Post-Demo Follow-up",
-    status: "paused",
-    steps: 3,
-    enrolled: 89,
-    openRate: 62.1,
-    replyRate: 22.4,
-    lastEdited: "3 days ago",
-  },
-  {
-    id: "4",
-    name: "Re-engagement Campaign",
-    status: "draft",
-    steps: 4,
-    enrolled: 0,
-    openRate: 0,
-    replyRate: 0,
-    lastEdited: "5 days ago",
-  },
-  {
-    id: "5",
-    name: "Trial Expiry Reminder",
-    status: "active",
-    steps: 3,
-    enrolled: 210,
-    openRate: 55.6,
-    replyRate: 18.9,
-    lastEdited: "1 week ago",
-  },
-  {
-    id: "6",
-    name: "Cold Outreach - SMB",
-    status: "paused",
-    steps: 6,
-    enrolled: 412,
-    openRate: 28.3,
-    replyRate: 5.1,
-    lastEdited: "2 weeks ago",
-  },
-]
+import { sequenceApi, Sequence } from "@/lib/api/sequences"
+import { useEffect } from "react"
+import { toast } from "sonner"
 
 interface SequencesListProps {
   onOpenBuilder: (sequenceId: string | null) => void
 }
 
 export function SequencesList({ onOpenBuilder }: SequencesListProps) {
-  const [sequences, setSequences] = useState<Sequence[]>(initialSequences)
+  const [sequences, setSequences] = useState<Sequence[]>([])
+  const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState("")
   const [statusFilter, setStatusFilter] = useState<string>("all")
-  const [sortField, setSortField] = useState<keyof Sequence>("lastEdited")
+  const [sortField, setSortField] = useState<keyof Sequence>("name")
   const [sortAsc, setSortAsc] = useState(false)
+
+  const fetchSequences = async () => {
+    try {
+      setLoading(true)
+      const response = await sequenceApi.getAll()
+      if (response.success) {
+        setSequences(response.data)
+      }
+    } catch (error) {
+      console.error("Failed to fetch sequences:", error)
+      toast.error("Failed to load sequences")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    fetchSequences()
+  }, [])
 
   const filtered = sequences
     .filter((s) => {
-      const matchSearch = s.name.toLowerCase().includes(search.toLowerCase())
+      const matchSearch = (s.name || "").toLowerCase().includes(search.toLowerCase())
       const matchStatus = statusFilter === "all" || s.status === statusFilter
       return matchSearch && matchStatus
     })
     .sort((a, b) => {
       if (sortField === "name") {
-        return sortAsc ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name)
-      }
-      if (sortField === "enrolled" || sortField === "openRate" || sortField === "replyRate" || sortField === "steps") {
-        return sortAsc
-          ? (a[sortField] as number) - (b[sortField] as number)
-          : (b[sortField] as number) - (a[sortField] as number)
+        return sortAsc ? (a.name || "").localeCompare(b.name || "") : (b.name || "").localeCompare(a.name || "")
       }
       return 0
     })
@@ -139,36 +86,60 @@ export function SequencesList({ onOpenBuilder }: SequencesListProps) {
     }
   }
 
-  const toggleStatus = (id: string) => {
-    setSequences((prev) =>
-      prev.map((s) => {
-        if (s.id === id) {
-          if (s.status === "active") return { ...s, status: "paused" as const }
-          if (s.status === "paused") return { ...s, status: "active" as const }
+  const toggleStatus = async (id: string, currentStatus: string) => {
+    try {
+      const newStatus = currentStatus === "active" ? "paused" : "active"
+      const seq = sequences.find(s => s.id === id)
+      if (!seq) return
+
+      // To update status, we need to pass current steps as well since backend replaces them
+      const fullSeqRes = await sequenceApi.getById(id)
+      if (fullSeqRes.success) {
+        const response = await sequenceApi.update(id, {
+          name: seq.name,
+          status: newStatus,
+          steps: fullSeqRes.data.steps
+        })
+        if (response.success) {
+          fetchSequences()
+          toast.success(`Sequence ${newStatus === "active" ? "activated" : "paused"}`)
         }
-        return s
-      }),
-    )
-  }
-
-  const cloneSequence = (id: string) => {
-    const original = sequences.find((s) => s.id === id)
-    if (!original) return
-    const clone: Sequence = {
-      ...original,
-      id: Date.now().toString(),
-      name: `${original.name} (Copy)`,
-      status: "draft",
-      enrolled: 0,
-      openRate: 0,
-      replyRate: 0,
-      lastEdited: "Just now",
+      }
+    } catch (error) {
+      toast.error("Failed to update status")
     }
-    setSequences((prev) => [clone, ...prev])
   }
 
-  const deleteSequence = (id: string) => {
-    setSequences((prev) => prev.filter((s) => s.id !== id))
+  const cloneSequence = async (id: string) => {
+    try {
+      const fullSeqRes = await sequenceApi.getById(id)
+      if (fullSeqRes.success) {
+        const original = fullSeqRes.data
+        const response = await sequenceApi.create({
+          name: `${original.name} (Copy)`,
+          steps: original.steps
+        })
+        if (response.success) {
+          fetchSequences()
+          toast.success("Sequence cloned")
+        }
+      }
+    } catch (error) {
+      toast.error("Failed to clone sequence")
+    }
+  }
+
+  const deleteSequence = async (id: string) => {
+    if (!confirm("Are you sure you want to delete this sequence?")) return
+    try {
+      const response = await sequenceApi.delete(id)
+      if (response.success) {
+        fetchSequences()
+        toast.success("Sequence deleted")
+      }
+    } catch (error) {
+      toast.error("Failed to delete sequence")
+    }
   }
 
   const statusCounts = {
@@ -176,6 +147,12 @@ export function SequencesList({ onOpenBuilder }: SequencesListProps) {
     active: sequences.filter((s) => s.status === "active").length,
     paused: sequences.filter((s) => s.status === "paused").length,
     draft: sequences.filter((s) => s.status === "draft").length,
+  }
+
+  const [isEnrollModalOpen, setIsEnrollModalOpen] = useState(false)
+
+  if (loading) {
+    return <div className="flex h-64 items-center justify-center text-muted-foreground">Loading sequences...</div>
   }
 
   return (
@@ -186,14 +163,29 @@ export function SequencesList({ onOpenBuilder }: SequencesListProps) {
           <h1 className="text-2xl font-bold text-foreground text-balance">Email Sequences</h1>
           <p className="text-sm text-muted-foreground mt-1">Automate multi-step email outreach to nurture and convert leads.</p>
         </div>
-        <button
-          onClick={() => onOpenBuilder(null)}
-          className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90"
-        >
-          <Plus size={16} />
-          Create Sequence
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setIsEnrollModalOpen(true)}
+            className="inline-flex items-center gap-2 rounded-lg border border-primary/20 bg-primary/5 px-4 py-2.5 text-sm font-medium text-primary shadow-sm hover:bg-primary/10 transition-all active:scale-95"
+          >
+            <Zap size={16} />
+            Connect Sequence
+          </button>
+          <button
+            onClick={() => onOpenBuilder(null)}
+            className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90"
+          >
+            <Plus size={16} />
+            Create Sequence
+          </button>
+        </div>
       </div>
+
+      <EnrollmentModal
+        isOpen={isEnrollModalOpen}
+        onClose={() => setIsEnrollModalOpen(false)}
+        sequences={sequences}
+      />
 
       {/* Stats Row */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
@@ -305,11 +297,11 @@ export function SequencesList({ onOpenBuilder }: SequencesListProps) {
                   <td className="px-4 py-4">
                     <StatusBadge status={seq.status} />
                   </td>
-                  <td className="px-4 py-4 text-center text-sm text-muted-foreground">{seq.steps}</td>
+                  <td className="px-4 py-4 text-center text-sm text-muted-foreground">{seq.step_count || 0}</td>
                   <td className="px-4 py-4 text-center">
                     <span className="inline-flex items-center gap-1 text-sm text-foreground">
                       <Users size={13} className="text-muted-foreground" />
-                      {seq.enrolled.toLocaleString()}
+                      {Number(seq.enrollment_count || 0).toLocaleString()}
                     </span>
                   </td>
                   <td className="px-4 py-4 text-center">
@@ -322,12 +314,14 @@ export function SequencesList({ onOpenBuilder }: SequencesListProps) {
                       {seq.replyRate > 0 ? `${seq.replyRate}%` : "---"}
                     </span>
                   </td>
-                  <td className="px-4 py-4 text-sm text-muted-foreground">{seq.lastEdited}</td>
+                  <td className="px-4 py-4 text-sm text-muted-foreground">
+                    {new Date(seq.updated_at || "").toLocaleDateString()}
+                  </td>
                   <td className="px-4 py-4 text-right">
                     <div className="flex items-center justify-end gap-1">
                       {seq.status !== "draft" && (
                         <button
-                          onClick={() => toggleStatus(seq.id)}
+                          onClick={() => toggleStatus(seq.id, seq.status)}
                           title={seq.status === "active" ? "Pause" : "Start"}
                           className="rounded-md p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
                         >
@@ -379,7 +373,7 @@ export function SequencesList({ onOpenBuilder }: SequencesListProps) {
                   </button>
                   <div className="flex items-center gap-2 mt-1">
                     <StatusBadge status={seq.status} />
-                    <span className="text-xs text-muted-foreground">{seq.steps} steps</span>
+                    <span className="text-xs text-muted-foreground">{seq.step_count || 0} steps</span>
                   </div>
                 </div>
                 <DropdownMenu>
@@ -390,7 +384,7 @@ export function SequencesList({ onOpenBuilder }: SequencesListProps) {
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-40">
                     {seq.status !== "draft" && (
-                      <DropdownMenuItem onClick={() => toggleStatus(seq.id)} className="cursor-pointer">
+                      <DropdownMenuItem onClick={() => toggleStatus(seq.id, seq.status)} className="cursor-pointer">
                         {seq.status === "active" ? <Pause size={14} className="mr-2" /> : <Play size={14} className="mr-2" />}
                         {seq.status === "active" ? "Pause" : "Start"}
                       </DropdownMenuItem>
@@ -411,7 +405,7 @@ export function SequencesList({ onOpenBuilder }: SequencesListProps) {
               <div className="grid grid-cols-3 gap-3 text-center">
                 <div className="rounded-lg bg-secondary/50 p-2">
                   <p className="text-xs text-muted-foreground">Enrolled</p>
-                  <p className="text-sm font-semibold text-foreground">{seq.enrolled}</p>
+                  <p className="text-sm font-semibold text-foreground">{seq.enrollment_count || 0}</p>
                 </div>
                 <div className="rounded-lg bg-secondary/50 p-2">
                   <p className="text-xs text-muted-foreground">Open %</p>
