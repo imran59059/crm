@@ -500,31 +500,6 @@ export function SequenceBuilder({ sequenceId, onBack }: SequenceBuilderProps) {
                       </div>
                     )}
                   </div>
-                  {/* Next Step Logic */}
-                  <div className="mt-8 pt-6 border-t border-border">
-                    <div className="flex items-center gap-2 mb-3">
-                      <div className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 text-primary">
-                        <Play size={12} />
-                      </div>
-                      <h4 className="text-sm font-semibold text-foreground">Next Action</h4>
-                    </div>
-                    <div className="max-w-xs">
-                      <select
-                        value={selectedStep.nextStepIndex ?? ""}
-                        onChange={(e) => updateStep(selectedStep.id, { nextStepIndex: e.target.value === "" ? undefined : Number(e.target.value) })}
-                        className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-                      >
-                        <option value="">Then: Continue Linearly</option>
-                        <option value="-1">Then: End Sequence</option>
-                        {steps.map((s, idx) => (
-                          <option key={s.id} value={idx}>Then: Go to Step {idx + 1}</option>
-                        ))}
-                      </select>
-                      <p className="mt-1.5 text-[11px] text-muted-foreground">
-                        Define what happens after this email is sent.
-                      </p>
-                    </div>
-                  </div>
                 </div>
               )}
 
@@ -576,21 +551,6 @@ export function SequenceBuilder({ sequenceId, onBack }: SequenceBuilderProps) {
                   <p className="mt-3 text-xs text-muted-foreground">
                     Wait for {selectedStep.delayDays || 0}d {selectedStep.delayHours || 0}h {selectedStep.delayMinutes || 0}m before proceeding.
                   </p>
-
-                  <div className="mt-8 pt-6 border-t border-border">
-                    <label className="mb-2 block text-sm font-semibold text-foreground">After delay finishes...</label>
-                    <select
-                      value={selectedStep.nextStepIndex ?? ""}
-                      onChange={(e) => updateStep(selectedStep.id, { nextStepIndex: e.target.value === "" ? undefined : Number(e.target.value) })}
-                      className="w-full rounded-lg border border-border bg-card px-4 py-2.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-                    >
-                      <option value="">Then: Continue Linearly</option>
-                      <option value="-1">Then: End Sequence</option>
-                      {steps.map((s, idx) => (
-                        <option key={s.id} value={idx}>Then: Go to Step {idx + 1}</option>
-                      ))}
-                    </select>
-                  </div>
                 </div>
               )}
 
@@ -856,6 +816,6 @@ export function SequenceBuilder({ sequenceId, onBack }: SequenceBuilderProps) {
           </DropdownMenu>
         </div>
       </div>
-    </div>
+    </div >
   )
 }

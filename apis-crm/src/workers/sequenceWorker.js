@@ -17,68 +17,108 @@ const replaceTags = (text, data) => {
 };
 
 /**
- * Find the next step in the sequence
+ * Find the next step in the sequence with intelligent branching protection
  */
 const getNextStep = async (enrollment, currentStep) => {
+    const sequence_id = enrollment.sequence_id;
+
+    // 1. Initial Step
     if (!currentStep) {
-        // Start of sequence
         const res = await pool.query(
             'SELECT * FROM sequence_steps WHERE sequence_id = $1 ORDER BY order_index ASC LIMIT 1',
-            [enrollment.sequence_id]
+            [sequence_id]
         );
         return res.rows[0];
     }
 
-    // Explicit jump/end
-    if (currentStep.next_step_index === -1) return null; // End Sequence
+    // 2. Condition Branching
+    if (currentStep.step_type === 'condition') {
+        const logRes = await pool.query(
+            'SELECT id FROM sequence_logs WHERE enrollment_id = $1 AND event_type = $2 LIMIT 1',
+            [enrollment.id, 'opened']
+        );
+        const met = (currentStep.condition_type === 'opened' ? logRes.rows.length > 0 : logRes.rows.length === 0);
+        const targetIdx = met ? currentStep.true_step_index : currentStep.false_step_index;
+
+        if (targetIdx === null || targetIdx === undefined || targetIdx === -1) return null;
+
+        const res = await pool.query(
+            'SELECT * FROM sequence_steps WHERE sequence_id = $1 AND order_index = $2',
+            [sequence_id, targetIdx]
+        );
+        return res.rows[0];
+    }
+
+    // 3. Jump/Manual override check
+    if (currentStep.next_step_index === -1) return null;
     if (currentStep.next_step_index !== null && currentStep.next_step_index !== undefined) {
         const res = await pool.query(
             'SELECT * FROM sequence_steps WHERE sequence_id = $1 AND order_index = $2',
-            [enrollment.sequence_id, currentStep.next_step_index]
+            [sequence_id, currentStep.next_step_index]
         );
         return res.rows[0];
     }
 
-    // Linear fallback
+    // 4. Linear flow with Intelligence
     const res = await pool.query(
         'SELECT * FROM sequence_steps WHERE sequence_id = $1 AND order_index > $2 ORDER BY order_index ASC LIMIT 1',
-        [enrollment.sequence_id, currentStep.order_index]
+        [sequence_id, currentStep.order_index]
     );
-    return res.rows[0];
+    const nextStep = res.rows[0];
+
+    if (!nextStep) return null;
+
+    // Branch Protection: STOP if next step is the start of an alternate branch
+    const allBranches = await pool.query(
+        'SELECT true_step_index, false_step_index FROM sequence_steps WHERE sequence_id = $1 AND step_type = $2',
+        [sequence_id, 'condition']
+    );
+
+    const entryPoints = new Set();
+    allBranches.rows.forEach(r => {
+        if (r.true_step_index !== null) entryPoints.add(Number(r.true_step_index));
+        if (r.false_step_index !== null) entryPoints.add(Number(r.false_step_index));
+    });
+
+    if (entryPoints.has(Number(nextStep.order_index))) {
+        // We reached a branch entry linearly. Unless we are already IN that branch, stop.
+        return null;
+    }
+
+    return nextStep;
 };
 
 const sequenceWorker = new Worker('sequenceQueue', async (job) => {
     const { enrollment_id } = job.data;
+    const sequenceQueue = require('../queues/sequenceQueue');
 
     const enrollRes = await pool.query('SELECT * FROM sequence_enrollments WHERE id = $1', [enrollment_id]);
     const enrollment = enrollRes.rows[0];
 
     if (!enrollment || enrollment.status !== 'enrolled') return;
 
-    // 1. Get the step we are supposed to process now
-    let currentStepRecord = null;
+    // Get current record to find next
+    let currentRecord = null;
     if (enrollment.current_step_id) {
-        const stepRes = await pool.query('SELECT * FROM sequence_steps WHERE id = $1', [enrollment.current_step_id]);
-        currentStepRecord = stepRes.rows[0];
+        const res = await pool.query('SELECT * FROM sequence_steps WHERE id = $1', [enrollment.current_step_id]);
+        currentRecord = res.rows[0];
     }
 
-    const step = await getNextStep(enrollment, currentStepRecord);
+    const step = await getNextStep(enrollment, currentRecord);
 
     if (!step) {
         await pool.query('UPDATE sequence_enrollments SET status = $1 WHERE id = $2', ['completed', enrollment_id]);
         return;
     }
 
-    console.log(`🏃 Processing step ${step.id} (${step.step_type}) for enrollment ${enrollment_id}`);
+    console.log(`🏃 Processing ${step.step_type} (idx: ${step.order_index}) for ${enrollment_id}`);
 
     if (step.step_type === 'email') {
         let targetRes = await pool.query('SELECT * FROM leads WHERE id = $1', [enrollment.lead_id]);
         if (targetRes.rows.length === 0) {
             targetRes = await pool.query(`
-                SELECT c.*, comp.name as company_name 
-                FROM contacts c 
-                LEFT JOIN companies comp ON c.company_id = comp.id 
-                WHERE c.id = $1`, [enrollment.lead_id]);
+                SELECT c.*, comp.name as company_name FROM contacts c 
+                LEFT JOIN companies comp ON c.company_id = comp.id WHERE c.id = $1`, [enrollment.lead_id]);
         }
 
         const targetData = targetRes.rows[0];
@@ -98,9 +138,8 @@ const sequenceWorker = new Worker('sequenceQueue', async (job) => {
 
         await pool.query('UPDATE sequence_enrollments SET current_step_id = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2', [step.id, enrollment_id]);
 
+        // Peek next step for scheduling
         const nextStep = await getNextStep(enrollment, step);
-        const sequenceQueue = require('../queues/sequenceQueue');
-
         if (nextStep) {
             if (nextStep.step_type === 'delay') {
                 const delayMs = (nextStep.delay_days * 24 * 60 * 60 * 1000) + (nextStep.delay_hours * 60 * 60 * 1000) + (nextStep.delay_minutes * 60 * 1000);
@@ -115,29 +154,12 @@ const sequenceWorker = new Worker('sequenceQueue', async (job) => {
 
     } else if (step.step_type === 'delay') {
         await pool.query('UPDATE sequence_enrollments SET current_step_id = $1, next_run_at = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = $2', [step.id, enrollment_id]);
-        const sequenceQueue = require('../queues/sequenceQueue');
         await sequenceQueue.add('processStep', { enrollment_id });
 
     } else if (step.step_type === 'condition') {
-        let met = false;
-        const logRes = await pool.query('SELECT id FROM sequence_logs WHERE enrollment_id = $1 AND event_type = $2 LIMIT 1', [enrollment_id, 'opened']);
-        met = (step.condition_type === 'opened' ? logRes.rows.length > 0 : logRes.rows.length === 0);
-
-        const nextIndex = met ? step.true_step_index : step.false_step_index;
-        if (nextIndex !== undefined && nextIndex !== null && nextIndex !== -1) {
-            const nextStepFind = await pool.query('SELECT id FROM sequence_steps WHERE sequence_id = $1 AND order_index = $2', [enrollment.sequence_id, nextIndex]);
-            if (nextStepFind.rows.length > 0) {
-                // Find step BEFORE the target index
-                const prevRes = await pool.query('SELECT id FROM sequence_steps WHERE sequence_id = $1 AND order_index < $2 ORDER BY order_index DESC LIMIT 1', [enrollment.sequence_id, nextIndex]);
-                await pool.query('UPDATE sequence_enrollments SET current_step_id = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2', [prevRes.rows[0]?.id || null, enrollment_id]);
-                const sequenceQueue = require('../queues/sequenceQueue');
-                await sequenceQueue.add('processStep', { enrollment_id });
-            } else {
-                await pool.query('UPDATE sequence_enrollments SET status = $1 WHERE id = $2', ['completed', enrollment_id]);
-            }
-        } else {
-            await pool.query('UPDATE sequence_enrollments SET status = $1 WHERE id = $2', ['completed', enrollment_id]);
-        }
+        // Just resolve and move to next
+        await pool.query('UPDATE sequence_enrollments SET current_step_id = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2', [step.id, enrollment_id]);
+        await sequenceQueue.add('processStep', { enrollment_id });
     }
 
 }, {
