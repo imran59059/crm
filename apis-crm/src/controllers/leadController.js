@@ -700,6 +700,86 @@ const bulkDeleteLeads = async (req, res, next) => {
     }
 };
 
+/**
+ * Lead List Management
+ */
+const createLeadList = async (req, res, next) => {
+    try {
+        const { name, description } = req.body;
+        const { tenant_id, id: user_id } = req.user;
+
+        const result = await pool.query(
+            `INSERT INTO lead_lists (tenant_id, name, description, created_by)
+             VALUES ($1, $2, $3, $4) RETURNING *`,
+            [tenant_id, name, description, user_id]
+        );
+
+        res.status(201).json({ success: true, data: result.rows[0] });
+    } catch (error) {
+        next(error);
+    }
+};
+
+const getLeadLists = async (req, res, next) => {
+    try {
+        const { tenant_id } = req.user;
+        const result = await pool.query(
+            `SELECT ll.*, u.first_name || ' ' || u.last_name as creator_name,
+                    (SELECT COUNT(*) FROM lead_list_members WHERE list_id = ll.id) as lead_count
+             FROM lead_lists ll
+             LEFT JOIN users u ON ll.created_by = u.id
+             WHERE ll.tenant_id = $1
+             ORDER BY ll.created_at DESC`,
+            [tenant_id]
+        );
+        res.json({ success: true, data: result.rows });
+    } catch (error) {
+        next(error);
+    }
+};
+
+const updateLeadList = async (req, res, next) => {
+    try {
+        const { id } = req.params;
+        const { name, description } = req.body;
+        const { tenant_id } = req.user;
+
+        const result = await pool.query(
+            `UPDATE lead_lists SET name = COALESCE($1, name), description = COALESCE($2, description), updated_at = CURRENT_TIMESTAMP
+             WHERE id = $3 AND tenant_id = $4 RETURNING *`,
+            [name, description, id, tenant_id]
+        );
+
+        if (result.rows.length === 0) {
+            return res.status(404).json({ success: false, message: 'Lead list not found' });
+        }
+
+        res.json({ success: true, data: result.rows[0] });
+    } catch (error) {
+        next(error);
+    }
+};
+
+const deleteLeadList = async (req, res, next) => {
+    try {
+        const { id } = req.params;
+        const { tenant_id } = req.user;
+
+        const result = await pool.query(
+            'DELETE FROM lead_lists WHERE id = $1 AND tenant_id = $2 RETURNING id',
+            [id, tenant_id]
+        );
+
+        if (result.rows.length === 0) {
+            return res.status(404).json({ success: false, message: 'Lead list not found' });
+        }
+
+        res.json({ success: true, message: 'Lead list deleted' });
+    } catch (error) {
+        next(error);
+    }
+};
+
 module.exports = {
     getLeads,
     getLeadById,
@@ -710,5 +790,9 @@ module.exports = {
     bulkImportLeads,
     bulkUpdateLeadsStatus,
     bulkDeleteLeads,
-    exportLeads
+    exportLeads,
+    createLeadList,
+    getLeadLists,
+    updateLeadList,
+    deleteLeadList
 };

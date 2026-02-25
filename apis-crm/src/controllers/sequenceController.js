@@ -11,7 +11,8 @@ const getSequences = async (req, res, next) => {
         const result = await pool.query(
             `SELECT s.*, 
        (SELECT COUNT(*) FROM sequence_steps WHERE sequence_id = s.id) as step_count,
-       (SELECT COUNT(*) FROM sequence_enrollments WHERE sequence_id = s.id) as enrollment_count
+       (SELECT COUNT(*) FROM sequence_enrollments WHERE sequence_id = s.id) as enrollment_count,
+       (SELECT from_email FROM smtp_configs WHERE id = s.smtp_config_id) as sender_email
        FROM email_sequences s 
        WHERE tenant_id = $1 
        ORDER BY created_at DESC`,
@@ -31,14 +32,14 @@ const createSequence = async (req, res, next) => {
     const client = await pool.connect();
     try {
         const { tenant_id, id: user_id } = req.user;
-        const { name, steps } = req.body;
+        const { name, steps, smtp_config_id } = req.body;
 
         await client.query('BEGIN');
 
         // 1. Create Sequence
         const seqRes = await client.query(
-            'INSERT INTO email_sequences (tenant_id, name, status) VALUES ($1, $2, $3) RETURNING *',
-            [tenant_id, name, 'draft']
+            'INSERT INTO email_sequences (tenant_id, name, status, smtp_config_id) VALUES ($1, $2, $3, $4) RETURNING *',
+            [tenant_id, name, 'draft', smtp_config_id]
         );
         const sequence = seqRes.rows[0];
 
@@ -125,14 +126,14 @@ const updateSequence = async (req, res, next) => {
     try {
         const { id } = req.params;
         const { tenant_id, id: user_id } = req.user;
-        const { name, status, steps } = req.body;
+        const { name, status, steps, smtp_config_id } = req.body;
 
         await client.query('BEGIN');
 
         // 1. Update Sequence Info
         const upRes = await client.query(
-            'UPDATE email_sequences SET name = $1, status = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $3 AND tenant_id = $4 RETURNING *',
-            [name, status, id, tenant_id]
+            'UPDATE email_sequences SET name = $1, status = $2, smtp_config_id = $3, updated_at = CURRENT_TIMESTAMP WHERE id = $4 AND tenant_id = $5 RETURNING *',
+            [name, status, smtp_config_id, id, tenant_id]
         );
 
         if (upRes.rows.length === 0) {
@@ -307,7 +308,7 @@ const bulkEnroll = async (req, res, next) => {
             const params = [tenant_id];
             let paramIdx = 2;
             if (filters.lead_quality && filters.lead_quality !== 'all') {
-                query += ` AND lead_quality = $${paramIdx}`;
+                query += ` AND lead_quality ILIKE $${paramIdx}`;
                 params.push(filters.lead_quality);
                 paramIdx++;
             }
@@ -326,6 +327,29 @@ const bulkEnroll = async (req, res, next) => {
                 params.push(filters.list_id);
             }
             const result = await client.query(query, params);
+            entityIds = result.rows.map(r => r.id);
+        } else if (target_type === 'campaign') {
+            const { campaign_id } = filters;
+            const result = await client.query(
+                `SELECT DISTINCT id FROM (
+                    -- Individual Leads
+                    SELECT target_id as id FROM campaign_targets WHERE campaign_id = $2 AND target_type = 'Lead'
+                    UNION
+                    -- Leads from segments
+                    SELECT l.id FROM leads l
+                    JOIN campaign_targets ct ON l.lead_quality ILIKE ct.target_value AND ct.target_type = 'LeadSegment'
+                    WHERE ct.campaign_id = $2 AND l.tenant_id = $1 AND l.deleted_at IS NULL
+                    UNION
+                    -- Contacts from lists
+                    SELECT clm.contact_id as id FROM contact_list_members clm
+                    JOIN campaign_targets ct ON clm.list_id = ct.target_id AND ct.target_type = 'ContactList'
+                    WHERE ct.campaign_id = $2
+                    UNION
+                    -- Individual Contacts
+                    SELECT target_id as id FROM campaign_targets WHERE campaign_id = $2 AND target_type = 'Contact'
+                ) people`,
+                [tenant_id, campaign_id]
+            );
             entityIds = result.rows.map(r => r.id);
         }
 

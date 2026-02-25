@@ -40,4 +40,6 @@ export const leadsApi = {
 
     bulkDelete: (leadIds: string[]) =>
         apiClient.post<{ success: boolean; message: string }>('/leads/bulk-delete', { lead_ids: leadIds }),
+
+    getLeadLists: () => apiClient.get<{ success: boolean; data: any[] }>('/leads/lists'),
 }

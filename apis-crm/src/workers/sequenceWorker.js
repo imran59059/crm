@@ -92,7 +92,12 @@ const sequenceWorker = new Worker('sequenceQueue', async (job) => {
     const { enrollment_id } = job.data;
     const sequenceQueue = require('../queues/sequenceQueue');
 
-    const enrollRes = await pool.query('SELECT * FROM sequence_enrollments WHERE id = $1', [enrollment_id]);
+    const enrollRes = await pool.query(`
+        SELECT se.*, s.smtp_config_id 
+        FROM sequence_enrollments se
+        JOIN email_sequences s ON se.sequence_id = s.id
+        WHERE se.id = $1
+    `, [enrollment_id]);
     const enrollment = enrollRes.rows[0];
 
     if (!enrollment || enrollment.status !== 'enrolled') return;
@@ -128,8 +133,11 @@ const sequenceWorker = new Worker('sequenceQueue', async (job) => {
             const trackingUrl = `${process.env.APP_URL || 'http://localhost:5000'}/api/email/logo/sequence/${enrollment_id}/${step.id}`;
             const trackedBody = `${dynamicBody}<img src="${trackingUrl}" width="1" height="1" style="display:none;" />`;
 
-            await sendDynamicEmail({
+            // Offload email to dedicated queue
+            const emailQueue = require('../queues/emailQueue');
+            await emailQueue.add('sendEmail', {
                 tenant_id: enrollment.tenant_id,
+                smtp_id: enrollment.smtp_config_id,
                 to: targetData.email,
                 subject: dynamicSubject,
                 html: trackedBody

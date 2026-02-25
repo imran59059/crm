@@ -12,6 +12,35 @@ const { decrypt } = require('./encryption');
  * @param {string} options.html 
  * @param {string} [options.text] 
  */
+// Transporter Cache to reuse pooled connections
+const transporters = new Map();
+
+const getTransporter = (config, decryptedPass) => {
+    const cacheKey = `${config.id}_${config.updated_at}`;
+    if (transporters.has(cacheKey)) {
+        return transporters.get(cacheKey);
+    }
+
+    const transporter = nodemailer.createTransport({
+        pool: true, // IMPORTANT: Enable pooling
+        maxConnections: 5,
+        maxMessages: 100,
+        host: config.smtp_host,
+        port: config.smtp_port,
+        secure: config.encryption === 'ssl' || config.smtp_port == 465,
+        auth: {
+            user: config.smtp_user,
+            pass: decryptedPass,
+        },
+        tls: {
+            rejectUnauthorized: false
+        }
+    });
+
+    transporters.set(cacheKey, transporter);
+    return transporter;
+};
+
 const sendDynamicEmail = async ({ tenant_id, smtp_id, to, subject, html, text }) => {
     let smtpConfig;
 
@@ -37,30 +66,18 @@ const sendDynamicEmail = async ({ tenant_id, smtp_id, to, subject, html, text })
     // 2. Decrypt Password
     const decryptedPass = decrypt(smtpConfig.smtp_pass);
 
-    // 3. Create Transporter
-    const transporter = nodemailer.createTransport({
-        host: smtpConfig.smtp_host,
-        port: smtpConfig.smtp_port,
-        secure: smtpConfig.encryption === 'ssl' || smtpConfig.smtp_port == 465,
-        auth: {
-            user: smtpConfig.smtp_user,
-            pass: decryptedPass,
-        },
-        tls: {
-            rejectUnauthorized: false
-        }
-    });
+    // 3. Get/Create Transporter
+    const transporter = getTransporter(smtpConfig, decryptedPass);
 
     // 4. Send Email
     const info = await transporter.sendMail({
         from: `"${smtpConfig.from_name || 'CRM'}" <${smtpConfig.from_email}>`,
         to,
         subject,
-        text: text || html.replace(/<[^>]*>?/gm, ''), // Basic HTML to text conversion if text not provided
+        text: text || html.replace(/<[^>]*>?/gm, ''),
         html,
     });
 
-    console.log(`📧 Email sent to ${to}: ${info.messageId}`);
     return info;
 };
 

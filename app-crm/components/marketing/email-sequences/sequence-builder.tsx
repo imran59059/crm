@@ -41,6 +41,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { sequenceApi } from "@/lib/api/sequences"
+import { smtpApi, SmtpConfig } from "@/lib/api/smtp"
 import { toast } from "sonner"
 
 interface Step {
@@ -112,13 +113,27 @@ export function SequenceBuilder({ sequenceId, onBack }: SequenceBuilderProps) {
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [status, setStatus] = useState<"active" | "paused" | "draft">("draft")
+  const [smtpConfigs, setSmtpConfigs] = useState<SmtpConfig[]>([])
+  const [selectedSmtpId, setSelectedSmtpId] = useState<string>("")
   const editorRef = useRef<HTMLTextAreaElement>(null)
 
   useEffect(() => {
+    fetchSmtpConfigs()
     if (sequenceId) {
       fetchSequence()
     }
   }, [sequenceId])
+
+  const fetchSmtpConfigs = async () => {
+    try {
+      const res = await smtpApi.getAll()
+      if (res.success) {
+        setSmtpConfigs(res.data)
+      }
+    } catch (error) {
+      console.error("Failed to fetch SMTP configs")
+    }
+  }
 
   const fetchSequence = async () => {
     try {
@@ -128,6 +143,7 @@ export function SequenceBuilder({ sequenceId, onBack }: SequenceBuilderProps) {
         const seq = res.data
         setSequenceName(seq.name)
         setStatus(seq.status)
+        if (seq.smtp_config_id) setSelectedSmtpId(seq.smtp_config_id)
         const mappedSteps = seq.steps.map((s: any) => ({
           id: s.id.toString(),
           type: s.step_type,
@@ -171,7 +187,8 @@ export function SequenceBuilder({ sequenceId, onBack }: SequenceBuilderProps) {
           true_step_index: s.trueStepIndex,
           false_step_index: s.falseStepIndex,
           next_step_index: s.nextStepIndex
-        }))
+        })),
+        smtp_config_id: selectedSmtpId || null
       }
 
       const res = sequenceId
@@ -651,29 +668,29 @@ export function SequenceBuilder({ sequenceId, onBack }: SequenceBuilderProps) {
           {settingsTab === "settings" && (
             <div className="p-4 space-y-5">
               <div>
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">Sender</label>
-                <select className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring">
-                  <option>alex@company.com</option>
-                  <option>sales@company.com</option>
-                  <option>outreach@company.com</option>
-                </select>
-              </div>
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">Send Window</label>
-                <div className="grid grid-cols-2 gap-2">
-                  <select className="rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring">
-                    <option>8:00 AM</option>
-                    <option>9:00 AM</option>
-                    <option>10:00 AM</option>
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground transition-all">Sender Account</label>
+                <div className="relative group">
+                  <select
+                    value={selectedSmtpId}
+                    onChange={(e) => setSelectedSmtpId(e.target.value)}
+                    className="w-full rounded-lg border border-border bg-card px-3 py-2.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 appearance-none transition-all pr-8"
+                  >
+                    <option value="">Default System Email</option>
+                    {smtpConfigs.map((config) => (
+                      <option key={config.id} value={config.id}>
+                        {config.from_name} ({config.from_email})
+                      </option>
+                    ))}
                   </select>
-                  <select className="rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring">
-                    <option>5:00 PM</option>
-                    <option>6:00 PM</option>
-                    <option>7:00 PM</option>
-                  </select>
+                  <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none group-hover:text-foreground transition-colors" />
                 </div>
+                {selectedSmtpId && (
+                  <p className="mt-1.5 text-[10px] text-emerald-600 font-medium flex items-center gap-1 animate-in fade-in slide-in-from-top-1">
+                    <span className="h-1 w-1 rounded-full bg-emerald-500" /> Custom sender active
+                  </p>
+                )}
               </div>
-              <div>
+              {/* <div>
                 <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">Timezone</label>
                 <select className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring">
                   <option>Recipient's timezone</option>
@@ -681,27 +698,9 @@ export function SequenceBuilder({ sequenceId, onBack }: SequenceBuilderProps) {
                   <option>EST (UTC-5)</option>
                   <option>PST (UTC-8)</option>
                 </select>
-              </div>
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">Skip Weekends</label>
-                <div className="flex items-center gap-2">
-                  <button className="relative h-5 w-9 rounded-full bg-primary transition-colors">
-                    <span className="absolute right-0.5 top-0.5 h-4 w-4 rounded-full bg-primary-foreground shadow-sm transition-transform" />
-                  </button>
-                  <span className="text-xs text-muted-foreground">Yes, skip Sat & Sun</span>
-                </div>
-              </div>
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">Stop Conditions</label>
-                <div className="space-y-2">
-                  {["Contact replies", "Contact unsubscribes", "Contact books a meeting"].map((cond) => (
-                    <label key={cond} className="flex items-center gap-2 text-xs text-foreground cursor-pointer">
-                      <input type="checkbox" defaultChecked className="rounded border-border text-primary focus:ring-ring" />
-                      {cond}
-                    </label>
-                  ))}
-                </div>
-              </div>
+              </div> */}
+
+
               <div>
                 <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">Daily Send Limit</label>
                 <input

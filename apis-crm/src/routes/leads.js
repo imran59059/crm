@@ -42,4 +42,10 @@ router.post('/bulk-delete', rbacMiddleware('delete_lead'), leadController.bulkDe
 // Export leads
 router.get('/export', rbacMiddleware('export_leads'), leadController.exportLeads);
 
+// Lead Lists
+router.get('/lists', rbacMiddleware('view_leads'), leadController.getLeadLists);
+router.post('/lists', rbacMiddleware('create_lead'), leadController.createLeadList);
+router.put('/lists/:id', rbacMiddleware('edit_lead'), leadController.updateLeadList);
+router.delete('/lists/:id', rbacMiddleware('delete_lead'), leadController.deleteLeadList);
+
 module.exports = router;
