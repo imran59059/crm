@@ -1,13 +1,6 @@
 const { Worker } = require('bullmq');
-const IORedis = require('ioredis');
+const redisConnection = require('../config/redis');
 const { sendDynamicEmail } = require('../utils/mailer');
-
-const redisConnection = new IORedis({
-    host: process.env.REDIS_HOST || '127.0.0.1',
-    port: process.env.REDIS_PORT || 6379,
-    password: process.env.REDIS_PASSWORD || undefined,
-    maxRetriesPerRequest: null
-});
 
 const emailWorker = new Worker('emailQueue', async (job) => {
     const { tenant_id, smtp_id, to, subject, html, text } = job.data;
@@ -22,7 +15,7 @@ const emailWorker = new Worker('emailQueue', async (job) => {
     }
 }, {
     connection: redisConnection,
-    concurrency: 20 // High concurrency for emails
+    concurrency: 1
 });
 
 emailWorker.on('completed', (job) => {

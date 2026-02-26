@@ -2,6 +2,8 @@ const { Worker } = require('bullmq');
 const redisConnection = require('../config/redis');
 const pool = require('../config/database');
 const { sendDynamicEmail } = require('../utils/mailer');
+const sequenceQueue = require('../queues/sequenceQueue');
+const emailQueue = require('../queues/emailQueue');
 
 /**
  * Replace dynamic tags with actual lead/contact data
@@ -90,84 +92,98 @@ const getNextStep = async (enrollment, currentStep) => {
 
 const sequenceWorker = new Worker('sequenceQueue', async (job) => {
     const { enrollment_id } = job.data;
-    const sequenceQueue = require('../queues/sequenceQueue');
 
-    const enrollRes = await pool.query(`
-        SELECT se.*, s.smtp_config_id 
-        FROM sequence_enrollments se
-        JOIN email_sequences s ON se.sequence_id = s.id
-        WHERE se.id = $1
-    `, [enrollment_id]);
-    const enrollment = enrollRes.rows[0];
+    try {
+        const enrollRes = await pool.query(`
+            SELECT se.*, s.smtp_config_id 
+            FROM sequence_enrollments se
+            JOIN email_sequences s ON se.sequence_id = s.id
+            WHERE se.id = $1
+        `, [enrollment_id]);
 
-    if (!enrollment || enrollment.status !== 'enrolled') return;
-
-    // Get current record to find next
-    let currentRecord = null;
-    if (enrollment.current_step_id) {
-        const res = await pool.query('SELECT * FROM sequence_steps WHERE id = $1', [enrollment.current_step_id]);
-        currentRecord = res.rows[0];
-    }
-
-    const step = await getNextStep(enrollment, currentRecord);
-
-    if (!step) {
-        await pool.query('UPDATE sequence_enrollments SET status = $1 WHERE id = $2', ['completed', enrollment_id]);
-        return;
-    }
-
-    console.log(`🏃 Processing ${step.step_type} (idx: ${step.order_index}) for ${enrollment_id}`);
-
-    if (step.step_type === 'email') {
-        let targetRes = await pool.query('SELECT * FROM leads WHERE id = $1', [enrollment.lead_id]);
-        if (targetRes.rows.length === 0) {
-            targetRes = await pool.query(`
-                SELECT c.*, comp.name as company_name FROM contacts c 
-                LEFT JOIN companies comp ON c.company_id = comp.id WHERE c.id = $1`, [enrollment.lead_id]);
+        const enrollment = enrollRes.rows[0];
+        if (!enrollment) {
+            console.log(`⚠️ Enrollment not found: ${enrollment_id}`);
+            return;
         }
 
-        const targetData = targetRes.rows[0];
-        if (targetData && targetData.email) {
-            const dynamicSubject = replaceTags(step.subject, targetData);
-            const dynamicBody = replaceTags(step.body, targetData);
-            const trackingUrl = `${process.env.APP_URL || 'http://localhost:5000'}/api/email/logo/sequence/${enrollment_id}/${step.id}`;
-            const trackedBody = `${dynamicBody}<img src="${trackingUrl}" width="1" height="1" style="display:none;" />`;
-
-            // Offload email to dedicated queue
-            const emailQueue = require('../queues/emailQueue');
-            await emailQueue.add('sendEmail', {
-                tenant_id: enrollment.tenant_id,
-                smtp_id: enrollment.smtp_config_id,
-                to: targetData.email,
-                subject: dynamicSubject,
-                html: trackedBody
-            });
+        if (enrollment.status !== 'enrolled') {
+            console.log(`ℹ️ Enrollment ${enrollment_id} is not in 'enrolled' status (Current: ${enrollment.status})`);
+            return;
         }
 
-        await pool.query('UPDATE sequence_enrollments SET current_step_id = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2', [step.id, enrollment_id]);
+        // Get current record to find next
+        let currentRecord = null;
+        if (enrollment.current_step_id) {
+            const res = await pool.query('SELECT * FROM sequence_steps WHERE id = $1', [enrollment.current_step_id]);
+            currentRecord = res.rows[0];
+        }
 
-        // Peek next step for scheduling
-        const nextStep = await getNextStep(enrollment, step);
-        if (nextStep) {
-            if (nextStep.step_type === 'delay') {
-                const delayMs = (nextStep.delay_days * 24 * 60 * 60 * 1000) + (nextStep.delay_hours * 60 * 60 * 1000) + (nextStep.delay_minutes * 60 * 1000);
-                await sequenceQueue.add('processStep', { enrollment_id }, { delay: delayMs });
-                await pool.query('UPDATE sequence_enrollments SET next_run_at = $1, current_step_id = $2 WHERE id = $3', [new Date(Date.now() + delayMs), nextStep.id, enrollment_id]);
-            } else {
-                await sequenceQueue.add('processStep', { enrollment_id });
-            }
-        } else {
+        const step = await getNextStep(enrollment, currentRecord);
+
+        if (!step) {
+            console.log(`🏁 Sequence completed for ${enrollment_id}`);
             await pool.query('UPDATE sequence_enrollments SET status = $1 WHERE id = $2', ['completed', enrollment_id]);
+            return;
         }
 
-    } else if (step.step_type === 'delay') {
-        await pool.query('UPDATE sequence_enrollments SET current_step_id = $1, next_run_at = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = $2', [step.id, enrollment_id]);
-        await sequenceQueue.add('processStep', { enrollment_id });
+        console.log(`🏃 Processing ${step.step_type} (idx: ${step.order_index}) for ${enrollment_id}`);
 
-    } else if (step.step_type === 'condition') {
-        // Just resolve and move to next
-        await pool.query('UPDATE sequence_enrollments SET current_step_id = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2', [step.id, enrollment_id]);
-        await sequenceQueue.add('processStep', { enrollment_id });
+        if (step.step_type === 'email') {
+            let targetRes = await pool.query('SELECT * FROM leads WHERE id = $1', [enrollment.lead_id]);
+            if (targetRes.rows.length === 0) {
+                targetRes = await pool.query(`
+                    SELECT c.*, comp.name as company_name FROM contacts c 
+                    LEFT JOIN companies comp ON c.company_id = comp.id WHERE c.id = $1`, [enrollment.lead_id]);
+            }
+
+            const targetData = targetRes.rows[0];
+            if (targetData && targetData.email) {
+                const dynamicSubject = replaceTags(step.subject, targetData);
+                const dynamicBody = replaceTags(step.body, targetData);
+                const trackingUrl = `${process.env.APP_URL || 'http://localhost:5000'}/api/email/logo/sequence/${enrollment_id}/${step.id}`;
+                const trackedBody = `${dynamicBody}<img src="${trackingUrl}" width="1" height="1" style="display:none;" />`;
+
+                console.log(`📧 Queuing email for ${targetData.email} (Enrollment: ${enrollment_id})`);
+                await emailQueue.add('sendEmail', {
+                    tenant_id: enrollment.tenant_id,
+                    smtp_id: enrollment.smtp_config_id,
+                    to: targetData.email,
+                    subject: dynamicSubject,
+                    html: trackedBody
+                });
+            } else {
+                console.log(`⚠️ No email found for target ${enrollment.lead_id}`);
+            }
+
+            await pool.query('UPDATE sequence_enrollments SET current_step_id = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2', [step.id, enrollment_id]);
+
+            // Peek next step for scheduling
+            const nextStep = await getNextStep(enrollment, step);
+            if (nextStep) {
+                if (nextStep.step_type === 'delay') {
+                    const delayMs = (nextStep.delay_days * 24 * 60 * 60 * 1000) + (nextStep.delay_hours * 60 * 60 * 1000) + (nextStep.delay_minutes * 60 * 1000);
+                    await sequenceQueue.add('processStep', { enrollment_id }, { delay: delayMs });
+                    await pool.query('UPDATE sequence_enrollments SET next_run_at = $1, current_step_id = $2 WHERE id = $3', [new Date(Date.now() + delayMs), nextStep.id, enrollment_id]);
+                } else {
+                    await sequenceQueue.add('processStep', { enrollment_id });
+                }
+            } else {
+                await pool.query('UPDATE sequence_enrollments SET status = $1 WHERE id = $2', ['completed', enrollment_id]);
+            }
+
+        } else if (step.step_type === 'delay') {
+            await pool.query('UPDATE sequence_enrollments SET current_step_id = $1, next_run_at = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = $2', [step.id, enrollment_id]);
+            await sequenceQueue.add('processStep', { enrollment_id });
+
+        } else if (step.step_type === 'condition') {
+            await pool.query('UPDATE sequence_enrollments SET current_step_id = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2', [step.id, enrollment_id]);
+            await sequenceQueue.add('processStep', { enrollment_id });
+        }
+
+    } catch (error) {
+        console.error(`❌ Error in sequence worker for enrollment ${enrollment_id}:`, error);
+        throw error;
     }
 
 }, {

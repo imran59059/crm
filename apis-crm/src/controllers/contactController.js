@@ -384,20 +384,13 @@ exports.updateContact = async (req, res, next) => {
       }
     }
 
-    if (updates.length > 0) {
+    if (updates.length > 0 || list_ids !== undefined) {
       queryParams.push(id, tenant_id);
 
       // Fetch old values for audit
-      const oldContact = await client.query('SELECT * FROM contacts WHERE id = $1', [id]);
+      const oldContactResult = await client.query('SELECT * FROM contacts WHERE id = $1 AND tenant_id = $2', [id, tenant_id]);
 
-      const query = `
-        UPDATE contacts 
-        SET ${updates.join(', ')}, updated_at = CURRENT_TIMESTAMP
-        WHERE id = $${paramIndex} AND tenant_id = $${paramIndex + 1}
-        RETURNING *`;
-
-      const result = await client.query(query, queryParams);
-      if (result.rows.length === 0) {
+      if (oldContactResult.rows.length === 0) {
         await client.query('ROLLBACK');
         return res.status(404).json({
           success: false,
@@ -405,7 +398,26 @@ exports.updateContact = async (req, res, next) => {
         });
       }
 
-      const updatedRecord = result.rows[0];
+      const oldContact = oldContactResult.rows[0];
+      let updatedRecord = oldContact;
+
+      if (updates.length > 0) {
+        const query = `
+          UPDATE contacts 
+          SET ${updates.join(', ')}, updated_at = CURRENT_TIMESTAMP
+          WHERE id = $${paramIndex} AND tenant_id = $${paramIndex + 1}
+          RETURNING *`;
+
+        const result = await client.query(query, queryParams);
+        updatedRecord = result.rows[0];
+      } else {
+        // Just update updated_at if only lists changed
+        const result = await client.query(
+          'UPDATE contacts SET updated_at = CURRENT_TIMESTAMP WHERE id = $1 AND tenant_id = $2 RETURNING *',
+          [id, tenant_id]
+        );
+        updatedRecord = result.rows[0];
+      }
 
       // Sync lists if provided
       if (list_ids !== undefined) {
@@ -431,7 +443,7 @@ exports.updateContact = async (req, res, next) => {
         action: 'UPDATE',
         entity_table: 'contacts',
         entity_id: id,
-        old_values: oldContact.rows[0],
+        old_values: oldContact,
         new_values: updatedRecord,
       });
 

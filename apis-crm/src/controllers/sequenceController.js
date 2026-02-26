@@ -353,6 +353,8 @@ const bulkEnroll = async (req, res, next) => {
             entityIds = result.rows.map(r => r.id);
         }
 
+        console.log(`🔍 [BulkEnroll] Target Type: ${target_type}, IDs found: ${entityIds.length}`);
+
         if (entityIds.length === 0) {
             await client.query('ROLLBACK');
             return res.json({ success: true, count: 0, message: 'No leads found for these filters' });
@@ -366,16 +368,25 @@ const bulkEnroll = async (req, res, next) => {
         const enrolledIds = new Set(alreadyEnrolled.rows.map(r => r.lead_id));
         const toEnroll = entityIds.filter(id => !enrolledIds.has(id));
 
+        console.log(`🎯 [BulkEnroll] New enrollments to create: ${toEnroll.length}`);
+
         // 4. Enroll each
+        const newEnrollmentIds = [];
         for (const lead_id of toEnroll) {
             const enrollRes = await client.query(
                 'INSERT INTO sequence_enrollments (tenant_id, sequence_id, lead_id, status) VALUES ($1, $2, $3, $4) RETURNING id',
                 [tenant_id, sequence_id, lead_id, 'enrolled']
             );
-            await sequenceQueue.add('startSequence', { enrollment_id: enrollRes.rows[0].id });
+            newEnrollmentIds.push(enrollRes.rows[0].id);
         }
 
         await client.query('COMMIT');
+
+        // 5. Trigger queue ONLY after COMMIT is successful
+        for (const enrollmentId of newEnrollmentIds) {
+            console.log(`📦 Queuing sequence start for enrollment: ${enrollmentId}`);
+            await sequenceQueue.add('startSequence', { enrollment_id: enrollmentId });
+        }
 
         await auditLogger({
             tenant_id,

@@ -1,15 +1,20 @@
 const { Queue } = require('bullmq');
-const IORedis = require('ioredis');
-
-const redisConnection = new IORedis({
-    host: process.env.REDIS_HOST || '127.0.0.1',
-    port: process.env.REDIS_PORT || 6379,
-    password: process.env.REDIS_PASSWORD || undefined,
-    maxRetriesPerRequest: null
-});
+const redisConnection = require('../config/redis');
 
 const emailQueue = new Queue('emailQueue', {
-    connection: redisConnection
+    connection: redisConnection,
+    defaultJobOptions: {
+        attempts: 3,
+        backoff: {
+            type: 'exponential',
+            delay: 10000, // Wait 10s before first retry
+        },
+        removeOnComplete: true,
+    },
+    limiter: {
+        max: 2, // Max 2 emails
+        duration: 5000, // per 5 seconds
+    }
 });
 
 module.exports = emailQueue;
