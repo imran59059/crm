@@ -53,9 +53,16 @@ const rbacMiddleware = require('../middleware/rbac');
 
 router.get('/stats', contactController.getContactStats);
 router.get('/', contactController.getContacts); // view_contacts permission checked in controller
+
+// Export contacts (Needs to be above :id)
+router.get('/export', rbacMiddleware('export_contacts'), contactController.exportContacts);
+
 router.get('/:id', contactController.getContact); // view_contacts permission checked in controller
 router.post('/', rbacMiddleware('create_contact'), validate(createContactSchema), contactController.createContact);
 router.patch('/:id', rbacMiddleware('edit_contact'), validate(updateContactSchema), contactController.updateContact);
 router.delete('/:id', rbacMiddleware('delete_contact'), contactController.deleteContact);
+
+// Bulk
+router.post('/bulk-delete', rbacMiddleware('delete_contact'), contactController.bulkDeleteContacts);
 
 module.exports = router;

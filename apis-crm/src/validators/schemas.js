@@ -101,6 +101,23 @@ const createCampaignSchema = Joi.object({
   expected_revenue: Joi.number().min(0).optional(),
   start_date: Joi.date().optional(),
   end_date: Joi.date().optional(),
+  description: Joi.string().allow('').optional(),
+  owner: Joi.string().max(255).optional(),
+});
+
+const updateCampaignSchema = Joi.object({
+  name: Joi.string().min(2).max(255).optional(),
+  type: Joi.string().max(50).optional(),
+  budget: Joi.number().min(0).optional(),
+  expected_revenue: Joi.number().min(0).optional(),
+  start_date: Joi.date().optional(),
+  end_date: Joi.date().optional(),
+  status: Joi.string().max(50).optional(),
+  description: Joi.string().allow('').optional(),
+  spent: Joi.number().min(0).optional(),
+  reach: Joi.number().integer().min(0).optional(),
+  leads_generated: Joi.number().integer().min(0).optional(),
+  owner: Joi.string().max(255).optional(),
 });
 
 // STEP 11: Create Lead
@@ -197,6 +214,7 @@ module.exports = {
   createCustomFieldSchema,
   setSalesGoalSchema,
   createCampaignSchema,
+  updateCampaignSchema,
   createLeadSchema,
   createPublicLeadSchema,
   convertLeadSchema,

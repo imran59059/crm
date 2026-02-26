@@ -31,6 +31,9 @@ router.delete('/pipelines/stages/:id', rbacMiddleware('delete_stage'), salesCont
 // STEP 16: Update Deal Stage
 router.patch('/deals/:id/stage', rbacMiddleware(['create_deal', 'manage_all_deals', 'move_own_deals', 'edit_all_deals', 'edit_deal']), validate(updateDealStageSchema), salesController.updateDealStage);
 
+// Export
+router.get('/deals/export', rbacMiddleware('export_deals'), salesController.exportDeals);
+
 // General Deal Management
 router.get('/deals/:id', rbacMiddleware('view_deals'), salesController.getDealById);
 router.put('/deals/:id', rbacMiddleware(['edit_deal', 'edit_all_deals', 'assign_deal', 'assign_all_deals']), salesController.updateDeal);

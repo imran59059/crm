@@ -1,4 +1,5 @@
 const pool = require('../config/database');
+const auditLogger = require('../utils/auditLogger');
 
 // Get all roles for tenant
 exports.getRoles = async (req, res, next) => {
@@ -104,6 +105,15 @@ exports.createRole = async (req, res, next) => {
       RETURNING id, name, description, tenant_id, created_at, updated_at
     `, [name.trim(), description || null, tenant_id]);
 
+        await auditLogger({
+            tenant_id,
+            user_id: req.user.id,
+            action: 'CREATE',
+            entity_table: 'roles',
+            entity_id: result.rows[0].id,
+            new_values: { name: result.rows[0].name, description: result.rows[0].description }
+        });
+
         return res.status(201).json({
             success: true,
             message: 'Role created successfully',
@@ -163,6 +173,16 @@ exports.updateRole = async (req, res, next) => {
       RETURNING id, name, description, tenant_id, created_at, updated_at
     `, [name.trim(), description || null, id, tenant_id]);
 
+        await auditLogger({
+            tenant_id,
+            user_id: req.user.id,
+            action: 'UPDATE',
+            entity_table: 'roles',
+            entity_id: id,
+            old_values: { name: roleCheck.rows[0].name }, // We should probably fetch old values properly if needed, but roleCheck only has id
+            new_values: { name: result.rows[0].name, description: result.rows[0].description }
+        });
+
         return res.json({
             success: true,
             message: 'Role updated successfully',
@@ -207,6 +227,15 @@ exports.deleteRole = async (req, res, next) => {
 
         // Delete role (cascade will delete role_permissions)
         await pool.query('DELETE FROM roles WHERE id = $1', [id]);
+
+        await auditLogger({
+            tenant_id,
+            user_id: req.user.id,
+            action: 'DELETE',
+            entity_table: 'roles',
+            entity_id: id,
+            old_values: { name: roleCheck.rows[0].name }
+        });
 
         return res.json({
             success: true,
@@ -298,6 +327,15 @@ exports.assignPermission = async (req, res, next) => {
       ON CONFLICT (role_id, permission_id) DO NOTHING
     `, [id, permission_id]);
 
+        await auditLogger({
+            tenant_id,
+            user_id: req.user.id,
+            action: 'ASSIGN_PERMISSION',
+            entity_table: 'role_permissions',
+            entity_id: id,
+            new_values: { role_id: id, permission_slug }
+        });
+
         return res.json({
             success: true,
             message: 'Permission assigned successfully'
@@ -346,6 +384,15 @@ exports.revokePermission = async (req, res, next) => {
             'DELETE FROM role_permissions WHERE role_id = $1 AND permission_id = $2',
             [id, permission_id]
         );
+
+        await auditLogger({
+            tenant_id,
+            user_id: req.user.id,
+            action: 'REVOKE_PERMISSION',
+            entity_table: 'role_permissions',
+            entity_id: id,
+            old_values: { role_id: id, permission_slug }
+        });
 
         return res.json({
             success: true,

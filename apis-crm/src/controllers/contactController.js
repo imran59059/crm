@@ -384,20 +384,13 @@ exports.updateContact = async (req, res, next) => {
       }
     }
 
-    if (updates.length > 0) {
+    if (updates.length > 0 || list_ids !== undefined) {
       queryParams.push(id, tenant_id);
 
       // Fetch old values for audit
-      const oldContact = await client.query('SELECT * FROM contacts WHERE id = $1', [id]);
+      const oldContactResult = await client.query('SELECT * FROM contacts WHERE id = $1 AND tenant_id = $2', [id, tenant_id]);
 
-      const query = `
-        UPDATE contacts 
-        SET ${updates.join(', ')}, updated_at = CURRENT_TIMESTAMP
-        WHERE id = $${paramIndex} AND tenant_id = $${paramIndex + 1}
-        RETURNING *`;
-
-      const result = await client.query(query, queryParams);
-      if (result.rows.length === 0) {
+      if (oldContactResult.rows.length === 0) {
         await client.query('ROLLBACK');
         return res.status(404).json({
           success: false,
@@ -405,7 +398,26 @@ exports.updateContact = async (req, res, next) => {
         });
       }
 
-      const updatedRecord = result.rows[0];
+      const oldContact = oldContactResult.rows[0];
+      let updatedRecord = oldContact;
+
+      if (updates.length > 0) {
+        const query = `
+          UPDATE contacts 
+          SET ${updates.join(', ')}, updated_at = CURRENT_TIMESTAMP
+          WHERE id = $${paramIndex} AND tenant_id = $${paramIndex + 1}
+          RETURNING *`;
+
+        const result = await client.query(query, queryParams);
+        updatedRecord = result.rows[0];
+      } else {
+        // Just update updated_at if only lists changed
+        const result = await client.query(
+          'UPDATE contacts SET updated_at = CURRENT_TIMESTAMP WHERE id = $1 AND tenant_id = $2 RETURNING *',
+          [id, tenant_id]
+        );
+        updatedRecord = result.rows[0];
+      }
 
       // Sync lists if provided
       if (list_ids !== undefined) {
@@ -431,7 +443,7 @@ exports.updateContact = async (req, res, next) => {
         action: 'UPDATE',
         entity_table: 'contacts',
         entity_id: id,
-        old_values: oldContact.rows[0],
+        old_values: oldContact,
         new_values: updatedRecord,
       });
 
@@ -500,6 +512,94 @@ exports.deleteContact = async (req, res, next) => {
     return res.json({
       success: true,
       message: 'Contact deleted successfully',
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+// Bulk delete contacts
+exports.bulkDeleteContacts = async (req, res, next) => {
+  try {
+    const { contact_ids } = req.body;
+    const { tenant_id, id: user_id } = req.user;
+
+    if (!Array.isArray(contact_ids) || contact_ids.length === 0) {
+      return res.status(400).json({ success: false, message: 'No contacts selected' });
+    }
+
+    // Fetch contacts before deletion for audit log
+    const contactsToDelete = await pool.query(
+      'SELECT * FROM contacts WHERE id = ANY($1) AND tenant_id = $2',
+      [contact_ids, tenant_id]
+    );
+
+    const result = await pool.query(
+      'DELETE FROM contacts WHERE id = ANY($1) AND tenant_id = $2 RETURNING id',
+      [contact_ids, tenant_id]
+    );
+
+    // Individual audit logs
+    for (const contact of contactsToDelete.rows) {
+      await auditLogger({
+        tenant_id,
+        user_id,
+        action: 'DELETE',
+        entity_table: 'contacts',
+        entity_id: contact.id,
+        old_values: contact,
+      });
+    }
+
+    // Bulk audit log
+    await auditLogger({
+      tenant_id,
+      user_id,
+      action: 'BULK_DELETE',
+      entity_table: 'contacts',
+      new_values: { count: result.rowCount, ids: contact_ids },
+    });
+
+    return res.json({
+      success: true,
+      message: `Successfully deleted ${result.rowCount} contacts`,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Export contacts
+exports.exportContacts = async (req, res, next) => {
+  try {
+    const { tenant_id, id: user_id } = req.user;
+    const { format = 'json', company_id } = req.query;
+
+    let query = 'SELECT * FROM contacts WHERE tenant_id = $1';
+    const params = [tenant_id];
+
+    if (company_id) {
+      query += ' AND company_id = $2';
+      params.push(company_id);
+    }
+
+    const result = await pool.query(query, params);
+
+    await auditLogger({
+      tenant_id,
+      user_id,
+      action: 'EXPORT',
+      entity_table: 'contacts',
+      new_values: {
+        format,
+        record_count: result.rows.length,
+        filters: { company_id }
+      },
+    });
+
+    return res.json({
+      success: true,
+      count: result.rows.length,
+      data: result.rows,
     });
   } catch (error) {
     next(error);

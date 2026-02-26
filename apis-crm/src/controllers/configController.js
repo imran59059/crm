@@ -168,6 +168,10 @@ const generatePublicApiKey = async (req, res, next) => {
   try {
     const { tenant_id, id: user_id } = req.user;
 
+    // Check if a key already exists to determine if this is a rotation
+    const oldKeyRes = await pool.query('SELECT public_api_key FROM tenants WHERE id = $1', [tenant_id]);
+    const isRotation = oldKeyRes.rows.length > 0 && oldKeyRes.rows[0].public_api_key !== null;
+
     const result = await pool.query(
       `UPDATE tenants 
        SET public_api_key = gen_random_uuid(),
@@ -182,21 +186,51 @@ const generatePublicApiKey = async (req, res, next) => {
     await auditLogger({
       tenant_id,
       user_id,
-      action: 'UPDATE',
+      action: isRotation ? 'ROTATE_API_KEY' : 'GENERATE_API_KEY',
       entity_table: 'tenants',
       entity_id: tenant_id,
-      new_values: { action: 'GENERATE_PUBLIC_API_KEY' },
+      new_values: { action: isRotation ? 'ROTATE_PUBLIC_API_KEY' : 'GENERATE_PUBLIC_API_KEY' },
     });
 
     const baseUrl = `${req.protocol}://${req.get('host')}/api/leads/public`;
 
     return res.json({
       success: true,
-      message: 'Public API Key generated successfully',
+      message: `Public API Key ${isRotation ? 'rotated' : 'generated'} successfully`,
       data: {
         public_api_key: newKey,
         apiUrl: `${baseUrl}/${newKey}`
       }
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const revokePublicApiKey = async (req, res, next) => {
+  try {
+    const { tenant_id, id: user_id } = req.user;
+
+    await pool.query(
+      `UPDATE tenants 
+       SET public_api_key = NULL,
+           updated_at = CURRENT_TIMESTAMP
+       WHERE id = $1`,
+      [tenant_id]
+    );
+
+    await auditLogger({
+      tenant_id,
+      user_id,
+      action: 'REVOKE_API_KEY',
+      entity_table: 'tenants',
+      entity_id: tenant_id,
+      new_values: { action: 'REVOKE_PUBLIC_API_KEY' },
+    });
+
+    return res.json({
+      success: true,
+      message: 'Public API Key revoked successfully',
     });
   } catch (error) {
     next(error);
@@ -209,4 +243,5 @@ module.exports = {
   createCustomField,
   getPublicApiConfig,
   generatePublicApiKey,
+  revokePublicApiKey,
 };

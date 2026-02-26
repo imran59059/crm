@@ -1,6 +1,7 @@
 const pool = require('../config/database');
 const bcrypt = require('bcryptjs');
 const { generateToken } = require('../utils/jwt');
+const auditLogger = require('../utils/auditLogger');
 
 // ========== STEP 2: Register Tenant ==========
 exports.registerTenant = async (req, res, next) => {
@@ -77,6 +78,15 @@ exports.registerTenant = async (req, res, next) => {
 
     await client.query('COMMIT');
 
+    await auditLogger({
+      tenant_id,
+      user_id: userResult.rows[0].id,
+      action: 'TENANT_REGISTER',
+      entity_table: 'tenants',
+      entity_id: tenant_id,
+      new_values: { company_name, email, subdomain }
+    });
+
     return res.status(201).json({
       success: true,
       message: 'Tenant registered successfully',
@@ -125,6 +135,16 @@ exports.login = async (req, res, next) => {
     const user = result.rows[0];
 
     if (!user.is_active) {
+      await auditLogger({
+        tenant_id: user.tenant_id,
+        user_id: user.id,
+        action: 'LOGIN_FAILURE',
+        entity_table: 'users',
+        entity_id: user.id,
+        new_values: { email: sanitizedEmail, reason: 'Account suspended' },
+        user_agent: req.headers['user-agent'],
+        ip_address: req.ip
+      });
       return res.status(403).json({
         success: false,
         message: 'Account suspended',
@@ -134,6 +154,16 @@ exports.login = async (req, res, next) => {
     const isMatch = await bcrypt.compare(password, user.password_hash);
 
     if (!isMatch) {
+      await auditLogger({
+        tenant_id: user.tenant_id,
+        user_id: user.id,
+        action: 'LOGIN_FAILURE',
+        entity_table: 'users',
+        entity_id: user.id,
+        new_values: { email: sanitizedEmail, reason: 'Invalid password' },
+        user_agent: req.headers['user-agent'],
+        ip_address: req.ip
+      });
       return res.status(401).json({
         success: false,
         message: 'Invalid credentials',
@@ -190,6 +220,16 @@ exports.login = async (req, res, next) => {
       [user.id]
     );
 
+    await auditLogger({
+      tenant_id: user.tenant_id,
+      user_id: user.id,
+      action: 'LOGIN_SUCCESS',
+      entity_table: 'users',
+      entity_id: user.id,
+      user_agent: req.headers['user-agent'],
+      ip_address: req.ip
+    });
+
     // Generate JWT token
     const token = generateToken({
       user_id: user.id,
@@ -214,6 +254,30 @@ exports.login = async (req, res, next) => {
           permissions: permissions.sort(),
         },
       },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ========== Logout ==========
+exports.logout = async (req, res, next) => {
+  try {
+    const { tenant_id, id: user_id } = req.user;
+
+    await auditLogger({
+      tenant_id,
+      user_id,
+      action: 'LOGOUT',
+      entity_table: 'users',
+      entity_id: user_id,
+      user_agent: req.headers['user-agent'],
+      ip_address: req.ip
+    });
+
+    return res.json({
+      success: true,
+      message: 'Logged out successfully'
     });
   } catch (error) {
     next(error);

@@ -140,9 +140,8 @@ export function DealColumn({
             />
           )
         })}
-
         {deals.length === 0 && (
-          <div className="flex items-center justify-center h-96 text-center">
+          <div className="flex items-center justify-center mt-54 text-center">
             <p className="text-sm text-muted-foreground">No deals yet</p>
           </div>
         )}
@@ -151,7 +150,7 @@ export function DealColumn({
         {(user?.is_super_admin || user?.permissions?.includes('create_deal')) && (
           <button
             onClick={onAddDeal}
-            className="w-full flex items-center justify-center gap-2 py-2 text-muted-foreground hover:text-foreground hover:bg-muted rounded transition-colors mt-2"
+            className="w-full flex items-center justify-center gap-2 py-2 text-muted-foreground hover:text-foreground hover:border-primary/50 hover:bg-muted/30 rounded transition-colors mt-2 border border-dashed border-2 bg-background cursor-pointer "
           >
             <Plus size={16} />
             <span className="text-sm font-medium">Add Deal</span>

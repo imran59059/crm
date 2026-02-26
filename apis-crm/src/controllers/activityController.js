@@ -1,4 +1,5 @@
 const pool = require('../config/database');
+const auditLogger = require('../utils/auditLogger');
 
 const logActivity = async (req, res, next) => {
   try {
@@ -14,7 +15,7 @@ const logActivity = async (req, res, next) => {
        (tenant_id, type, subject, description, occurred_at, duration_minutes, 
         deal_id, contact_id, lead_id, company_id, created_by,
         call_direction, call_outcome, next_follow_up)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING id`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING *`,
       [
         tenant_id, type, subject, description, occurred_at || new Date(), duration_minutes,
         deal_id, contact_id, lead_id, company_id, user_id,
@@ -22,11 +23,84 @@ const logActivity = async (req, res, next) => {
       ]
     );
 
+    const activity = result.rows[0];
+
+    await auditLogger({
+      tenant_id,
+      user_id,
+      action: 'CREATE',
+      entity_table: 'activities',
+      entity_id: activity.id,
+      new_values: activity
+    });
+
     return res.status(201).json({
       success: true,
       message: 'Activity logged successfully',
-      data: { activity_id: result.rows[0].id },
+      data: activity,
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const updateActivity = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { subject, description, type, occurred_at } = req.body;
+    const { tenant_id, id: user_id } = req.user;
+
+    const oldActivity = await pool.query('SELECT * FROM activities WHERE id = $1 AND tenant_id = $2', [id, tenant_id]);
+    if (oldActivity.rows.length === 0) return res.status(404).json({ success: false, message: 'Activity not found' });
+
+    const result = await pool.query(
+      `UPDATE activities SET 
+        subject = COALESCE($1, subject),
+        description = COALESCE($2, description),
+        type = COALESCE($3, type),
+        occurred_at = COALESCE($4, occurred_at),
+        updated_at = CURRENT_TIMESTAMP
+       WHERE id = $5 AND tenant_id = $6
+       RETURNING *`,
+      [subject, description, type, occurred_at, id, tenant_id]
+    );
+
+    await auditLogger({
+      tenant_id,
+      user_id,
+      action: 'UPDATE',
+      entity_table: 'activities',
+      entity_id: id,
+      old_values: oldActivity.rows[0],
+      new_values: result.rows[0]
+    });
+
+    return res.json({ success: true, data: result.rows[0] });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const deleteActivity = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { tenant_id, id: user_id } = req.user;
+
+    const oldActivity = await pool.query('SELECT * FROM activities WHERE id = $1 AND tenant_id = $2', [id, tenant_id]);
+    if (oldActivity.rows.length === 0) return res.status(404).json({ success: false, message: 'Activity not found' });
+
+    await pool.query('DELETE FROM activities WHERE id = $1 AND tenant_id = $2', [id, tenant_id]);
+
+    await auditLogger({
+      tenant_id,
+      user_id,
+      action: 'DELETE',
+      entity_table: 'activities',
+      entity_id: id,
+      old_values: oldActivity.rows[0]
+    });
+
+    return res.json({ success: true, message: 'Activity deleted' });
   } catch (error) {
     next(error);
   }
@@ -57,7 +131,7 @@ const createActivity = async ({
        call_direction, call_outcome, next_follow_up
      )
      VALUES ($1,$2,$3,$4,COALESCE($5, CURRENT_TIMESTAMP),$6,$7,$8,$9,$10,$11,$12,$13,$14)
-     RETURNING id`,
+     RETURNING *`,
     [
       tenant_id,
       type,
@@ -75,6 +149,10 @@ const createActivity = async ({
       next_follow_up || null,
     ]
   );
+
+  // Note: We don't call auditLogger here because this is often called within a larger transaction 
+  // where the main record (lead/deal) creation is already being audited.
+
   return result.rows[0].id;
 };
 
@@ -105,5 +183,7 @@ const getActivitiesByLead = async (req, res, next) => {
 module.exports = {
   logActivity,
   createActivity,
-  getActivitiesByLead
+  getActivitiesByLead,
+  updateActivity,
+  deleteActivity
 };

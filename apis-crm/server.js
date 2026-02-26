@@ -5,7 +5,7 @@ const pool = require('./src/config/database');
 const PORT = config.port;
 
 // Start Server
-app.listen(PORT, () => {
+app.listen(PORT, '0.0.0.0', () => {
   console.log(`
   ╔═══════════════════════════════════════╗
   ║   🚀 CRM API Server Started           ║

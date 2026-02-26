@@ -70,6 +70,7 @@ export function MobileSidebar({ activeView, setActiveView, isOpen, onClose }: Mo
     const isAdmin = user?.role === "Admin" || user?.role === "super_admin"
 
     const showCrmMenu = canViewContacts || canViewCompanies || canViewDeals || canViewLeads || isAdmin
+    const showMarketingMenu = canViewCampaigns || isAdmin
 
     const getUserInitials = () => {
         if (user?.first_name && user?.last_name) {
@@ -171,20 +172,43 @@ export function MobileSidebar({ activeView, setActiveView, isOpen, onClose }: Mo
                             </div>
                         )}
 
-                        {/* Marketing */}
-                        {canViewCampaigns && (
-                            <button
-                                onClick={() => handleNavClick("marketing")}
-                                className={cn(
-                                    "w-full px-4 py-3 flex items-center gap-3 text-sm font-medium transition-colors mt-4",
-                                    activeView === "marketing"
-                                        ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                                        : "text-sidebar-foreground hover:bg-sidebar-accent/50",
+                        {/* Marketing Menu */}
+                        {showMarketingMenu && (
+                            <div className="px-2 mt-4">
+                                <button
+                                    onClick={() => toggleMenu("marketing")}
+                                    className={cn(
+                                        "w-full px-2 py-3 flex items-center justify-between text-sm font-medium transition-colors",
+                                        "text-sidebar-foreground hover:bg-sidebar-accent/30",
+                                    )}
+                                >
+                                    <div className="flex items-center gap-3">
+                                        <Send size={18} />
+                                        Marketing
+                                    </div>
+                                    <ChevronDown size={16} className={cn("transition-transform", expandedMenu === "marketing" && "rotate-180")} />
+                                </button>
+
+                                {expandedMenu === "marketing" && (
+                                    <div className="ml-2 space-y-1 mt-1">
+                                        <MenuItemSub
+                                            label="SMTP Settings"
+                                            active={activeView === "smtp"}
+                                            onClick={() => handleNavClick("smtp")}
+                                        />
+                                        <MenuItemSub
+                                            label="Email Sequences"
+                                            active={activeView === "email-sequences"}
+                                            onClick={() => handleNavClick("email-sequences")}
+                                        />
+                                        <MenuItemSub
+                                            label="Campaigns"
+                                            active={activeView === "campaigns"}
+                                            onClick={() => handleNavClick("campaigns")}
+                                        />
+                                    </div>
                                 )}
-                            >
-                                <Send size={18} />
-                                Marketing
-                            </button>
+                            </div>
                         )}
 
                         {/* Workflows */}

@@ -125,6 +125,11 @@ const updateTask = async (req, res, next) => {
         const { title, description, priority, date, assigned_to: req_assigned_to, company_id: req_company_id, completed } = req.body;
         const { tenant_id, id: user_id } = req.user;
 
+        const oldTask = await pool.query('SELECT * FROM tasks WHERE id = $1 AND tenant_id = $2', [id, tenant_id]);
+        if (oldTask.rows.length === 0) {
+            return res.status(404).json({ success: false, message: 'Task not found' });
+        }
+
         let status = undefined;
         if (completed !== undefined) {
             status = completed ? 'done' : 'todo';
@@ -145,17 +150,14 @@ const updateTask = async (req, res, next) => {
             [title, description, priority, date, req_assigned_to, req_company_id, status, id, tenant_id]
         );
 
-        if (result.rows.length === 0) {
-            return res.status(404).json({ success: false, message: 'Task not found' });
-        }
-
         await auditLogger({
             tenant_id,
             user_id,
             action: 'UPDATE',
             entity_table: 'tasks',
             entity_id: id,
-            new_values: { title, priority, status }
+            old_values: oldTask.rows[0],
+            new_values: result.rows[0]
         });
 
         return res.json({

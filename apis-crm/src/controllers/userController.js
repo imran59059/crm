@@ -134,11 +134,11 @@ exports.getUserById = async (req, res, next) => {
 exports.updateUser = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { first_name, last_name, role_id, avatar } = req.body;
+    const { first_name, last_name, role_id, avatar, is_super_admin } = req.body;
     const { tenant_id, id: updater_id } = req.user;
 
     const oldData = await pool.query(
-      'SELECT first_name, last_name, role_id FROM users WHERE id = $1 AND tenant_id = $2',
+      'SELECT first_name, last_name, role_id, is_super_admin FROM users WHERE id = $1 AND tenant_id = $2',
       [id, tenant_id]
     );
 
@@ -152,10 +152,11 @@ exports.updateUser = async (req, res, next) => {
            last_name = COALESCE($2, last_name),
            role_id = COALESCE($3, role_id),
            avatar = COALESCE($4, avatar),
+           is_super_admin = COALESCE($5, is_super_admin),
            updated_at = CURRENT_TIMESTAMP
-       WHERE id = $5 AND tenant_id = $6
-       RETURNING id, email, first_name, last_name, role_id`,
-      [first_name, last_name, role_id, avatar, id, tenant_id]
+       WHERE id = $6 AND tenant_id = $7
+       RETURNING id, email, first_name, last_name, role_id, is_super_admin`,
+      [first_name, last_name, role_id, avatar, is_super_admin, id, tenant_id]
     );
 
     await auditLogger({
@@ -165,7 +166,7 @@ exports.updateUser = async (req, res, next) => {
       entity_table: 'users',
       entity_id: id,
       old_values: oldData.rows[0],
-      new_values: { first_name, last_name, role_id },
+      new_values: { first_name, last_name, role_id, is_super_admin },
     });
 
     return res.json({

@@ -22,8 +22,10 @@ export default function DashboardLayout({
     // e.g., /dashboard/leads -> leads
     const getActiveView = () => {
         const parts = pathname.split('/').filter(Boolean)
-        if (parts.length === 0 || parts[0] === "dashboard") return "home"
-        return parts[0]
+        if (parts.length === 0 || (parts.length === 1 && parts[0] === "dashboard")) return "home"
+        // If it starts with /dashboard/, join the rest. Otherwise join all parts.
+        const relevantParts = parts[0] === "dashboard" ? parts.slice(1) : parts
+        return relevantParts.join('/')
     }
 
     const activeView = getActiveView()

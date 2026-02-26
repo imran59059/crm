@@ -77,12 +77,21 @@ const addDealProducts = async (req, res, next) => {
   try {
     const { id: deal_id } = req.params;
     const { product_id, quantity, discount } = req.body;
-    const { tenant_id } = req.user;
+    const { tenant_id, id: user_id } = req.user;
 
     await client.query('BEGIN');
 
+    // Fetch old deal state
+    const oldDealRes = await client.query('SELECT * FROM deals WHERE id = $1 AND tenant_id = $2', [deal_id, tenant_id]);
+    if (oldDealRes.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: 'Deal not found' });
+    }
+    const oldDeal = oldDealRes.rows[0];
+
+    // Fetch product details
     const productResult = await client.query(
-      'SELECT unit_price FROM products WHERE id = $1 AND tenant_id = $2',
+      'SELECT name, unit_price FROM products WHERE id = $1 AND tenant_id = $2',
       [product_id, tenant_id]
     );
 
@@ -91,14 +100,16 @@ const addDealProducts = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Product not found' });
     }
 
-    const unit_price = productResult.rows[0].unit_price;
+    const { name: product_name, unit_price } = productResult.rows[0];
 
+    // Insert deal product
     await client.query(
       `INSERT INTO deal_products (deal_id, product_id, quantity, price_at_sale, discount)
        VALUES ($1, $2, $3, $4, $5)`,
       [deal_id, product_id, quantity, unit_price, discount || 0]
     );
 
+    // Update deal total amount
     const totalResult = await client.query(
       `SELECT SUM(total_amount) as total FROM deal_products WHERE deal_id = $1`,
       [deal_id]
@@ -106,18 +117,31 @@ const addDealProducts = async (req, res, next) => {
 
     const new_total = totalResult.rows[0].total || 0;
 
-    await client.query(
-      'UPDATE deals SET amount = $1 WHERE id = $2',
+    const updatedDealResult = await client.query(
+      'UPDATE deals SET amount = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2 RETURNING *',
       [new_total, deal_id]
     );
 
+    // Log Activity
     await createActivity({
       tenant_id,
       user_id,
       type: 'Note',
-      subject: `Deal stage changed: ${row.old_stage || 'N/A'} → ${row.new_stage}`,
-      description: note || `Stage moved from ${row.old_stage || 'N/A'} to ${row.new_stage}.`,
+      subject: `Product Added: ${product_name}`,
+      description: `Added ${quantity} unit(s) of ${product_name} to deal. Total amount updated to ${new_total}.`,
       deal_id,
+      client
+    });
+
+    // Audit Log
+    await auditLogger({
+      tenant_id,
+      user_id,
+      action: 'UPDATE',
+      entity_table: 'deals',
+      entity_id: deal_id,
+      old_values: { amount: oldDeal.amount },
+      new_values: { amount: new_total, added_product: product_name, quantity }
     });
 
     await client.query('COMMIT');
@@ -125,7 +149,7 @@ const addDealProducts = async (req, res, next) => {
     return res.status(201).json({
       success: true,
       message: 'Product added to deal',
-      data: { deal_total: new_total },
+      data: updatedDealResult.rows[0],
     });
   } catch (error) {
     await client.query('ROLLBACK');
@@ -739,6 +763,15 @@ const updatePipeline = async (req, res, next) => {
       );
     }
 
+    const oldPipeline = await pool.query('SELECT * FROM pipelines WHERE id = $1 AND tenant_id = $2', [id, tenant_id]);
+
+    if (oldPipeline.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Pipeline not found'
+      });
+    }
+
     const result = await pool.query(
       `UPDATE pipelines 
        SET name = COALESCE($1, name), 
@@ -748,13 +781,6 @@ const updatePipeline = async (req, res, next) => {
       [name, is_default, id, tenant_id]
     );
 
-    if (result.rowCount === 0) {
-      return res.status(404).json({
-        success: false,
-        message: 'Pipeline not found'
-      });
-    }
-
     // Log in audit trail
     await auditLogger({
       tenant_id,
@@ -762,7 +788,8 @@ const updatePipeline = async (req, res, next) => {
       action: 'UPDATE',
       entity_table: 'pipelines',
       entity_id: id,
-      new_values: { name, is_default }
+      old_values: oldPipeline.rows[0],
+      new_values: result.rows[0]
     });
 
     return res.json({
@@ -851,6 +878,12 @@ const updatePipelineStage = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'No fields to update' });
     }
 
+    const oldStage = await pool.query('SELECT * FROM pipeline_stages WHERE id = $1 AND tenant_id = $2', [id, tenant_id]);
+
+    if (oldStage.rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Pipeline stage not found' });
+    }
+
     values.push(id, tenant_id);
 
     const result = await pool.query(
@@ -861,17 +894,14 @@ const updatePipelineStage = async (req, res, next) => {
       values
     );
 
-    if (result.rows.length === 0) {
-      return res.status(404).json({ success: false, message: 'Pipeline stage not found' });
-    }
-
     await auditLogger({
       tenant_id,
       user_id,
       action: 'UPDATE',
       entity_table: 'pipeline_stages',
       entity_id: id,
-      new_values: req.body,
+      old_values: oldStage.rows[0],
+      new_values: result.rows[0],
     });
 
     return res.json({
@@ -953,6 +983,44 @@ const getAvailableOwners = async (req, res, next) => {
   }
 };
 
+// ========== EXPORT DEALS ==========
+const exportDeals = async (req, res, next) => {
+  try {
+    const { tenant_id, id: user_id } = req.user;
+    const { format = 'json', pipeline_id } = req.query;
+
+    let query = 'SELECT * FROM deals WHERE tenant_id = $1';
+    const params = [tenant_id];
+
+    if (pipeline_id) {
+      query += ' AND pipeline_id = $2';
+      params.push(pipeline_id);
+    }
+
+    const result = await pool.query(query, params);
+
+    await auditLogger({
+      tenant_id,
+      user_id,
+      action: 'EXPORT',
+      entity_table: 'deals',
+      new_values: {
+        format,
+        record_count: result.rows.length,
+        filters: { pipeline_id }
+      },
+    });
+
+    return res.json({
+      success: true,
+      count: result.rows.length,
+      data: result.rows,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 // ========== EXPORTS ==========
 module.exports = {
   setSalesGoal,
@@ -970,4 +1038,5 @@ module.exports = {
   updatePipelineStage,
   deletePipelineStage,
   getAvailableOwners,
+  exportDeals,
 };

@@ -5,6 +5,7 @@ const { errorHandler } = require('./utils/errorHandler');
 
 // Import Routes
 const systemRoutes = require('./routes/system');
+const emailTraceRoutes = require('./routes/emailTrace');
 const authRoutes = require('./routes/auth');
 const configRoutes = require('./routes/config');
 const userRoutes = require('./routes/users');
@@ -20,6 +21,7 @@ const companyRoutes = require('./routes/companies');
 const scoringRoutes = require('./routes/scoring');
 const statusRoutes = require('./routes/statuses');
 const auditRoutes = require('./routes/audit');
+const bullBoardAdapter = require('./config/bullBoard');
 
 const app = express();
 
@@ -33,6 +35,7 @@ app.use(cors({
     'http://192.168.1.17:3000',
     'http://192.168.1.17:5000',
     'http://192.168.1.31:3000',
+    'http://192.168.1.31:5000',
     'http://127.0.0.1:3000'
   ],
   credentials: true
@@ -51,6 +54,7 @@ app.get('/health', (req, res) => {
 
 // API Routes
 app.use('/api/system', systemRoutes);
+app.use('/api/email', emailTraceRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/config', configRoutes);
 app.use('/api/users', userRoutes);
@@ -69,7 +73,12 @@ app.use('/api/scoring', scoringRoutes);
 app.use('/api/statuses', statusRoutes);
 app.use('/api/tasks', require('./routes/tasks'));
 app.use('/api/reports', require('./routes/reports'));
+app.use('/api/smtp', require('./routes/smtp'));
+app.use('/api/sequences', require('./routes/sequences'));
 app.use('/api/audit', auditRoutes);
+
+// Monitoring - Bull-board
+app.use('/admin/queues', bullBoardAdapter.getRouter());
 
 // 404 Handler
 app.use((req, res) => {
