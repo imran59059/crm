@@ -68,6 +68,15 @@ export function CreateContactDialog({
     const isVip = watch("is_vip")
     const selectedListIds = watch("list_ids") || []
 
+    // Sync list selection with selectedListId prop
+    useEffect(() => {
+        if (open && selectedListId && selectedListId !== "all") {
+            setValue("list_ids", [selectedListId])
+        } else if (open) {
+            setValue("list_ids", [])
+        }
+    }, [open, selectedListId, setValue])
+
     // Fetch companies when dialog opens
     useEffect(() => {
         if (open) {
@@ -259,25 +268,27 @@ export function CreateContactDialog({
                             {availableLists.length === 0 ? (
                                 <p className="text-sm text-muted-foreground">No contact lists available</p>
                             ) : (
-                                availableLists.map((list) => (
-                                    <div key={list.id} className="flex items-center space-x-2">
-                                        <Checkbox
-                                            id={`list-${list.id}`}
-                                            checked={selectedListIds.includes(list.id)}
-                                            onCheckedChange={() => toggleListSelection(list.id)}
-                                            disabled={isSubmitting}
-                                        />
-                                        <Label
-                                            htmlFor={`list-${list.id}`}
-                                            className="text-sm font-normal cursor-pointer flex-1"
-                                        >
-                                            {list.name}
-                                            <span className="text-xs text-muted-foreground ml-2">
-                                                ({list.member_count} contacts)
-                                            </span>
-                                        </Label>
-                                    </div>
-                                ))
+                                availableLists
+                                    .filter((l) => l.id !== "all")
+                                    .map((list) => (
+                                        <div key={list.id} className="flex items-center space-x-2">
+                                            <Checkbox
+                                                id={`list-${list.id}`}
+                                                checked={selectedListIds.includes(list.id)}
+                                                onCheckedChange={() => toggleListSelection(list.id)}
+                                                disabled={isSubmitting}
+                                            />
+                                            <Label
+                                                htmlFor={`list-${list.id}`}
+                                                className="text-sm font-normal cursor-pointer flex-1"
+                                            >
+                                                {list.name}
+                                                <span className="text-xs text-muted-foreground ml-2">
+                                                    ({list.member_count} contacts)
+                                                </span>
+                                            </Label>
+                                        </div>
+                                    ))
                             )}
                         </div>
                         {selectedListIds.length > 0 && (

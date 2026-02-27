@@ -4,9 +4,29 @@ import { useState, useEffect } from "react"
 import { Search, Plus, Users, MapPin, MoreVertical, Loader2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { CompanyDetails } from "@/components/company-details"
+import { CreateCompanyDialog } from "./companies/create-company-dialog"
+import { EditCompanyDialog } from "./companies/edit-company-dialog"
 import { companiesApi } from "@/lib/api/companies"
 import type { Company } from "@/lib/types/companies"
 import { toast } from "sonner"
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+    DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu"
+import { Edit2, Trash2 } from "lucide-react"
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 
 export function CompaniesView() {
     const [companies, setCompanies] = useState<Company[]>([])
@@ -15,6 +35,11 @@ export function CompaniesView() {
     const [filterStatus, setFilterStatus] = useState<"all" | "prospect" | "customer" | "partner">("all")
     const [selectedCompany, setSelectedCompany] = useState<any>(null)
     const [selectedIndex, setSelectedIndex] = useState(0)
+    const [showCreateDialog, setShowCreateDialog] = useState(false)
+    const [companyToEdit, setCompanyToEdit] = useState<Company | null>(null)
+    const [showEditDialog, setShowEditDialog] = useState(false)
+    const [companyToDelete, setCompanyToDelete] = useState<Company | null>(null)
+    const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
 
     useEffect(() => {
         fetchCompanies()
@@ -45,6 +70,34 @@ export function CompaniesView() {
 
         return matchesSearch && matchesStatus
     })
+
+    const handleEditCompanyAction = (e: React.MouseEvent, company: Company) => {
+        e.stopPropagation()
+        setCompanyToEdit(company)
+        setShowEditDialog(true)
+    }
+
+    const handleDeleteCompanyAction = (e: React.MouseEvent, company: Company) => {
+        e.stopPropagation()
+        setCompanyToDelete(company)
+        setIsDeleteDialogOpen(true)
+    }
+
+    const confirmDeleteCompany = async () => {
+        if (!companyToDelete) return
+
+        try {
+            await companiesApi.delete(companyToDelete.id)
+            toast.success("Company deleted successfully")
+            fetchCompanies()
+        } catch (error) {
+            toast.error(error instanceof Error ? error.message : "Failed to delete company")
+            console.error(error)
+        } finally {
+            setIsDeleteDialogOpen(false)
+            setCompanyToDelete(null)
+        }
+    }
 
     const getStatusColor = (status: string) => {
         switch (status) {
@@ -95,8 +148,11 @@ export function CompaniesView() {
                         <h1 className="text-2xl font-bold text-foreground">Companies</h1>
                         <p className="text-sm text-muted-foreground mt-1">{companies.length} companies</p>
                     </div>
-                    <button className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-2 font-medium">
-                        <Plus size={18} />
+                    <button
+                        onClick={() => setShowCreateDialog(true)}
+                        className="bg-blue-600 text-white px-5 py-2.5 rounded-xl hover:bg-blue-700 transition-all flex items-center gap-2 font-semibold shadow-lg shadow-blue-600/20 active:scale-95"
+                    >
+                        <Plus size={20} />
                         Add Company
                     </button>
                 </div>
@@ -151,10 +207,7 @@ export function CompaniesView() {
                             <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide">
                                 Revenue
                             </th>
-                            <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                                Total Contacts
-                            </th>
-                            <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                            <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide text-right">
                                 Actions
                             </th>
                         </tr>
@@ -171,7 +224,7 @@ export function CompaniesView() {
                             >
                                 <td className="px-6 py-4">
                                     <div className="flex items-center gap-3">
-                                        <div className="w-8 h-8 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center text-white text-xs font-semibold">
+                                        <div className="w-8 h-8 bg-gradient-to-br from-blue-500 to-pink-500 rounded-full flex items-center justify-center text-white text-xs font-semibold">
                                             {getCompanyInitials(company.name)}
                                         </div>
                                         <div>
@@ -199,15 +252,31 @@ export function CompaniesView() {
                                     </span>
                                 </td>
                                 <td className="px-6 py-4 font-medium text-foreground">{formatRevenue(company.revenue)}</td>
-                                <td className="px-6 py-4">
-                                    <span className="inline-flex items-center px-3 py-1 rounded-full bg-green-100 text-green-800 text-sm font-medium">
-                                        {company.contact_count || 0}
-                                    </span>
-                                </td>
-                                <td className="px-6 py-4">
-                                    <button className="text-muted-foreground hover:text-foreground transition-colors p-2">
-                                        <MoreVertical size={18} />
-                                    </button>
+                                <td className="px-6 py-4 text-right" onClick={(e) => e.stopPropagation()}>
+                                    <DropdownMenu>
+                                        <DropdownMenuTrigger asChild>
+                                            <button className="text-muted-foreground hover:text-foreground transition-colors p-2 rounded-lg hover:bg-muted">
+                                                <MoreVertical size={18} />
+                                            </button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent align="end" className="rounded-xl border-border shadow-xl w-48">
+                                            <DropdownMenuItem
+                                                onClick={(e) => handleEditCompanyAction(e as any, company)}
+                                                className="flex items-center gap-2 py-3 cursor-pointer"
+                                            >
+                                                <Edit2 size={16} className="text-blue-500" />
+                                                <span className="font-medium">Edit Details</span>
+                                            </DropdownMenuItem>
+                                            <DropdownMenuSeparator />
+                                            <DropdownMenuItem
+                                                onClick={(e) => handleDeleteCompanyAction(e as any, company)}
+                                                className="flex items-center gap-2 py-3 cursor-pointer text-red-600 focus:text-red-600 focus:bg-red-50"
+                                            >
+                                                <Trash2 size={16} />
+                                                <span className="font-medium">Delete Company</span>
+                                            </DropdownMenuItem>
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
                                 </td>
                             </tr>
                         ))}
@@ -233,6 +302,51 @@ export function CompaniesView() {
                     }}
                 />
             )}
+
+            <CreateCompanyDialog
+                open={showCreateDialog}
+                onClose={() => setShowCreateDialog(false)}
+                onSuccess={fetchCompanies}
+            />
+
+            <EditCompanyDialog
+                open={showEditDialog}
+                onClose={() => {
+                    setShowEditDialog(false)
+                    setCompanyToEdit(null)
+                }}
+                onSuccess={fetchCompanies}
+                company={companyToEdit}
+            />
+
+            <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+                <AlertDialogContent className="rounded-2xl border-none shadow-2xl animate-in zoom-in-95 duration-200">
+                    <AlertDialogHeader>
+                        <AlertDialogTitle className="text-xl font-bold text-slate-900 flex items-center gap-2">
+                            <div className="p-2 rounded-full bg-red-50 text-red-500">
+                                <Trash2 size={20} />
+                            </div>
+                            Delete Company?
+                        </AlertDialogTitle>
+                        <AlertDialogDescription className="text-slate-500 text-sm py-2">
+                            Are you sure you want to delete <span className="font-semibold text-slate-900">"{companyToDelete?.name}"</span>?
+                            <br />
+                            This action cannot be undone if there are no contacts attached.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter className="gap-2 sm:gap-0">
+                        <AlertDialogCancel className="rounded-xl border-slate-200 hover:bg-slate-50 transition-colors font-medium">
+                            Cancel
+                        </AlertDialogCancel>
+                        <AlertDialogAction
+                            onClick={confirmDeleteCompany}
+                            className="rounded-xl bg-red-500 hover:bg-red-600 text-white font-semibold transition-all hover:scale-[1.02] active:scale-[0.98] shadow-lg shadow-red-500/20 border-none"
+                        >
+                            Confirm Delete
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </div>
     )
 }

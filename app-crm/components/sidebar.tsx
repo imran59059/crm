@@ -229,7 +229,7 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
         )}
 
         {/* Workflows */}
-        {(hasPermission("manage_workflows") || isAdmin) && (
+        {/* {(hasPermission("manage_workflows") || isAdmin) && (
           <button
             onClick={() => handleNavClick("workflows")}
             className={cn(
@@ -244,7 +244,7 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
             <Zap size={18} />
             {!isCollapsed && "Workflows"}
           </button>
-        )}
+        )} */}
 
         {/* Tickets */}
         {canViewTickets && (

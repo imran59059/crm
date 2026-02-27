@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { Plus, Edit2, Trash2, Mail, CheckCircle2, XCircle, Loader2, ShieldCheck, Server } from "lucide-react"
+import { Plus, Edit2, Trash2, Mail, CheckCircle2, XCircle, Loader2, ShieldCheck, Server, X } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/table"
 import { smtpApi, type SmtpConfig } from "@/lib/api/smtp"
 import { cn } from "@/lib/utils"
+import { ScrollArea } from "@/components/ui/scroll-area"
 
 export function SmtpView() {
     const [configs, setConfigs] = useState<SmtpConfig[]>([])
@@ -53,7 +54,10 @@ export function SmtpView() {
         encryption: "tls",
         is_active: true,
         is_default: false,
+        provider_limit: 200,
+        sender_emails: [] as string[],
     })
+    const [newSenderEmail, setNewSenderEmail] = useState("")
 
     useEffect(() => {
         fetchConfigs()
@@ -84,7 +88,10 @@ export function SmtpView() {
             encryption: "tls",
             is_active: true,
             is_default: configs.length === 0,
+            provider_limit: 200,
+            sender_emails: [],
         })
+        setNewSenderEmail("")
         setShowDialog(true)
     }
 
@@ -101,21 +108,22 @@ export function SmtpView() {
             encryption: config.encryption,
             is_active: config.is_active,
             is_default: config.is_default,
+            provider_limit: config.provider_limit || 200,
+            sender_emails: config.sender_emails || [],
         })
+        setNewSenderEmail("")
         setShowDialog(true)
     }
 
     const handleSubmit = async () => {
         try {
-            if (!formData.provider_name || !formData.smtp_host || !formData.smtp_user || (!editingConfig && !formData.smtp_pass) || !formData.from_email) {
+            if (!formData.provider_name || !formData.smtp_host || !formData.smtp_user || (!editingConfig && !formData.smtp_pass) || !formData.from_email || !formData.provider_limit) {
                 toast.error("Please fill in all required fields")
                 return
             }
 
             setIsSubmitLoading(true)
             if (editingConfig) {
-                // If smtp_pass is empty, it means the user didn't change it,
-                // so we should not send it to the API to avoid overwriting with an empty string.
                 const { smtp_pass, ...restOfFormData } = formData;
                 const dataToUpdate = smtp_pass ? formData : restOfFormData;
 
@@ -153,7 +161,6 @@ export function SmtpView() {
             }
             setIsTestLoading(true)
             const testData = { ...formData }
-            // If editing and pass is empty, we can't test because we don't have the pass on frontend
             if (editingConfig && !formData.smtp_pass) {
                 toast.info("Please enter the password to test connection")
                 setIsTestLoading(false)
@@ -171,6 +178,30 @@ export function SmtpView() {
         } finally {
             setIsTestLoading(false)
         }
+    }
+
+    const addSenderEmail = () => {
+        if (!newSenderEmail) return
+        if (!newSenderEmail.includes("@")) {
+            toast.error("Please enter a valid email")
+            return
+        }
+        if (formData.sender_emails.includes(newSenderEmail)) {
+            toast.error("Email already added")
+            return
+        }
+        setFormData({
+            ...formData,
+            sender_emails: [...formData.sender_emails, newSenderEmail]
+        })
+        setNewSenderEmail("")
+    }
+
+    const removeSenderEmail = (email: string) => {
+        setFormData({
+            ...formData,
+            sender_emails: formData.sender_emails.filter(e => e !== email)
+        })
     }
 
     return (
@@ -239,9 +270,25 @@ export function SmtpView() {
                                         </div>
                                     </TableCell>
                                     <TableCell>
-                                        <div className="flex flex-col text-sm">
+                                        <div className="flex flex-col text-sm gap-1">
                                             <span className="font-medium">{config.smtp_user}</span>
-                                            <span className="text-xs text-muted-foreground">Sender: {config.from_name ? `${config.from_name} <${config.from_email}>` : config.from_email}</span>
+                                            <span className="text-xs text-muted-foreground italic">
+                                                Primary: {config.from_name ? `${config.from_name} <${config.from_email}>` : config.from_email}
+                                            </span>
+                                            {config.sender_emails && config.sender_emails.length > 0 && (
+                                                <div className="flex flex-wrap gap-1 mt-1">
+                                                    {config.sender_emails.map((email: string) => (
+                                                        <Badge key={email} variant="outline" className="text-[10px] px-1 py-0 h-4 border-muted-foreground/20">
+                                                            {email}
+                                                        </Badge>
+                                                    ))}
+                                                </div>
+                                            )}
+                                            <div className="flex items-center gap-1.5 mt-0.5">
+                                                <Badge variant="secondary" className="text-[10px] h-4 px-1.5 bg-amber-50 text-amber-700 border-amber-200">
+                                                    Limit: {config.provider_limit || 200}/day
+                                                </Badge>
+                                            </div>
                                         </div>
                                     </TableCell>
                                     <TableCell>
@@ -275,156 +322,212 @@ export function SmtpView() {
             </div>
 
             <Dialog open={showDialog} onOpenChange={setShowDialog}>
-                <DialogContent className="sm:max-w-[500px]">
-                    <DialogHeader>
-                        <DialogTitle>{editingConfig ? "Edit SMTP Config" : "Add SMTP Config"}</DialogTitle>
-                        <DialogDescription>
-                            Configure the SMTP server details for sending emails.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <div className="grid gap-4 py-4">
-                        <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-2">
-                                <Label htmlFor="provider_name">Provider Name <span className="text-destructive">*</span></Label>
-                                <Input
-                                    id="provider_name"
-                                    placeholder="e.g. Google Workspace"
-                                    value={formData.provider_name}
-                                    onChange={(e) => setFormData({ ...formData, provider_name: e.target.value })}
-                                />
+                <DialogContent
+                    showCloseButton={false}
+                    className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-transparent border-none p-0 shadow-none sm:max-w-none translate-x-0 translate-y-0 top-0 left-0 focus:outline-none [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
+                >
+                    <div className="relative my-10 w-[calc(100vw-2rem)] max-w-[550px] animate-in fade-in zoom-in-95 duration-200">
+                        <div className="bg-background border rounded-lg shadow-lg p-6 flex flex-col gap-4">
+                            <button
+                                onClick={() => setShowDialog(false)}
+                                className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none z-10"
+                            >
+                                <X className="h-4 w-4" />
+                                <span className="sr-only">Close</span>
+                            </button>
+
+                            <DialogHeader>
+                                <DialogTitle>{editingConfig ? "Edit SMTP Config" : "Add SMTP Config"}</DialogTitle>
+                                <DialogDescription>
+                                    Configure the SMTP server details for sending emails.
+                                </DialogDescription>
+                            </DialogHeader>
+                            <div className="grid gap-4 py-4">
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div className="space-y-2">
+                                        <Label htmlFor="provider_name">Provider Name <span className="text-destructive">*</span></Label>
+                                        <Input
+                                            id="provider_name"
+                                            placeholder="e.g. Google Workspace"
+                                            value={formData.provider_name}
+                                            onChange={(e) => setFormData({ ...formData, provider_name: e.target.value })}
+                                        />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label htmlFor="encryption">Encryption</Label>
+                                        <Select
+                                            value={formData.encryption}
+                                        >
+                                            <SelectTrigger id="encryption">
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="tls">
+                                                    TLS (Recommended)
+                                                </SelectItem>
+                                                <SelectItem
+                                                    value="ssl"
+                                                    disabled
+                                                    className="opacity-50 cursor-not-allowed pointer-events-none"
+                                                >
+                                                    SSL
+                                                </SelectItem>
+                                                <SelectItem
+                                                    value="none"
+                                                    disabled
+                                                    className="opacity-50 cursor-not-allowed pointer-events-none"
+                                                >
+                                                    None
+                                                </SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-3 gap-4">
+                                    <div className="col-span-2 space-y-2">
+                                        <Label htmlFor="smtp_host">SMTP Host <span className="text-destructive">*</span></Label>
+                                        <Input
+                                            id="smtp_host"
+                                            placeholder="smtp.example.com"
+                                            value={formData.smtp_host}
+                                            onChange={(e) => setFormData({ ...formData, smtp_host: e.target.value })}
+                                        />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label htmlFor="smtp_port">Port <span className="text-destructive">*</span></Label>
+                                        <Input
+                                            id="smtp_port"
+                                            type="number"
+                                            placeholder="587"
+                                            value={formData.smtp_port}
+                                            onChange={(e) => setFormData({ ...formData, smtp_port: parseInt(e.target.value) })}
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div className="space-y-2">
+                                        <Label htmlFor="smtp_user">SMTP User / Email <span className="text-destructive">*</span></Label>
+                                        <Input
+                                            id="smtp_user"
+                                            placeholder="user@example.com"
+                                            value={formData.smtp_user}
+                                            onChange={(e) => setFormData({ ...formData, smtp_user: e.target.value })}
+                                        />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label htmlFor="smtp_pass">
+                                            SMTP Password {editingConfig ? "(Leave blank to keep current)" : <span className="text-destructive">*</span>}
+                                        </Label>
+                                        <Input
+                                            id="smtp_pass"
+                                            type="password"
+                                            placeholder="••••••••"
+                                            value={formData.smtp_pass}
+                                            onChange={(e) => setFormData({ ...formData, smtp_pass: e.target.value })}
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-4 border-t pt-4 mt-2">
+                                    <div className="space-y-2">
+                                        <Label htmlFor="from_email">Sender Email <span className="text-destructive">*</span></Label>
+                                        <Input
+                                            id="from_email"
+                                            placeholder="marketing@yourbrand.com"
+                                            value={formData.from_email}
+                                            onChange={(e) => setFormData({ ...formData, from_email: e.target.value })}
+                                        />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label htmlFor="from_name">Sender Name</Label>
+                                        <Input
+                                            id="from_name"
+                                            placeholder="Your Brand Name"
+                                            value={formData.from_name}
+                                            onChange={(e) => setFormData({ ...formData, from_name: e.target.value })}
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-1 gap-4">
+                                    <div className="space-y-2">
+                                        <Label htmlFor="provider_limit">Daily Send Limit <span className="text-destructive">*</span></Label>
+                                        <Input
+                                            id="provider_limit"
+                                            type="number"
+                                            placeholder="200"
+                                            value={formData.provider_limit}
+                                            onChange={(e) => setFormData({ ...formData, provider_limit: parseInt(e.target.value) || 0 })}
+                                        />
+                                        <p className="text-[10px] text-muted-foreground">Max emails allowed per day for this SMTP.</p>
+                                    </div>
+                                </div>
+
+                                <div className="space-y-3 border-t pt-4">
+                                    <Label>Additional Sender Emails</Label>
+                                    <div className="flex gap-2">
+                                        <Input
+                                            placeholder="alternate@brand.com"
+                                            value={newSenderEmail}
+                                            onChange={(e) => setNewSenderEmail(e.target.value)}
+                                            onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addSenderEmail())}
+                                        />
+                                        <Button type="button" variant="outline" size="sm" onClick={addSenderEmail}>Add</Button>
+                                    </div>
+                                    <div className="flex flex-wrap gap-2">
+                                        {formData.sender_emails.map((email) => (
+                                            <Badge key={email} variant="secondary" className="pl-2 pr-1 py-1 gap-1">
+                                                {email}
+                                                <button onClick={() => removeSenderEmail(email)} className="hover:bg-muted rounded-full p-0.5">
+                                                    <XCircle className="h-3 w-3" />
+                                                </button>
+                                            </Badge>
+                                        ))}
+                                        {formData.sender_emails.length === 0 && (
+                                            <span className="text-xs text-muted-foreground italic">No additional emails added.</span>
+                                        )}
+                                    </div>
+                                </div>
+
+                                <div className="flex items-center justify-between border-t pt-4 px-1">
+                                    <div className="flex items-center space-x-2">
+                                        <Switch
+                                            id="is_active"
+                                            checked={formData.is_active}
+                                            onCheckedChange={(v) => setFormData({ ...formData, is_active: v })}
+                                            className="data-[state=unchecked]:bg-slate-500 data-[state=checked]:bg-green-600"
+                                        />
+                                        <Label htmlFor="is_active" className="cursor-pointer">Active</Label>
+                                    </div>
+                                    <div className="flex items-center space-x-2">
+                                        <Switch
+                                            id="is_default"
+                                            checked={formData.is_default}
+                                            onCheckedChange={(v) => setFormData({ ...formData, is_default: v })}
+                                            className="data-[state=unchecked]:bg-slate-500 data-[state=checked]:bg-green-600"
+                                        />
+                                        <Label htmlFor="is_default" className="cursor-pointer">Default Server</Label>
+                                    </div>
+                                </div>
                             </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="encryption">Encryption</Label>
-                                <Select
-                                    value={formData.encryption}
-                                // onValueChange={(v) => setFormData({ ...formData, encryption: v })}
+                            <DialogFooter className="gap-2 sm:gap-0 mt-4 border-t pt-4">
+                                <Button
+                                    variant="outline"
+                                    onClick={handleTestConnection}
+                                    disabled={isTestLoading || isSubmitLoading}
                                 >
-                                    <SelectTrigger id="encryption">
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="tls">
-                                            TLS (Recommended)
-                                        </SelectItem>
-                                        <SelectItem
-                                            value="ssl"
-                                            disabled
-                                            className="opacity-50 cursor-not-allowed pointer-events-none"
-                                        >
-                                            SSL
-                                        </SelectItem>
-                                        <SelectItem
-                                            value="none"
-                                            disabled
-                                            className="opacity-50 cursor-not-allowed pointer-events-none"
-                                        >
-                                            None
-                                        </SelectItem>
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                        </div>
-
-                        <div className="grid grid-cols-3 gap-4">
-                            <div className="col-span-2 space-y-2">
-                                <Label htmlFor="smtp_host">SMTP Host <span className="text-destructive">*</span></Label>
-                                <Input
-                                    id="smtp_host"
-                                    placeholder="smtp.example.com"
-                                    value={formData.smtp_host}
-                                    onChange={(e) => setFormData({ ...formData, smtp_host: e.target.value })}
-                                />
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="smtp_port">Port <span className="text-destructive">*</span></Label>
-                                <Input
-                                    id="smtp_port"
-                                    type="number"
-                                    placeholder="587"
-                                    value={formData.smtp_port}
-                                    onChange={(e) => setFormData({ ...formData, smtp_port: parseInt(e.target.value) })}
-                                />
-                            </div>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-2">
-                                <Label htmlFor="smtp_user">SMTP User / Email <span className="text-destructive">*</span></Label>
-                                <Input
-                                    id="smtp_user"
-                                    placeholder="user@example.com"
-                                    value={formData.smtp_user}
-                                    onChange={(e) => setFormData({ ...formData, smtp_user: e.target.value })}
-                                />
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="smtp_pass">
-                                    SMTP Password {editingConfig ? "(Leave blank to keep current)" : <span className="text-destructive">*</span>}
-                                </Label>
-                                <Input
-                                    id="smtp_pass"
-                                    type="password"
-                                    placeholder="••••••••"
-                                    value={formData.smtp_pass}
-                                    onChange={(e) => setFormData({ ...formData, smtp_pass: e.target.value })}
-                                />
-                            </div>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-4 border-t pt-4 mt-2">
-                            <div className="space-y-2">
-                                <Label htmlFor="from_email">Sender Email <span className="text-destructive">*</span></Label>
-                                <Input
-                                    id="from_email"
-                                    placeholder="marketing@yourbrand.com"
-                                    value={formData.from_email}
-                                    onChange={(e) => setFormData({ ...formData, from_email: e.target.value })}
-                                />
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="from_name">Sender Name</Label>
-                                <Input
-                                    id="from_name"
-                                    placeholder="Your Brand Name"
-                                    value={formData.from_name}
-                                    onChange={(e) => setFormData({ ...formData, from_name: e.target.value })}
-                                />
-                            </div>
-                        </div>
-
-                        <div className="flex items-center justify-between border-t pt-4 px-1">
-                            <div className="flex items-center space-x-2">
-                                <Switch
-                                    id="is_active"
-                                    checked={formData.is_active}
-                                    onCheckedChange={(v) => setFormData({ ...formData, is_active: v })}
-                                />
-                                <Label htmlFor="is_active" className="cursor-pointer">Active</Label>
-                            </div>
-                            <div className="flex items-center space-x-2">
-                                <Switch
-                                    id="is_default"
-                                    checked={formData.is_default}
-                                    onCheckedChange={(v) => setFormData({ ...formData, is_default: v })}
-                                />
-                                <Label htmlFor="is_default" className="cursor-pointer">Default Server</Label>
-                            </div>
+                                    {isTestLoading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <ShieldCheck className="h-4 w-4 mr-2" />}
+                                    Test Connection
+                                </Button>
+                                <Button onClick={handleSubmit} disabled={isSubmitLoading || isTestLoading}>
+                                    {isSubmitLoading && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+                                    {editingConfig ? "Update Config" : "Save Config"}
+                                </Button>
+                            </DialogFooter>
                         </div>
                     </div>
-                    <DialogFooter className="gap-2 sm:gap-0">
-                        <Button
-                            variant="outline"
-                            onClick={handleTestConnection}
-                            disabled={isTestLoading || isSubmitLoading}
-                        >
-                            {isTestLoading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <ShieldCheck className="h-4 w-4 mr-2" />}
-                            Test Connection
-                        </Button>
-                        <Button onClick={handleSubmit} disabled={isSubmitLoading || isTestLoading}>
-                            {isSubmitLoading && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-                            {editingConfig ? "Update Config" : "Save Config"}
-                        </Button>
-                    </DialogFooter>
                 </DialogContent>
             </Dialog>
         </div>

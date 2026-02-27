@@ -12,7 +12,7 @@ const getSequences = async (req, res, next) => {
             `SELECT s.*, 
        (SELECT COUNT(*) FROM sequence_steps WHERE sequence_id = s.id) as step_count,
        (SELECT COUNT(*) FROM sequence_enrollments WHERE sequence_id = s.id) as enrollment_count,
-       (SELECT from_email FROM smtp_configs WHERE id = s.smtp_config_id) as sender_email
+       COALESCE(s.sender_email, (SELECT from_email FROM smtp_configs WHERE id = s.smtp_config_id)) as display_sender_email
        FROM email_sequences s 
        WHERE tenant_id = $1 
        ORDER BY created_at DESC`,
@@ -32,14 +32,14 @@ const createSequence = async (req, res, next) => {
     const client = await pool.connect();
     try {
         const { tenant_id, id: user_id } = req.user;
-        const { name, steps, smtp_config_id } = req.body;
+        const { name, steps, smtp_config_id, sender_email, daily_send_limit } = req.body;
 
         await client.query('BEGIN');
 
         // 1. Create Sequence
         const seqRes = await client.query(
-            'INSERT INTO email_sequences (tenant_id, name, status, smtp_config_id) VALUES ($1, $2, $3, $4) RETURNING *',
-            [tenant_id, name, 'draft', smtp_config_id]
+            'INSERT INTO email_sequences (tenant_id, name, status, smtp_config_id, sender_email, daily_send_limit) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *',
+            [tenant_id, name, 'draft', smtp_config_id, sender_email, daily_send_limit || 50]
         );
         const sequence = seqRes.rows[0];
 
@@ -126,14 +126,14 @@ const updateSequence = async (req, res, next) => {
     try {
         const { id } = req.params;
         const { tenant_id, id: user_id } = req.user;
-        const { name, status, steps, smtp_config_id } = req.body;
+        const { name, status, steps, smtp_config_id, sender_email, daily_send_limit } = req.body;
 
         await client.query('BEGIN');
 
         // 1. Update Sequence Info
         const upRes = await client.query(
-            'UPDATE email_sequences SET name = $1, status = $2, smtp_config_id = $3, updated_at = CURRENT_TIMESTAMP WHERE id = $4 AND tenant_id = $5 RETURNING *',
-            [name, status, smtp_config_id, id, tenant_id]
+            'UPDATE email_sequences SET name = $1, status = $2, smtp_config_id = $3, sender_email = $4, daily_send_limit = $5, updated_at = CURRENT_TIMESTAMP WHERE id = $6 AND tenant_id = $7 RETURNING *',
+            [name, status, smtp_config_id, sender_email, daily_send_limit, id, tenant_id]
         );
 
         if (upRes.rows.length === 0) {

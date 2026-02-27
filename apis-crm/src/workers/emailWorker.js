@@ -3,12 +3,12 @@ const redisConnection = require('../config/redis');
 const { sendDynamicEmail } = require('../utils/mailer');
 
 const emailWorker = new Worker('emailQueue', async (job) => {
-    const { tenant_id, smtp_id, to, subject, html, text } = job.data;
+    const { tenant_id, smtp_id, from, to, subject, html, text } = job.data;
 
     console.log(`📨 Processing Email Job for ${to}`);
 
     try {
-        await sendDynamicEmail({ tenant_id, smtp_id, to, subject, html, text });
+        await sendDynamicEmail({ tenant_id, smtp_id, from, to, subject, html, text });
     } catch (error) {
         console.error(`❌ Email Job Failed for ${to}:`, error.message);
         throw error; // Let BullMQ handle retries

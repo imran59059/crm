@@ -1,7 +1,7 @@
 import { apiClient as api } from "./client";
 
 export interface SmtpConfig {
-    id: number;
+    id: string | number;
     provider_name: string;
     smtp_host: string;
     smtp_port: number;
@@ -12,6 +12,9 @@ export interface SmtpConfig {
     encryption: string;
     is_active: boolean;
     is_default: boolean;
+    provider_limit: number;
+    sender_emails?: string | string[];
+    allocated_limit?: number;
     created_at: string;
 }
 

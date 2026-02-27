@@ -41,7 +41,7 @@ export function Header({ currentView, isCollapsed, onToggle, isMobileMenuOpen, o
       "marketing": "Marketing",
       "email-sequences": "Email Sequences",
       "campaigns": "Campaigns",
-      "workflows": "Workflows",
+      // "workflows": "Workflows",
       "tickets": "Tickets",
       "audit": "Audit Logs",
       "report-deals": "Deal Reports",

@@ -212,7 +212,7 @@ export function MobileSidebar({ activeView, setActiveView, isOpen, onClose }: Mo
                         )}
 
                         {/* Workflows */}
-                        {(hasPermission("manage_workflows") || isAdmin) && (
+                        {/* {(hasPermission("manage_workflows") || isAdmin) && (
                             <button
                                 onClick={() => handleNavClick("workflows")}
                                 className={cn(
@@ -225,7 +225,7 @@ export function MobileSidebar({ activeView, setActiveView, isOpen, onClose }: Mo
                                 <Zap size={18} />
                                 Workflows
                             </button>
-                        )}
+                        )} */}
 
                         {/* Tickets */}
                         {canViewTickets && (

@@ -46,8 +46,8 @@ export function ContactDetails({ contact, onClose, allContacts, currentIndex, on
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-end md:items-center justify-center md:justify-end animate-in fade-in duration-200">
-      <div className="w-full md:ml-auto md:max-w-5xl bg-background flex flex-col max-h-[85vh] md:max-h-screen overflow-hidden rounded-t-2xl md:rounded-none animate-in slide-in-from-bottom md:slide-in-from-right duration-300 ease-out shadow-2xl">
+    <div className="fixed inset-0 z-50 bg-black/40 flex items-end md:items-stretch justify-end animate-in fade-in duration-300 backdrop-blur-[2px]">
+      <div className="w-full md:ml-auto md:max-w-4xl lg:max-w-5xl bg-background flex flex-col h-[90vh] md:h-full overflow-hidden rounded-t-[2.5rem] md:rounded-none animate-in slide-in-from-bottom md:slide-in-from-right duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] shadow-2xl relative">
         {/* Header */}
         <div className="border-b border-border p-4 md:p-6 flex items-center justify-between flex-shrink-0">
           <div className="flex items-center gap-2 md:gap-3 flex-1 min-w-0">

@@ -26,7 +26,7 @@ export const contactListsApi = {
 
 // Contacts
 export const contactsApi = {
-    getStats: () => apiClient.get<{ total_contacts: number; new_contacts: number }>('/contacts/stats'),
+    getStats: () => apiClient.get<{ success: boolean; data: { total_contacts: number; new_contacts: number } }>('/contacts/stats'),
 
     getAll: (params?: { list_id?: string; search?: string; status?: string }) => {
         const queryParams = new URLSearchParams()

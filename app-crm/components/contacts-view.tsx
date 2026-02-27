@@ -6,7 +6,25 @@ import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 import { ContactDetails } from "./contact-details"
 import { CreateContactDialog } from "./contacts/create-contact-dialog"
+import { EditContactDialog } from "./contacts/edit-contact-dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { contactsApi, contactListsApi } from "@/lib/api/contacts"
 import { useAuthStore } from "@/lib/store/auth-store"
 import type { Contact, ContactList } from "@/lib/types/contacts"
@@ -23,7 +41,6 @@ export function ContactsView() {
   const [selectedListId, setSelectedListId] = useState<string>("")
   const [searchTerm, setSearchTerm] = useState("")
   const [showNewListInput, setShowNewListInput] = useState(false)
-  const [newListName, setNewListName] = useState("")
   const [editingListId, setEditingListId] = useState<string | null>(null)
   const [editingListName, setEditingListName] = useState("")
   const [selectedContact, setSelectedContact] = useState<Contact | null>(null)
@@ -31,9 +48,17 @@ export function ContactsView() {
   const [isLoading, setIsLoading] = useState(true)
   const [isLoadingContacts, setIsLoadingContacts] = useState(false)
   const [showCreateDialog, setShowCreateDialog] = useState(false)
+  const [listToDelete, setListToDelete] = useState<ContactList | null>(null)
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
+  const [contactToEdit, setContactToEdit] = useState<Contact | null>(null)
+  const [showEditDialog, setShowEditDialog] = useState(false)
+  const [contactToDelete, setContactToDelete] = useState<Contact | null>(null)
+  const [isDeleteContactOpen, setIsDeleteContactOpen] = useState(false)
 
   // Permission checks
   const hasCreatePermission = useAuthStore((state) => state.hasPermission("create_contact"))
+
+  const [isFirstLoad, setIsFirstLoad] = useState(true)
 
   // Fetch contact lists on mount
   useEffect(() => {
@@ -43,38 +68,44 @@ export function ContactsView() {
   // Fetch contacts when list or search changes
   useEffect(() => {
     if (lists.length > 0) {
-      fetchContacts()
+      fetchContacts(!isFirstLoad)
+      if (isFirstLoad) setIsFirstLoad(false)
     }
   }, [selectedListId, searchTerm])
 
-  const fetchContactLists = async () => {
+  const fetchContactLists = async (silent = false) => {
     try {
-      setIsLoading(true)
-      const response = await contactListsApi.getAll()
+      if (!silent) setIsLoading(true)
+      const [listsResponse, statsResponse] = await Promise.all([
+        contactListsApi.getAll(),
+        contactsApi.getStats(),
+      ])
 
       // Add "All Contacts" as the first virtual list
       const allContactsList: ContactList = {
         id: "all",
         name: "All Contacts",
         description: "All contacts in your CRM",
-        member_count: 0, // Will be updated when contacts are fetched
+        member_count: (statsResponse as any).data.total_contacts,
         created_at: new Date().toISOString(),
       }
 
-      setLists([allContactsList, ...response.data])
+      setLists([allContactsList, ...listsResponse.data])
       // Set "All Contacts" as default
-      setSelectedListId("all")
+      if (!selectedListId) {
+        setSelectedListId("all")
+      }
     } catch (error) {
       toast.error("Failed to load contact lists")
       console.error(error)
     } finally {
-      setIsLoading(false)
+      if (!silent) setIsLoading(false)
     }
   }
 
-  const fetchContacts = async () => {
+  const fetchContacts = async (silent = false) => {
     try {
-      setIsLoadingContacts(true)
+      if (!silent) setIsLoadingContacts(true)
       const response = await contactsApi.getAll({
         list_id: selectedListId === "all" ? undefined : selectedListId || undefined,
         search: searchTerm || undefined,
@@ -95,40 +126,49 @@ export function ContactsView() {
       toast.error("Failed to load contacts")
       console.error(error)
     } finally {
-      setIsLoadingContacts(false)
+      if (!silent) setIsLoadingContacts(false)
     }
   }
 
-  const handleCreateList = async () => {
-    if (newListName.trim()) {
+  const handleCreateList = async (name: string) => {
+    if (name.trim()) {
       try {
-        const response = await contactListsApi.create({ name: newListName })
-        await fetchContactLists()
+        const response = await contactListsApi.create({ name: name })
+        await fetchContactLists(true)
         setSelectedListId(response.data.id)
-        setNewListName("")
         setShowNewListInput(false)
         toast.success("Contact list created")
       } catch (error) {
         toast.error("Failed to create list")
         console.error(error)
       }
+    } else {
+      setShowNewListInput(false)
     }
   }
 
-  const handleDeleteList = async (listId: string) => {
-    if (listId === "all") return
-    if (!confirm("Are you sure you want to delete this list? Contacts will not be deleted, only the group.")) return
+  const handleDeleteList = (list: ContactList) => {
+    if (list.id === "all") return
+    setListToDelete(list)
+    setIsDeleteDialogOpen(true)
+  }
+
+  const confirmDeleteList = async () => {
+    if (!listToDelete) return
 
     try {
-      await contactListsApi.delete(listId)
+      await contactListsApi.delete(listToDelete.id)
       toast.success("List deleted successfully")
-      if (selectedListId === listId) {
+      if (selectedListId === listToDelete.id) {
         setSelectedListId("all")
       }
-      fetchContactLists()
+      fetchContactLists(true)
     } catch (error) {
       toast.error("Failed to delete list")
       console.error(error)
+    } finally {
+      setIsDeleteDialogOpen(false)
+      setListToDelete(null)
     }
   }
 
@@ -144,13 +184,42 @@ export function ContactsView() {
         await contactListsApi.update(listId, { name: newName })
         toast.success("List renamed successfully")
         setEditingListId(null)
-        fetchContactLists()
+        fetchContactLists(true)
       } catch (error) {
         toast.error("Failed to rename list")
         console.error(error)
       }
     } else {
       setEditingListId(null)
+    }
+  }
+
+  const handleEditContact = (e: React.MouseEvent, contact: Contact) => {
+    e.stopPropagation()
+    setContactToEdit(contact)
+    setShowEditDialog(true)
+  }
+
+  const handleDeleteContactAction = (e: React.MouseEvent, contact: Contact) => {
+    e.stopPropagation()
+    setContactToDelete(contact)
+    setIsDeleteContactOpen(true)
+  }
+
+  const confirmDeleteContact = async () => {
+    if (!contactToDelete) return
+
+    try {
+      await contactsApi.delete(contactToDelete.id)
+      toast.success("Contact deleted successfully")
+      fetchContacts(true)
+      fetchContactLists(true)
+    } catch (error) {
+      toast.error("Failed to delete contact")
+      console.error(error)
+    } finally {
+      setIsDeleteContactOpen(false)
+      setContactToDelete(null)
     }
   }
 
@@ -185,23 +254,24 @@ export function ContactsView() {
   }
 
   const handleMoveContact = async (contact: Contact, newListId: string) => {
-    try {
-      // Determine new list_ids array
-      let newListIds: string[] = []
-      if (newListId === "none") {
-        newListIds = []
-      } else {
-        newListIds = [newListId] // Moving to a single list for now as per "move" requirement
-      }
+    const newListIds = newListId === "none" ? [] : [newListId]
 
+    // Optimistic update
+    const previousContacts = [...contacts]
+    setContacts(prev => prev.map(c => c.id === contact.id ? { ...c, list_ids: newListIds } : c))
+
+    try {
       await contactsApi.update(contact.id, {
         list_ids: newListIds
       })
 
       toast.success("Contact moved successfully")
-      fetchContacts()
-      fetchContactLists()
+      // Silent refresh to sync all data
+      fetchContacts(true)
+      fetchContactLists(true)
     } catch (error) {
+      // Revert on error
+      setContacts(previousContacts)
       toast.error("Failed to move contact")
       console.error(error)
     }
@@ -222,34 +292,26 @@ export function ContactsView() {
         <div className="p-4 border-b border-border">
           <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">Lists</h2>
 
-          {/* Create New List */}
-          {showNewListInput ? (
-            <div className="flex gap-2 mb-2">
-              <input
-                type="text"
-                value={newListName}
-                onChange={(e) => setNewListName(e.target.value)}
-                onKeyPress={(e) => e.key === "Enter" && handleCreateList()}
-                placeholder="List name..."
-                className="flex-1 px-3 py-2 text-sm border border-border rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-blue-500"
-                autoFocus
+          {/* Create New List Section */}
+          <div className="mt-1 px-1">
+            {showNewListInput ? (
+              <ListInputItem
+                onSave={handleCreateList}
+                onCancel={() => setShowNewListInput(false)}
+                placeholder="Untitled List"
               />
+            ) : (
               <button
-                onClick={handleCreateList}
-                className="px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                onClick={() => setShowNewListInput(true)}
+                className="w-full px-4 py-2.5 text-sm border border-border border-dashed rounded-xl text-muted-foreground hover:bg-white hover:text-blue-600 hover:border-blue-500/50 hover:shadow-md hover:shadow-blue-500/5 transition-all duration-300 flex items-center justify-center gap-2 group font-medium"
               >
-                <Plus size={16} />
+                <div className="p-1 rounded-md bg-muted group-hover:bg-blue-50 group-hover:text-blue-600 transition-colors">
+                  <Plus size={14} />
+                </div>
+                New List
               </button>
-            </div>
-          ) : (
-            <button
-              onClick={() => setShowNewListInput(true)}
-              className="w-full px-3 py-2 text-sm border border-dashed border-border rounded-lg text-muted-foreground hover:bg-background hover:text-foreground transition-colors flex items-center justify-center gap-2"
-            >
-              <Plus size={16} />
-              New List
-            </button>
-          )}
+            )}
+          </div>
         </div>
         {/* Lists */}
         <div className="flex-1 overflow-auto">
@@ -268,17 +330,11 @@ export function ContactsView() {
                   <div className={cn("w-3 h-3 rounded-full flex-shrink-0 bg-gradient-to-r", getListColor(index))} />
                 )}
                 {editingListId === list.id ? (
-                  <input
-                    type="text"
-                    value={editingListName}
-                    onChange={(e) => setEditingListName(e.target.value)}
-                    onKeyPress={(e) => {
-                      if (e.key === "Enter") handleRenameList(list.id, editingListName)
-                    }}
-                    onBlur={() => handleRenameList(list.id, editingListName)}
-                    className="flex-1 px-2 py-1 text-sm bg-transparent border border-white rounded focus:outline-none"
-                    autoFocus
-                    onClick={(e) => e.stopPropagation()}
+                  <ListInputItem
+                    initialValue={list.name}
+                    onSave={(newName) => handleRenameList(list.id, newName)}
+                    onCancel={() => setEditingListId(null)}
+                    className="flex-1 py-1"
                   />
                 ) : (
                   <>
@@ -303,7 +359,7 @@ export function ContactsView() {
                     <button
                       onClick={(e) => {
                         e.stopPropagation()
-                        handleDeleteList(list.id)
+                        handleDeleteList(list)
                       }}
                       className={cn("p-1 rounded hover:bg-red-500 hover:bg-opacity-20 transition-colors")}
                     >
@@ -520,10 +576,31 @@ export function ContactsView() {
                         </SelectContent>
                       </Select>
                     </td>
-                    <td className="px-6 py-4">
-                      <button className="text-muted-foreground hover:text-foreground transition-colors p-2">
-                        <MoreVertical size={18} />
-                      </button>
+                    <td className="px-6 py-4" onClick={(e) => e.stopPropagation()}>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <button className="text-muted-foreground hover:text-foreground transition-colors p-2 rounded-lg hover:bg-muted font-bold">
+                            <MoreVertical size={18} />
+                          </button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="rounded-xl border-border shadow-xl">
+                          <DropdownMenuItem
+                            onClick={(e) => contact && handleEditContact(e as any, contact)}
+                            className="flex items-center gap-2 py-2 cursor-pointer"
+                          >
+                            <Edit2 size={14} className="text-blue-500" />
+                            <span>Edit Contact</span>
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem
+                            onClick={(e) => contact && handleDeleteContactAction(e as any, contact)}
+                            className="flex items-center gap-2 py-2 cursor-pointer text-red-600 focus:text-red-600 focus:bg-red-50"
+                          >
+                            <Trash2 size={14} />
+                            <span>Delete Contact</span>
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </td>
                   </tr>
                 ))}
@@ -563,15 +640,33 @@ export function ContactsView() {
                         <p className="text-sm text-muted-foreground truncate">{contact.position}</p>
                       )}
                     </div>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        // More options menu
-                      }}
-                      className="p-2 hover:bg-muted rounded-lg transition-colors flex-shrink-0"
-                    >
-                      <MoreVertical size={18} className="text-muted-foreground" />
-                    </button>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <button
+                          onClick={(e) => e.stopPropagation()}
+                          className="p-2 hover:bg-muted rounded-lg transition-colors flex-shrink-0"
+                        >
+                          <MoreVertical size={18} className="text-muted-foreground" />
+                        </button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="rounded-xl border-border shadow-xl w-48">
+                        <DropdownMenuItem
+                          onClick={(e) => handleEditContact(e as any, contact)}
+                          className="flex items-center gap-2 py-3 cursor-pointer"
+                        >
+                          <Edit2 size={16} className="text-blue-500" />
+                          <span className="font-medium">Edit Details</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          onClick={(e) => handleDeleteContactAction(e as any, contact)}
+                          className="flex items-center gap-2 py-3 cursor-pointer text-red-600 focus:text-red-600 focus:bg-red-50"
+                        >
+                          <Trash2 size={16} />
+                          <span className="font-medium">Delete Contact</span>
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </div>
 
                   {/* Contact Info */}
@@ -686,6 +781,116 @@ export function ContactsView() {
         selectedListId={selectedListId}
         availableLists={lists}
       />
+
+      {/* Edit Contact Dialog */}
+      <EditContactDialog
+        open={showEditDialog}
+        onClose={() => setShowEditDialog(false)}
+        onSuccess={() => {
+          fetchContacts(true)
+          fetchContactLists(true)
+        }}
+        contact={contactToEdit}
+        availableLists={lists}
+      />
+
+      {/* Delete Contact Confirmation Dialog */}
+      <AlertDialog open={isDeleteContactOpen} onOpenChange={setIsDeleteContactOpen}>
+        <AlertDialogContent className="rounded-2xl border-none shadow-2xl animate-in zoom-in-95 duration-200">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-xl font-bold text-slate-900 flex items-center gap-2">
+              <div className="p-2 rounded-full bg-red-50 text-red-500">
+                <Trash2 size={20} />
+              </div>
+              Delete Contact?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-slate-500 text-sm py-2">
+              Are you sure you want to delete <span className="font-semibold text-slate-900">"{getContactFullName(contactToDelete || ({} as any))}"</span>?
+              <br />
+              This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="gap-2 sm:gap-0">
+            <AlertDialogCancel className="rounded-xl border-slate-200 hover:bg-slate-50 transition-colors font-medium">
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmDeleteContact}
+              className="rounded-xl bg-red-500 hover:bg-red-600 text-white font-semibold transition-all hover:scale-[1.02] active:scale-[0.98] shadow-lg shadow-red-500/20 border-none"
+            >
+              Confirm Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <AlertDialogContent className="rounded-2xl border-none shadow-2xl animate-in zoom-in-95 duration-200">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-xl font-bold text-slate-900 flex items-center gap-2">
+              <div className="p-2 rounded-full bg-red-50 text-red-500">
+                <Trash2 size={20} />
+              </div>
+              Delete List?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-slate-500 text-sm py-2">
+              Are you sure you want to delete <span className="font-semibold text-slate-900">"{listToDelete?.name}"</span>?
+              <br />
+              All contacts in this list will remain, only the collection will be removed.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="gap-2 sm:gap-0">
+            <AlertDialogCancel className="rounded-xl border-slate-200 hover:bg-slate-50 transition-colors font-medium">
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmDeleteList}
+              className="rounded-xl bg-red-500 hover:bg-red-600 text-white font-semibold transition-all hover:scale-[1.02] active:scale-[0.98] shadow-lg shadow-red-500/20 border-none"
+            >
+              Confirm Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  )
+}
+
+function ListInputItem({
+  initialValue = "",
+  onSave,
+  onCancel,
+  placeholder = "List name...",
+  className = ""
+}: {
+  initialValue?: string
+  onSave: (val: string) => void
+  onCancel: () => void
+  placeholder?: string
+  className?: string
+}) {
+  const [value, setValue] = useState(initialValue)
+
+  return (
+    <div className={cn("relative group animate-in slide-in-from-top-1 duration-200", className)}>
+      <input
+        type="text"
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") onSave(value)
+          if (e.key === "Escape") onCancel()
+        }}
+        onBlur={() => onSave(value)}
+        placeholder={placeholder}
+        className="w-full pl-9 pr-3 py-2 text-sm border-2 border-blue-500/50 rounded-xl bg-background text-foreground shadow-sm focus:outline-none focus:ring-4 focus:ring-blue-500/10 transition-all placeholder:text-muted-foreground/30"
+        autoFocus
+        onClick={(e) => e.stopPropagation()}
+      />
+      <div className="absolute left-3 top-1/2 -translate-y-1/2 text-blue-500 pointer-events-none">
+        <Edit2 size={14} className="stroke-[2.5px]" />
+      </div>
     </div>
   )
 }
