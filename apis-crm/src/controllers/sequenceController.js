@@ -16,19 +16,17 @@ const getSequences = async (req, res, next) => {
        ROUND(
          COALESCE(
            (
-             SELECT COUNT(DISTINCT se.lead_id)::numeric
-             FROM sequence_enrollments se
-             WHERE se.sequence_id = s.id
-               AND EXISTS (
-                 SELECT 1 FROM sequence_logs sl
-                 WHERE sl.enrollment_id = se.id
-                   AND sl.event_type = 'opened'
-               )
+             SELECT COUNT(DISTINCT CASE WHEN sl.event_type = 'opened' THEN sl.enrollment_id END)::numeric
+             FROM sequence_enrollments se2
+             JOIN sequence_logs sl ON sl.enrollment_id = se2.id
+             WHERE se2.sequence_id = s.id
            ), 0
          )
          * 100.0
          / NULLIF(
-             (SELECT COUNT(*) FROM sequence_enrollments WHERE sequence_id = s.id),
+             (SELECT COUNT(*) FROM sequence_logs sl2
+              JOIN sequence_enrollments se3 ON sl2.enrollment_id = se3.id
+              WHERE se3.sequence_id = s.id AND sl2.event_type = 'sent'),
              0
            ),
          1
@@ -451,9 +449,9 @@ const getSequenceAnalytics = async (req, res, next) => {
 
         const result = await pool.query(
             `SELECT
-               COUNT(*) FILTER (WHERE sl.event_type = 'sent')    AS sent,
-               COUNT(*) FILTER (WHERE sl.event_type = 'opened')  AS opened,
-               COUNT(*) FILTER (WHERE sl.event_type = 'bounced') AS bounced
+               COUNT(*) FILTER (WHERE sl.event_type = 'sent')                                    AS sent,
+               COUNT(DISTINCT CASE WHEN sl.event_type = 'opened' THEN sl.enrollment_id END)      AS opened,
+               COUNT(*) FILTER (WHERE sl.event_type = 'bounced')                                 AS bounced
              FROM sequence_enrollments se
              JOIN sequence_logs sl ON sl.enrollment_id = se.id
              WHERE se.sequence_id = $1`,
@@ -464,6 +462,13 @@ const getSequenceAnalytics = async (req, res, next) => {
         const sent = parseInt(row.sent) || 0;
         const opened = parseInt(row.opened) || 0;
         const bounced = parseInt(row.bounced) || 0;
+
+        // Total enrolled for this sequence (same denominator as sequences-list)
+        const enrolledRes = await pool.query(
+            'SELECT COUNT(*) AS total FROM sequence_enrollments WHERE sequence_id = $1',
+            [id]
+        );
+        const totalEnrolled = parseInt(enrolledRes.rows[0].total) || 0;
         const openRate = sent > 0 ? parseFloat(((opened / sent) * 100).toFixed(1)) : 0;
 
         res.json({
