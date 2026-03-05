@@ -27,10 +27,15 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { useLoadingStore } from "@/lib/store/use-loading-store"
+import { SkeletonLoader } from "@/components/shared/skeleton-loader"
+import { useDelayedLoading } from "@/lib/hooks/use-delayed-loading"
 
 export function CompaniesView() {
     const [companies, setCompanies] = useState<Company[]>([])
-    const [loading, setLoading] = useState(true)
+    const { startLoading, stopLoading } = useLoadingStore()
+    const [isLoadingCompanies, setIsLoadingCompanies] = useState(false)
+    const showSkeleton = useDelayedLoading(isLoadingCompanies)
     const [searchTerm, setSearchTerm] = useState("")
     const [filterStatus, setFilterStatus] = useState<"all" | "prospect" | "customer" | "partner">("all")
     const [selectedCompany, setSelectedCompany] = useState<any>(null)
@@ -47,14 +52,14 @@ export function CompaniesView() {
 
     const fetchCompanies = async () => {
         try {
-            setLoading(true)
+            if (companies.length === 0) setIsLoadingCompanies(true)
             const response = await companiesApi.getAll()
             setCompanies(response.data)
         } catch (error) {
             toast.error("Failed to fetch companies")
             console.error(error)
         } finally {
-            setLoading(false)
+            setIsLoadingCompanies(false)
         }
     }
 
@@ -87,6 +92,7 @@ export function CompaniesView() {
         if (!companyToDelete) return
 
         try {
+            startLoading("Deleting company...")
             await companiesApi.delete(companyToDelete.id)
             toast.success("Company deleted successfully")
             fetchCompanies()
@@ -96,6 +102,7 @@ export function CompaniesView() {
         } finally {
             setIsDeleteDialogOpen(false)
             setCompanyToDelete(null)
+            stopLoading()
         }
     }
 
@@ -129,14 +136,6 @@ export function CompaniesView() {
             return `$${(revenue / 1000).toFixed(0)}K`
         }
         return `$${revenue}`
-    }
-
-    if (loading) {
-        return (
-            <div className="flex items-center justify-center h-full">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" />
-            </div>
-        )
     }
 
     return (
@@ -186,104 +185,108 @@ export function CompaniesView() {
 
             {/* Companies Table */}
             <div className="flex-1 overflow-auto">
-                <table className="w-full">
-                    <thead className="bg-muted border-b border-border sticky top-0">
-                        <tr>
-                            <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                                Company Name
-                            </th>
-                            <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                                Industry
-                            </th>
-                            <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                                Employees
-                            </th>
-                            <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                                Location
-                            </th>
-                            <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                                Contacts
-                            </th>
-                            <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                                Revenue
-                            </th>
-                            <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide text-right">
-                                Actions
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {filteredCompanies.map((company, index) => (
-                            <tr
-                                key={company.id}
-                                onClick={() => {
-                                    setSelectedCompany(company)
-                                    setSelectedIndex(index)
-                                }}
-                                className="border-b border-border hover:bg-muted/50 transition-colors cursor-pointer"
-                            >
-                                <td className="px-6 py-4">
-                                    <div className="flex items-center gap-3">
-                                        <div className="w-8 h-8 bg-gradient-to-br from-blue-500 to-pink-500 rounded-full flex items-center justify-center text-white text-xs font-semibold">
-                                            {getCompanyInitials(company.name)}
-                                        </div>
-                                        <div>
-                                            <p className="font-medium text-foreground">{company.name}</p>
-                                            <p className="text-xs text-muted-foreground">{company.website || "—"}</p>
-                                        </div>
-                                    </div>
-                                </td>
-                                <td className="px-6 py-4 text-sm text-foreground">{company.industry || "—"}</td>
-                                <td className="px-6 py-4">
-                                    <div className="flex items-center gap-2 text-sm text-foreground">
-                                        <Users size={16} className="text-muted-foreground" />
-                                        {company.employees?.toLocaleString() || "—"}
-                                    </div>
-                                </td>
-                                <td className="px-6 py-4">
-                                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                                        <MapPin size={16} />
-                                        {[company.city, company.country].filter(Boolean).join(", ") || "—"}
-                                    </div>
-                                </td>
-                                <td className="px-6 py-4">
-                                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                                        {company.contact_count || 0} contacts
-                                    </span>
-                                </td>
-                                <td className="px-6 py-4 font-medium text-foreground">{formatRevenue(company.revenue)}</td>
-                                <td className="px-6 py-4 text-right" onClick={(e) => e.stopPropagation()}>
-                                    <DropdownMenu>
-                                        <DropdownMenuTrigger asChild>
-                                            <button className="text-muted-foreground hover:text-foreground transition-colors p-2 rounded-lg hover:bg-muted">
-                                                <MoreVertical size={18} />
-                                            </button>
-                                        </DropdownMenuTrigger>
-                                        <DropdownMenuContent align="end" className="rounded-xl border-border shadow-xl w-48">
-                                            <DropdownMenuItem
-                                                onClick={(e) => handleEditCompanyAction(e as any, company)}
-                                                className="flex items-center gap-2 py-3 cursor-pointer"
-                                            >
-                                                <Edit2 size={16} className="text-blue-500" />
-                                                <span className="font-medium">Edit Details</span>
-                                            </DropdownMenuItem>
-                                            <DropdownMenuSeparator />
-                                            <DropdownMenuItem
-                                                onClick={(e) => handleDeleteCompanyAction(e as any, company)}
-                                                className="flex items-center gap-2 py-3 cursor-pointer text-red-600 focus:text-red-600 focus:bg-red-50"
-                                            >
-                                                <Trash2 size={16} />
-                                                <span className="font-medium">Delete Company</span>
-                                            </DropdownMenuItem>
-                                        </DropdownMenuContent>
-                                    </DropdownMenu>
-                                </td>
+                {showSkeleton ? (
+                    <SkeletonLoader type="table" count={10} className="p-6" />
+                ) : isLoadingCompanies ? null : (
+                    <table className="w-full">
+                        <thead className="bg-muted border-b border-border sticky top-0">
+                            <tr>
+                                <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                                    Company Name
+                                </th>
+                                <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                                    Industry
+                                </th>
+                                <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                                    Employees
+                                </th>
+                                <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                                    Location
+                                </th>
+                                <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                                    Contacts
+                                </th>
+                                <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                                    Revenue
+                                </th>
+                                <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide text-right">
+                                    Actions
+                                </th>
                             </tr>
-                        ))}
-                    </tbody>
-                </table>
+                        </thead>
+                        <tbody>
+                            {filteredCompanies.map((company, index) => (
+                                <tr
+                                    key={company.id}
+                                    onClick={() => {
+                                        setSelectedCompany(company)
+                                        setSelectedIndex(index)
+                                    }}
+                                    className="border-b border-border hover:bg-muted/50 transition-colors cursor-pointer"
+                                >
+                                    <td className="px-6 py-4">
+                                        <div className="flex items-center gap-3">
+                                            <div className="w-8 h-8 bg-gradient-to-br from-blue-500 to-pink-500 rounded-full flex items-center justify-center text-white text-xs font-semibold">
+                                                {getCompanyInitials(company.name)}
+                                            </div>
+                                            <div>
+                                                <p className="font-medium text-foreground">{company.name}</p>
+                                                <p className="text-xs text-muted-foreground">{company.website || "—"}</p>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td className="px-6 py-4 text-sm text-foreground">{company.industry || "—"}</td>
+                                    <td className="px-6 py-4">
+                                        <div className="flex items-center gap-2 text-sm text-foreground">
+                                            <Users size={16} className="text-muted-foreground" />
+                                            {company.employees?.toLocaleString() || "—"}
+                                        </div>
+                                    </td>
+                                    <td className="px-6 py-4">
+                                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                                            <MapPin size={16} />
+                                            {[company.city, company.country].filter(Boolean).join(", ") || "—"}
+                                        </div>
+                                    </td>
+                                    <td className="px-6 py-4">
+                                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                                            {company.contact_count || 0} contacts
+                                        </span>
+                                    </td>
+                                    <td className="px-6 py-4 font-medium text-foreground">{formatRevenue(company.revenue)}</td>
+                                    <td className="px-6 py-4 text-right" onClick={(e) => e.stopPropagation()}>
+                                        <DropdownMenu>
+                                            <DropdownMenuTrigger asChild>
+                                                <button className="text-muted-foreground hover:text-foreground transition-colors p-2 rounded-lg hover:bg-muted">
+                                                    <MoreVertical size={18} />
+                                                </button>
+                                            </DropdownMenuTrigger>
+                                            <DropdownMenuContent align="end" className="rounded-xl border-border shadow-xl w-48">
+                                                <DropdownMenuItem
+                                                    onClick={(e) => handleEditCompanyAction(e as any, company)}
+                                                    className="flex items-center gap-2 py-3 cursor-pointer"
+                                                >
+                                                    <Edit2 size={16} className="text-blue-500" />
+                                                    <span className="font-medium">Edit Details</span>
+                                                </DropdownMenuItem>
+                                                <DropdownMenuSeparator />
+                                                <DropdownMenuItem
+                                                    onClick={(e) => handleDeleteCompanyAction(e as any, company)}
+                                                    className="flex items-center gap-2 py-3 cursor-pointer text-red-600 focus:text-red-600 focus:bg-red-50"
+                                                >
+                                                    <Trash2 size={16} />
+                                                    <span className="font-medium">Delete Company</span>
+                                                </DropdownMenuItem>
+                                            </DropdownMenuContent>
+                                        </DropdownMenu>
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                )}
 
-                {filteredCompanies.length === 0 && (
+                {(!isLoadingCompanies && !showSkeleton && filteredCompanies.length === 0) && (
                     <div className="flex items-center justify-center h-64 text-muted-foreground">
                         <p>No companies found. Try adjusting your search or filters.</p>
                     </div>

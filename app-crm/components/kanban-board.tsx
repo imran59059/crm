@@ -21,6 +21,8 @@ import {
   DropdownMenuLabel,
   DropdownMenuCheckboxItem,
 } from "@/components/ui/dropdown-menu"
+import { SkeletonLoader } from "@/components/shared/skeleton-loader"
+import { useDelayedLoading } from "@/lib/hooks/use-delayed-loading"
 import { cn } from "@/lib/utils"
 export interface Stage {
   id: string
@@ -45,6 +47,7 @@ export function KanbanBoard() {
   const [pipelines, setPipelines] = useState<Pipeline[]>([])
   const [selectedPipeline, setSelectedPipeline] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const showSkeleton = useDelayedLoading(isLoading)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [availableCompanies, setAvailableCompanies] = useState<Company[]>([])
   const [availableUsers, setAvailableUsers] = useState<User[]>([])
@@ -407,8 +410,14 @@ export function KanbanBoard() {
 
   const allDeals = Object.values(deals).flat()
 
+  if (showSkeleton) {
+    return <SkeletonLoader type="kanban" className="mt-20" />
+  }
+
+  if (isLoading) return null
+
   // Empty state when no pipelines exist
-  if (!isLoading && pipelines.length === 0) {
+  if (pipelines.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center h-full bg-gray-50 p-8">
         <div className="text-center max-w-md">
@@ -426,17 +435,6 @@ export function KanbanBoard() {
               Go to <span className="font-semibold text-blue-600">Pipelines</span> menu to create your first pipeline and stages.
             </p>
           </div>
-        </div>
-      </div>
-    )
-  }
-
-  if (isLoading) {
-    return (
-      <div className="h-full flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-          <p className="text-muted-foreground">Loading deals...</p>
         </div>
       </div>
     )

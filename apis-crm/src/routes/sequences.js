@@ -12,6 +12,7 @@ router.use(setTenantContext);
 router.get('/', rbacMiddleware('view_campaigns'), sequenceController.getSequences);
 router.post('/', rbacMiddleware('manage_campaigns'), sequenceController.createSequence);
 router.get('/:id', rbacMiddleware('view_campaigns'), sequenceController.getSequenceById);
+router.get('/:id/analytics', rbacMiddleware('view_campaigns'), sequenceController.getSequenceAnalytics);
 router.put('/:id', rbacMiddleware('manage_campaigns'), sequenceController.updateSequence);
 router.delete('/:id', rbacMiddleware('manage_campaigns'), sequenceController.deleteSequence);
 

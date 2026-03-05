@@ -120,6 +120,8 @@ export function SequenceBuilder({ sequenceId, onBack }: SequenceBuilderProps) {
   const [selectedSenderEmail, setSelectedSenderEmail] = useState<string>("")
   const [dailySendLimit, setDailySendLimit] = useState<number>(50)
   const [initialLimit, setInitialLimit] = useState<number>(0)
+  const [analytics, setAnalytics] = useState<{ sent: number; opened: number; bounced: number; openRate: number } | null>(null)
+  const [analyticsLoading, setAnalyticsLoading] = useState(false)
   const editorRef = useRef<HTMLTextAreaElement>(null)
 
   useEffect(() => {
@@ -129,6 +131,12 @@ export function SequenceBuilder({ sequenceId, onBack }: SequenceBuilderProps) {
     }
   }, [sequenceId])
 
+  useEffect(() => {
+    if (settingsTab === "analytics" && sequenceId) {
+      fetchAnalytics()
+    }
+  }, [settingsTab, sequenceId])
+
   const fetchSmtpConfigs = async () => {
     try {
       const res = await smtpApi.getAll()
@@ -136,13 +144,13 @@ export function SequenceBuilder({ sequenceId, onBack }: SequenceBuilderProps) {
         setSmtpConfigs(res.data)
         // If not editing or email not set, set default from primary
         if (res.data.length > 0) {
-           const active = selectedSmtpId 
-             ? res.data.find((c: any) => String(c.id) === selectedSmtpId)
-             : res.data.find((c: any) => c.is_default);
-           
-           if (active && (!selectedSenderEmail || selectedSenderEmail === "")) {
-             setSelectedSenderEmail(active.from_email);
-           }
+          const active = selectedSmtpId
+            ? res.data.find((c: any) => String(c.id) === selectedSmtpId)
+            : res.data.find((c: any) => c.is_default);
+
+          if (active && (!selectedSenderEmail || selectedSenderEmail === "")) {
+            setSelectedSenderEmail(active.from_email);
+          }
         }
       }
     } catch (error) {
@@ -190,14 +198,14 @@ export function SequenceBuilder({ sequenceId, onBack }: SequenceBuilderProps) {
 
   const handleSave = async (activate = false) => {
     try {
-      const activeConfig = selectedSmtpId 
+      const activeConfig = selectedSmtpId
         ? smtpConfigs.find(c => String(c.id) === selectedSmtpId)
         : smtpConfigs.find(c => c.is_default);
-      
+
       const totalLimit = activeConfig?.provider_limit || 200;
       const allocatedOther = (activeConfig?.allocated_limit || 0) - initialLimit;
       const availableLimit = Math.max(0, totalLimit - allocatedOther);
-      
+
       if (dailySendLimit > availableLimit) {
         toast.error(`Daily send limit cannot exceed available capacity (${availableLimit}). Total SMTP limit is ${totalLimit}, other sequences use ${allocatedOther}.`);
         return;
@@ -224,7 +232,6 @@ export function SequenceBuilder({ sequenceId, onBack }: SequenceBuilderProps) {
           false_step_index: s.falseStepIndex,
           next_step_index: s.nextStepIndex
         })),
-        smtp_config_id: selectedSmtpId || null
       }
 
       const res = sequenceId
@@ -299,13 +306,19 @@ export function SequenceBuilder({ sequenceId, onBack }: SequenceBuilderProps) {
 
   const emailStepCount = steps.filter((s) => s.type === "email").length
 
-  const analytics = {
-    sent: 1248,
-    opened: 602,
-    replied: 156,
-    openRate: 48.2,
-    replyRate: 12.5,
-    bounced: 23,
+  const fetchAnalytics = async () => {
+    if (!sequenceId) return
+    try {
+      setAnalyticsLoading(true)
+      const res = await sequenceApi.getAnalytics(sequenceId)
+      if (res.success) {
+        setAnalytics(res.data)
+      }
+    } catch (error) {
+      console.error("Failed to fetch analytics")
+    } finally {
+      setAnalyticsLoading(false)
+    }
   }
 
   return (
@@ -711,8 +724,8 @@ export function SequenceBuilder({ sequenceId, onBack }: SequenceBuilderProps) {
                     onChange={(e) => {
                       const val = e.target.value;
                       setSelectedSmtpId(val);
-                      const config = val 
-                        ? smtpConfigs.find(c => String(c.id) === val) 
+                      const config = val
+                        ? smtpConfigs.find(c => String(c.id) === val)
                         : smtpConfigs.find(c => c.is_default);
                       if (config) setSelectedSenderEmail(config.from_email);
                     }}
@@ -735,10 +748,10 @@ export function SequenceBuilder({ sequenceId, onBack }: SequenceBuilderProps) {
               </div>
 
               {(() => {
-                const activeConfig = selectedSmtpId 
+                const activeConfig = selectedSmtpId
                   ? smtpConfigs.find(c => String(c.id) === selectedSmtpId)
                   : smtpConfigs.find(c => c.is_default);
-                
+
                 if (!activeConfig) return null;
 
                 return (
@@ -755,14 +768,14 @@ export function SequenceBuilder({ sequenceId, onBack }: SequenceBuilderProps) {
                           {activeConfig.from_email} (Primary)
                         </option>
                         {(() => {
-                           // Robust array check
-                           let emails = activeConfig.sender_emails;
-                           if (typeof emails === 'string') {
-                             try { emails = JSON.parse(emails); } catch(e) { emails = []; }
-                           }
-                           return Array.isArray(emails) ? emails.map(email => (
-                             <option key={email} value={email}>{email}</option>
-                           )) : null;
+                          // Robust array check
+                          let emails = activeConfig.sender_emails;
+                          if (typeof emails === 'string') {
+                            try { emails = JSON.parse(emails); } catch (e) { emails = []; }
+                          }
+                          return Array.isArray(emails) ? emails.map(email => (
+                            <option key={email} value={email}>{email}</option>
+                          )) : null;
                         })()}
                       </select>
                       <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none group-hover:text-foreground transition-colors" />
@@ -789,14 +802,14 @@ export function SequenceBuilder({ sequenceId, onBack }: SequenceBuilderProps) {
                     value={dailySendLimit}
                     onChange={(e) => {
                       const val = parseInt(e.target.value) || 0;
-                      const activeConfig = selectedSmtpId 
+                      const activeConfig = selectedSmtpId
                         ? smtpConfigs.find(c => String(c.id) === selectedSmtpId)
                         : smtpConfigs.find(c => c.is_default);
-                      
+
                       const totalLimit = activeConfig?.provider_limit || 200;
                       const allocatedOther = (Number(activeConfig?.allocated_limit) || 0) - initialLimit;
                       const availableLimit = Math.max(0, totalLimit - allocatedOther);
-                      
+
                       if (val > availableLimit) {
                         setDailySendLimit(availableLimit);
                         toast.error(`Capped at available capacity: ${availableLimit}`);
@@ -807,12 +820,12 @@ export function SequenceBuilder({ sequenceId, onBack }: SequenceBuilderProps) {
                     className="w-full"
                   />
                   {(() => {
-                    const activeConfig = selectedSmtpId 
+                    const activeConfig = selectedSmtpId
                       ? smtpConfigs.find(c => String(c.id) === selectedSmtpId)
                       : smtpConfigs.find(c => c.is_default);
-                    
+
                     if (!activeConfig) return null;
-                    
+
                     const totalLimit = activeConfig.provider_limit || 200;
                     const usedInOtherSeqs = (Number(activeConfig.allocated_limit) || 0) - initialLimit;
                     const available = Math.max(0, totalLimit - usedInOtherSeqs);
@@ -824,8 +837,8 @@ export function SequenceBuilder({ sequenceId, onBack }: SequenceBuilderProps) {
                           <span className="text-foreground">{totalLimit} / day</span>
                         </div>
                         <div className="w-full bg-secondary h-1.5 rounded-full overflow-hidden">
-                          <div 
-                            className="bg-primary h-full transition-all duration-500" 
+                          <div
+                            className="bg-primary h-full transition-all duration-500"
                             style={{ width: `${Math.min(100, (usedInOtherSeqs / totalLimit) * 100)}%` }}
                           />
                         </div>
@@ -846,70 +859,51 @@ export function SequenceBuilder({ sequenceId, onBack }: SequenceBuilderProps) {
 
           {settingsTab === "analytics" && (
             <div className="p-4 space-y-4">
-              <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-lg bg-secondary/50 p-3 text-center">
-                  <Send size={16} className="mx-auto mb-1 text-blue-500" />
-                  <p className="text-lg font-bold text-foreground">{analytics.sent.toLocaleString()}</p>
-                  <p className="text-xs text-muted-foreground">Sent</p>
+              {analyticsLoading ? (
+                <div className="flex items-center justify-center py-8">
+                  <span className="text-xs text-muted-foreground animate-pulse">Loading analytics...</span>
                 </div>
-                <div className="rounded-lg bg-secondary/50 p-3 text-center">
-                  <Eye size={16} className="mx-auto mb-1 text-emerald-500" />
-                  <p className="text-lg font-bold text-foreground">{analytics.opened.toLocaleString()}</p>
-                  <p className="text-xs text-muted-foreground">Opened</p>
-                </div>
-                <div className="rounded-lg bg-secondary/50 p-3 text-center">
-                  <MessageSquare size={16} className="mx-auto mb-1 text-primary" />
-                  <p className="text-lg font-bold text-foreground">{analytics.replied}</p>
-                  <p className="text-xs text-muted-foreground">Replied</p>
-                </div>
-                <div className="rounded-lg bg-secondary/50 p-3 text-center">
-                  <MousePointerClick size={16} className="mx-auto mb-1 text-amber-500" />
-                  <p className="text-lg font-bold text-foreground">{analytics.bounced}</p>
-                  <p className="text-xs text-muted-foreground">Bounced</p>
-                </div>
-              </div>
+              ) : !sequenceId ? (
+                <p className="text-xs text-muted-foreground text-center py-6">Save the sequence first to view analytics.</p>
+              ) : !analytics || analytics.sent === 0 ? (
+                <p className="text-xs text-muted-foreground text-center py-6">No data yet. Analytics will appear once emails are sent.</p>
+              ) : (
+                <>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="rounded-lg bg-secondary/50 p-3 text-center">
+                      <Send size={16} className="mx-auto mb-1 text-blue-500" />
+                      <p className="text-lg font-bold text-foreground">{analytics.sent.toLocaleString()}</p>
+                      <p className="text-xs text-muted-foreground">Sent</p>
+                    </div>
+                    <div className="rounded-lg bg-secondary/50 p-3 text-center">
+                      <Eye size={16} className="mx-auto mb-1 text-emerald-500" />
+                      <p className="text-lg font-bold text-foreground">{analytics.opened.toLocaleString()}</p>
+                      <p className="text-xs text-muted-foreground">Opened</p>
+                    </div>
+                    <div className="rounded-lg bg-secondary/50 p-3 text-center col-span-2">
+                      <MousePointerClick size={16} className="mx-auto mb-1 text-amber-500" />
+                      <p className="text-lg font-bold text-foreground">{analytics.bounced}</p>
+                      <p className="text-xs text-muted-foreground">Bounced</p>
+                    </div>
+                  </div>
 
-              {/* Rates */}
-              <div className="space-y-3">
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="text-xs font-medium text-muted-foreground">Open Rate</span>
-                    <span className="text-sm font-bold text-foreground">{analytics.openRate}%</span>
-                  </div>
-                  <div className="h-2 rounded-full bg-secondary">
-                    <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${analytics.openRate}%` }} />
-                  </div>
-                </div>
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="text-xs font-medium text-muted-foreground">Reply Rate</span>
-                    <span className="text-sm font-bold text-foreground">{analytics.replyRate}%</span>
-                  </div>
-                  <div className="h-2 rounded-full bg-secondary">
-                    <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${analytics.replyRate * 3}%` }} />
-                  </div>
-                </div>
-              </div>
-
-              {/* Per-Step Breakdown */}
-              <div>
-                <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Per-Step Performance</h4>
-                <div className="space-y-2">
-                  {steps
-                    .filter((s) => s.type === "email")
-                    .map((step, i) => (
-                      <div key={step.id} className="rounded-lg border border-border p-2.5">
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-medium text-foreground">Email {i + 1}</span>
-                          <span className="text-xs text-muted-foreground">{[52, 45, 38][i] || 30}% open</span>
-                        </div>
-                        <div className="mt-1 h-1.5 rounded-full bg-secondary">
-                          <div className="h-full rounded-full bg-blue-400" style={{ width: `${[52, 45, 38][i] || 30}%` }} />
-                        </div>
+                  {/* Open Rate */}
+                  <div className="space-y-3">
+                    <div>
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-xs font-medium text-muted-foreground">Open Rate</span>
+                        <span className="text-sm font-bold text-foreground">{analytics.openRate}%</span>
                       </div>
-                    ))}
-                </div>
-              </div>
+                      <div className="h-2 rounded-full bg-secondary">
+                        <div
+                          className="h-full rounded-full bg-emerald-500 transition-all"
+                          style={{ width: `${Math.min(analytics.openRate, 100)}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
           )}
         </div>

@@ -24,6 +24,10 @@ export interface Sequence {
     created_at?: string;
     updated_at?: string;
     steps?: SequenceStep[];
+    openRate?: number;
+    replyRate?: number;
+    lastEdited?: string;
+    enrolled?: number;
 }
 
 export const sequenceApi = {
@@ -38,6 +42,8 @@ export const sequenceApi = {
         api.put<any>(`/sequences/${id}`, data),
 
     delete: (id: string) => api.delete<any>(`/sequences/${id}`),
+
+    getAnalytics: (id: string) => api.get<any>(`/sequences/${id}/analytics`),
 
     enroll: (sequence_id: string, lead_id: string | number) =>
         api.post<any>("/sequences/enroll", { sequence_id, lead_id }),

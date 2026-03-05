@@ -16,12 +16,16 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Badge } from "@/components/ui/badge"
+import { SkeletonLoader } from "@/components/shared/skeleton-loader"
+import { useDelayedLoading } from "@/lib/hooks/use-delayed-loading"
 
 export function TasksView() {
   const [tasks, setTasks] = useState<Task[]>([])
   const [users, setUsers] = useState<any[]>([])
   const [companies, setCompanies] = useState<any[]>([])
-  const [isLoading, setIsLoading] = useState(true)
+  const [isLoading, setIsLoading] = useState(false)
+  const [isLoadingTasks, setIsLoadingTasks] = useState(false)
+  const showSkeleton = useDelayedLoading(isLoadingTasks)
   const [filterPriority, setFilterPriority] = useState<"All" | "High" | "Medium" | "Low" | "Completed">("All")
   const [showNewTaskModal, setShowNewTaskModal] = useState(false)
   const [newTask, setNewTask] = useState({
@@ -40,7 +44,7 @@ export function TasksView() {
 
   const fetchData = async () => {
     try {
-      setIsLoading(true)
+      if (tasks.length === 0) setIsLoadingTasks(true)
       const [tasksRes, usersRes, companiesRes] = await Promise.all([
         tasksApi.getTasks(),
         usersApi.getAll({ is_active: true }),
@@ -54,7 +58,7 @@ export function TasksView() {
       console.error("Failed to fetch data:", error)
       toast.error("Failed to load data")
     } finally {
-      setIsLoading(false)
+      setIsLoadingTasks(false)
     }
   }
   console.log({ users })
@@ -233,129 +237,133 @@ export function TasksView() {
 
       {/* Tasks List */}
       <div className="flex-1 overflow-auto p-6">
-        <div className="space-y-3">
-          {filteredTasks.map((task) => (
-            <div
-              key={task.id}
-              className={cn(
-                "border border-border rounded-lg p-4 hover:bg-muted/30 transition-colors",
-                task.completed && "bg-muted/50",
-              )}
-            >
-              <div className="flex items-start gap-4">
-                {/* Checkbox */}
-                <button
-                  onClick={() => handleToggleTask(task.id, task.completed)}
+        {showSkeleton ? (
+          <SkeletonLoader type="contact-row" count={5} />
+        ) : isLoadingTasks ? null : (
+          <div className="space-y-3">
+            {filteredTasks.length === 0 ? (
+              <div className="p-12 text-center text-muted-foreground border-2 border-dashed border-muted rounded-xl">
+                No tasks found.
+              </div>
+            ) : (
+              filteredTasks.map((task) => (
+                <div
+                  key={task.id}
                   className={cn(
-                    "mt-1 w-6 h-6 rounded-full border-2 flex items-center justify-center transition-colors flex-shrink-0",
-                    task.completed
-                      ? "bg-green-500 border-green-500"
-                      : "border-muted-foreground hover:border-foreground",
+                    "border border-border rounded-lg p-4 hover:bg-muted/30 transition-colors",
+                    task.completed && "bg-muted/50",
                   )}
                 >
-                  {task.completed && <Check size={16} className="text-white" />}
-                </button>
+                  <div className="flex items-start gap-4">
+                    {/* Checkbox */}
+                    <button
+                      onClick={() => handleToggleTask(task.id, task.completed)}
+                      className={cn(
+                        "mt-1 w-6 h-6 rounded-full border-2 flex items-center justify-center transition-colors flex-shrink-0",
+                        task.completed
+                          ? "bg-green-500 border-green-500"
+                          : "border-muted-foreground hover:border-foreground",
+                      )}
+                    >
+                      {task.completed && <Check size={16} className="text-white" />}
+                    </button>
 
-                {/* Task Content */}
-                <div className="flex-1">
-                  <div className="flex items-start justify-between gap-4">
+                    {/* Task Content */}
                     <div className="flex-1">
-                      <h3
-                        className={cn(
-                          "font-semibold transition-colors",
-                          task.completed ? "text-muted-foreground line-through" : "text-foreground",
-                        )}
-                      >
-                        {task.title}
-                      </h3>
-                      <p
-                        className={cn(
-                          "text-sm mt-1 transition-colors",
-                          task.completed ? "text-muted-foreground/50" : "text-muted-foreground",
-                        )}
-                      >
-                        {task.description}
-                      </p>
-                      <div className="flex items-center gap-3 mt-3 flex-wrap">
-                        {task.completed ? (
-                          <span
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="flex-1">
+                          <h3
                             className={cn(
-                              "inline-block px-2.5 py-0.5 rounded-full text-xs font-medium opacity-70",
-                              getPriorityColor(task.priority),
+                              "font-semibold transition-colors",
+                              task.completed ? "text-muted-foreground line-through" : "text-foreground",
                             )}
                           >
-                            {task.priority}
-                          </span>
-                        ) : (
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <button
+                            {task.title}
+                          </h3>
+                          <p
+                            className={cn(
+                              "text-sm mt-1 transition-colors",
+                              task.completed ? "text-muted-foreground/50" : "text-muted-foreground",
+                            )}
+                          >
+                            {task.description}
+                          </p>
+                          <div className="flex items-center gap-3 mt-3 flex-wrap">
+                            {task.completed ? (
+                              <span
                                 className={cn(
-                                  "inline-block px-2.5 py-0.5 rounded-full text-xs font-medium transition-all hover:ring-2 hover:ring-offset-1 ring-blue-400",
+                                  "inline-block px-2.5 py-0.5 rounded-full text-xs font-medium opacity-70",
                                   getPriorityColor(task.priority),
                                 )}
                               >
                                 {task.priority}
-                              </button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="start">
-                              {["High", "Medium", "Low"].map((p) => (
-                                <DropdownMenuItem
-                                  key={p}
-                                  onClick={() => handleUpdatePriority(task.id, p as any)}
-                                  className={cn(
-                                    "flex items-center gap-2",
-                                    task.priority === p && "bg-muted font-bold"
-                                  )}
-                                >
-                                  <div className={cn("w-2 h-2 rounded-full",
-                                    p === "High" ? "bg-red-500" : p === "Medium" ? "bg-yellow-500" : "bg-blue-500"
-                                  )} />
-                                  {p}
-                                </DropdownMenuItem>
-                              ))}
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        )}
-                        <span className="flex items-center gap-1 text-xs text-muted-foreground">📅 {task.date}</span>
-                        <span className="flex items-center gap-1 text-xs text-muted-foreground">👤 {task.owner}</span>
-                        <span className="inline-block px-2 py-1 bg-blue-50 text-blue-700 rounded text-xs font-medium">
-                          {task.company}
-                        </span>
-                      </div>
-                    </div>
+                              </span>
+                            ) : (
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <button
+                                    className={cn(
+                                      "inline-block px-2.5 py-0.5 rounded-full text-xs font-medium transition-all hover:ring-2 hover:ring-offset-1 ring-blue-400",
+                                      getPriorityColor(task.priority),
+                                    )}
+                                  >
+                                    {task.priority}
+                                  </button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="start">
+                                  {["High", "Medium", "Low"].map((p) => (
+                                    <DropdownMenuItem
+                                      key={p}
+                                      onClick={() => handleUpdatePriority(task.id, p as any)}
+                                      className={cn(
+                                        "flex items-center gap-2",
+                                        task.priority === p && "bg-muted font-bold"
+                                      )}
+                                    >
+                                      <div className={cn("w-2 h-2 rounded-full",
+                                        p === "High" ? "bg-red-500" : p === "Medium" ? "bg-yellow-500" : "bg-blue-500"
+                                      )} />
+                                      {p}
+                                    </DropdownMenuItem>
+                                  ))}
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            )}
+                            <span className="flex items-center gap-1 text-xs text-muted-foreground">📅 {task.date}</span>
+                            <span className="flex items-center gap-1 text-xs text-muted-foreground">👤 {task.owner}</span>
+                            <span className="inline-block px-2 py-1 bg-blue-50 text-blue-700 rounded text-xs font-medium">
+                              {task.company}
+                            </span>
+                          </div>
+                        </div>
 
-                    {/* Task Actions */}
-                    <div className="flex items-center gap-1 flex-shrink-0">
-                      {!task.completed && (
-                        <button
-                          onClick={() => handleEditTask(task)}
-                          className="text-muted-foreground hover:text-blue-600 transition-colors p-2"
-                          title="Edit task"
-                        >
-                          <Edit2 size={18} />
-                        </button>
-                      )}
-                      <button
-                        onClick={() => handleDeleteTask(task.id)}
-                        className="text-muted-foreground hover:text-red-600 transition-colors p-2"
-                        title="Delete task"
-                      >
-                        <Trash2 size={18} />
-                      </button>
+                        {/* Task Actions */}
+                        <div className="flex items-center gap-1 flex-shrink-0">
+                          {!task.completed && (
+                            <button
+                              onClick={() => handleEditTask(task)}
+                              className="text-muted-foreground hover:text-blue-600 transition-colors p-2"
+                              title="Edit task"
+                            >
+                              <Edit2 size={18} />
+                            </button>
+                          )}
+                          <button
+                            onClick={() => handleDeleteTask(task.id)}
+                            className="text-muted-foreground hover:text-red-600 transition-colors p-2"
+                            title="Delete task"
+                          >
+                            <Trash2 size={18} />
+                          </button>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
-            </div>
-          ))}
-
-          {filteredTasks.length === 0 && (
-            <div className="flex items-center justify-center h-64 text-muted-foreground">
-              <p>No tasks found.</p>
-            </div>
-          )}
-        </div>
+              ))
+            )}
+          </div>
+        )}
       </div>
 
       {/* Task Modal (Create/Edit) */}

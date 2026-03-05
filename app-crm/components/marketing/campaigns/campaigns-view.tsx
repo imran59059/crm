@@ -34,6 +34,9 @@ import { marketingApi } from "@/lib/api/marketing"
 import { leadsApi } from "@/lib/api/leads"
 import { contactsApi, contactListsApi } from "@/lib/api/contacts"
 import { Campaign, CampaignType, CampaignStatus } from "@/lib/types/marketing"
+import { useLoadingStore } from "@/lib/store/use-loading-store"
+import { SkeletonLoader } from "@/components/shared/skeleton-loader"
+import { useDelayedLoading } from "@/lib/hooks/use-delayed-loading"
 
 // --- Helpers ---
 
@@ -74,7 +77,9 @@ const typeColor: Record<string, string> = {
 
 export function CampaignsView() {
   const [campaigns, setCampaigns] = useState<Campaign[]>([])
-  const [loading, setLoading] = useState(true)
+  const { startLoading, stopLoading } = useLoadingStore()
+  const [isLoadingCampaigns, setIsLoadingCampaigns] = useState(false)
+  const showSkeleton = useDelayedLoading(isLoadingCampaigns)
   const [selectedCampaign, setSelectedCampaign] = useState<Campaign | null>(null)
   const [search, setSearch] = useState("")
   const [statusFilter, setStatusFilter] = useState("All")
@@ -103,7 +108,7 @@ export function CampaignsView() {
 
   const fetchCampaigns = useCallback(async () => {
     try {
-      setLoading(true)
+      if (campaigns.length === 0) setIsLoadingCampaigns(true)
       const response = await marketingApi.getCampaigns()
       if (response.success) {
         setCampaigns(response.data.map(c => {
@@ -129,9 +134,9 @@ export function CampaignsView() {
     } catch (error) {
       console.error("Failed to fetch campaigns:", error)
     } finally {
-      setLoading(false)
+      setIsLoadingCampaigns(false)
     }
-  }, [])
+  }, [campaigns.length])
 
   useEffect(() => {
     fetchCampaigns()
@@ -152,6 +157,7 @@ export function CampaignsView() {
   async function handleCreate() {
     if (!newCampaign.name.trim()) return
     try {
+      startLoading("Creating campaign...")
       const response = await marketingApi.createCampaign({
         name: newCampaign.name,
         description: newCampaign.description,
@@ -168,12 +174,15 @@ export function CampaignsView() {
       }
     } catch (error) {
       console.error("Failed to create campaign:", error)
+    } finally {
+      stopLoading()
     }
   }
 
   async function handleUpdate() {
     if (!editingCampaign || !editForm.name.trim()) return
     try {
+      startLoading("Updating campaign...")
       const response = await marketingApi.updateCampaign(editingCampaign.id, {
         name: editForm.name,
         description: editForm.description,
@@ -196,6 +205,8 @@ export function CampaignsView() {
       }
     } catch (error) {
       console.error("Failed to update campaign:", error)
+    } finally {
+      stopLoading()
     }
   }
 
@@ -217,6 +228,7 @@ export function CampaignsView() {
   async function handleToggleStatus(campaign: Campaign) {
     const nextStatus = campaign.status === "Active" ? "Paused" : "Active"
     try {
+      startLoading(`Updating status to ${nextStatus}...`)
       const response = await marketingApi.updateCampaign(campaign.id, { status: nextStatus })
       if (response.success) {
         setCampaigns(campaigns.map((c) => (c.id === campaign.id ? { ...c, status: nextStatus } : c)))
@@ -226,12 +238,15 @@ export function CampaignsView() {
       }
     } catch (error) {
       console.error("Failed to toggle status:", error)
+    } finally {
+      stopLoading()
     }
   }
 
   async function handleDelete(id: string) {
     if (!confirm("Are you sure you want to delete this campaign?")) return
     try {
+      startLoading("Deleting campaign...")
       const response = await marketingApi.deleteCampaign(id)
       if (response.success) {
         setCampaigns(campaigns.filter((c) => c.id !== id))
@@ -239,11 +254,14 @@ export function CampaignsView() {
       }
     } catch (error) {
       console.error("Failed to delete campaign:", error)
+    } finally {
+      stopLoading()
     }
   }
 
   async function handleDuplicate(campaign: Campaign) {
     try {
+      startLoading("Duplicating campaign...")
       const response = await marketingApi.createCampaign({
         name: `${campaign.name} (Copy)`,
         description: campaign.description,
@@ -257,6 +275,8 @@ export function CampaignsView() {
       }
     } catch (error) {
       console.error("Failed to duplicate campaign:", error)
+    } finally {
+      stopLoading()
     }
   }
 
@@ -292,60 +312,57 @@ export function CampaignsView() {
             </button>
           </div>
 
-          {loading ? (
-            <div className="flex flex-col items-center justify-center py-24 text-center">
-              <Loader2 className="h-10 w-10 animate-spin text-primary/50" />
-              <p className="mt-4 text-sm text-muted-foreground">Loading campaigns...</p>
+          <>
+            {/* Summary Tiles */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="rounded-xl border border-border bg-card p-5">
+                <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Total Reach</p>
+                <p className="mt-1.5 text-2xl font-bold text-foreground">{formatNumber(totalReach)}</p>
+              </div>
+              <div className="rounded-xl border border-border bg-card p-5">
+                <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Leads Generated</p>
+                <p className="mt-1.5 text-2xl font-bold text-foreground">{formatNumber(totalLeads)}</p>
+              </div>
+              <div className="rounded-xl border border-border bg-card p-5">
+                <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Active Campaigns</p>
+                <p className="mt-1.5 text-2xl font-bold text-foreground">{activeCampaigns}</p>
+              </div>
             </div>
-          ) : (
-            <>
-              {/* Summary Tiles */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="rounded-xl border border-border bg-card p-5">
-                  <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Total Reach</p>
-                  <p className="mt-1.5 text-2xl font-bold text-foreground">{formatNumber(totalReach)}</p>
-                </div>
-                <div className="rounded-xl border border-border bg-card p-5">
-                  <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Leads Generated</p>
-                  <p className="mt-1.5 text-2xl font-bold text-foreground">{formatNumber(totalLeads)}</p>
-                </div>
-                <div className="rounded-xl border border-border bg-card p-5">
-                  <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Active Campaigns</p>
-                  <p className="mt-1.5 text-2xl font-bold text-foreground">{activeCampaigns}</p>
-                </div>
-              </div>
 
-              {/* Filters */}
-              <div className="flex flex-col sm:flex-row gap-3">
-                <div className="relative flex-1 max-w-sm">
-                  <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                  <input
-                    type="text"
-                    placeholder="Search campaigns..."
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    className="w-full rounded-lg border border-border bg-card py-2.5 pl-9 pr-4 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-                  />
-                </div>
-                <div className="flex gap-2 flex-wrap">
-                  {["All", "Active", "Paused", "Draft", "Completed"].map((s) => (
-                    <button
-                      key={s}
-                      onClick={() => setStatusFilter(s)}
-                      className={cn(
-                        "rounded-lg border px-3.5 py-2 text-sm font-medium transition-colors",
-                        statusFilter === s
-                          ? "border-foreground bg-foreground text-background"
-                          : "border-border bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground"
-                      )}
-                    >
-                      {s}
-                    </button>
-                  ))}
-                </div>
+            {/* Filters */}
+            <div className="flex flex-col sm:flex-row gap-3">
+              <div className="relative flex-1 max-w-sm">
+                <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                <input
+                  type="text"
+                  placeholder="Search campaigns..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="w-full rounded-lg border border-border bg-card py-2.5 pl-9 pr-4 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                />
               </div>
+              <div className="flex gap-2 flex-wrap">
+                {["All", "Active", "Paused", "Draft", "Completed"].map((s) => (
+                  <button
+                    key={s}
+                    onClick={() => setStatusFilter(s)}
+                    className={cn(
+                      "rounded-lg border px-3.5 py-2 text-sm font-medium transition-colors",
+                      statusFilter === s
+                        ? "border-foreground bg-foreground text-background"
+                        : "border-border bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground"
+                    )}
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+            </div>
 
-              {/* Campaign Cards Grid */}
+            {/* Campaign Cards Grid */}
+            {showSkeleton ? (
+              <SkeletonLoader type="card" count={6} />
+            ) : isLoadingCampaigns ? null : (
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                 {filtered.map((campaign) => (
                   <div
@@ -446,16 +463,16 @@ export function CampaignsView() {
                   </div>
                 ))}
               </div>
+            )}
 
-              {filtered.length === 0 && (
-                <div className="flex flex-col items-center justify-center py-16 text-center">
-                  <Megaphone size={40} className="text-muted-foreground/40" />
-                  <p className="mt-3 text-sm font-medium text-muted-foreground">No campaigns found</p>
-                  <p className="mt-1 text-xs text-muted-foreground">Try adjusting your search or filters.</p>
-                </div>
-              )}
-            </>
-          )}
+            {(!isLoadingCampaigns && !showSkeleton && filtered.length === 0) && (
+              <div className="flex flex-col items-center justify-center py-16 text-center">
+                <Megaphone size={40} className="text-muted-foreground/40" />
+                <p className="mt-3 text-sm font-medium text-muted-foreground">No campaigns found</p>
+                <p className="mt-1 text-xs text-muted-foreground">Try adjusting your search or filters.</p>
+              </div>
+            )}
+          </>
         </div>
       )}
 

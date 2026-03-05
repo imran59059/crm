@@ -26,7 +26,11 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { contactsApi, contactListsApi } from "@/lib/api/contacts"
+import { useLoadingStore } from "@/lib/store/use-loading-store"
 import { useAuthStore } from "@/lib/store/auth-store"
+import { Skeleton } from "@/components/ui/skeleton"
+import { SkeletonLoader } from "@/components/shared/skeleton-loader"
+import { useDelayedLoading } from "@/lib/hooks/use-delayed-loading"
 import type { Contact, ContactList } from "@/lib/types/contacts"
 
 const LIST_COLORS = [
@@ -45,8 +49,11 @@ export function ContactsView() {
   const [editingListName, setEditingListName] = useState("")
   const [selectedContact, setSelectedContact] = useState<Contact | null>(null)
   const [selectedContactIndex, setSelectedContactIndex] = useState(0)
-  const [isLoading, setIsLoading] = useState(true)
+  const [isLoadingLists, setIsLoadingLists] = useState(true)
   const [isLoadingContacts, setIsLoadingContacts] = useState(false)
+  const showListsSkeleton = useDelayedLoading(isLoadingLists)
+  const showContactsSkeleton = useDelayedLoading(isLoadingContacts)
+  const { startLoading, stopLoading } = useLoadingStore()
   const [showCreateDialog, setShowCreateDialog] = useState(false)
   const [listToDelete, setListToDelete] = useState<ContactList | null>(null)
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
@@ -75,7 +82,7 @@ export function ContactsView() {
 
   const fetchContactLists = async (silent = false) => {
     try {
-      if (!silent) setIsLoading(true)
+      if (!silent && lists.length === 0) setIsLoadingLists(true)
       const [listsResponse, statsResponse] = await Promise.all([
         contactListsApi.getAll(),
         contactsApi.getStats(),
@@ -99,13 +106,13 @@ export function ContactsView() {
       toast.error("Failed to load contact lists")
       console.error(error)
     } finally {
-      if (!silent) setIsLoading(false)
+      setIsLoadingLists(false)
     }
   }
 
   const fetchContacts = async (silent = false) => {
     try {
-      if (!silent) setIsLoadingContacts(true)
+      if (!silent && contacts.length === 0) setIsLoadingContacts(true)
       const response = await contactsApi.getAll({
         list_id: selectedListId === "all" ? undefined : selectedListId || undefined,
         search: searchTerm || undefined,
@@ -126,13 +133,14 @@ export function ContactsView() {
       toast.error("Failed to load contacts")
       console.error(error)
     } finally {
-      if (!silent) setIsLoadingContacts(false)
+      setIsLoadingContacts(false)
     }
   }
 
   const handleCreateList = async (name: string) => {
     if (name.trim()) {
       try {
+        startLoading("Creating list...")
         const response = await contactListsApi.create({ name: name })
         await fetchContactLists(true)
         setSelectedListId(response.data.id)
@@ -141,6 +149,8 @@ export function ContactsView() {
       } catch (error) {
         toast.error("Failed to create list")
         console.error(error)
+      } finally {
+        stopLoading()
       }
     } else {
       setShowNewListInput(false)
@@ -157,6 +167,7 @@ export function ContactsView() {
     if (!listToDelete) return
 
     try {
+      startLoading("Deleting list...")
       await contactListsApi.delete(listToDelete.id)
       toast.success("List deleted successfully")
       if (selectedListId === listToDelete.id) {
@@ -167,6 +178,7 @@ export function ContactsView() {
       toast.error("Failed to delete list")
       console.error(error)
     } finally {
+      stopLoading()
       setIsDeleteDialogOpen(false)
       setListToDelete(null)
     }
@@ -181,6 +193,7 @@ export function ContactsView() {
 
     if (newName.trim()) {
       try {
+        startLoading("Renaming list...")
         await contactListsApi.update(listId, { name: newName })
         toast.success("List renamed successfully")
         setEditingListId(null)
@@ -188,6 +201,8 @@ export function ContactsView() {
       } catch (error) {
         toast.error("Failed to rename list")
         console.error(error)
+      } finally {
+        stopLoading()
       }
     } else {
       setEditingListId(null)
@@ -210,6 +225,7 @@ export function ContactsView() {
     if (!contactToDelete) return
 
     try {
+      startLoading("Deleting contact...")
       await contactsApi.delete(contactToDelete.id)
       toast.success("Contact deleted successfully")
       fetchContacts(true)
@@ -218,6 +234,7 @@ export function ContactsView() {
       toast.error("Failed to delete contact")
       console.error(error)
     } finally {
+      stopLoading()
       setIsDeleteContactOpen(false)
       setContactToDelete(null)
     }
@@ -261,6 +278,7 @@ export function ContactsView() {
     setContacts(prev => prev.map(c => c.id === contact.id ? { ...c, list_ids: newListIds } : c))
 
     try {
+      startLoading("Moving contact...")
       await contactsApi.update(contact.id, {
         list_ids: newListIds
       })
@@ -274,16 +292,18 @@ export function ContactsView() {
       setContacts(previousContacts)
       toast.error("Failed to move contact")
       console.error(error)
+    } finally {
+      stopLoading()
     }
   }
 
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center h-full">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
-    )
-  }
+  // if (isLoading) {
+  //   return (
+  //     <div className="flex items-center justify-center h-full">
+  //       <Loader2 className="h-8 w-8 animate-spin text-primary" />
+  //     </div>
+  //   )
+  // }
 
   return (
     <div className="flex h-full">
@@ -315,61 +335,65 @@ export function ContactsView() {
         </div>
         {/* Lists */}
         <div className="flex-1 overflow-auto">
-          {lists.map((list, index) => (
-            <div
-              key={list.id}
-              className={cn(
-                "p-3 mx-2 my-1 rounded-lg cursor-pointer transition-all group flex items-center justify-between",
-                selectedListId === list.id ? "bg-blue-600 text-white" : "hover:bg-muted text-foreground",
-              )}
-            >
-              <div onClick={() => setSelectedListId(list.id)} className="flex-1 flex items-center gap-2 min-w-0">
-                {list.id === "all" ? (
-                  <Users size={16} className="flex-shrink-0" />
-                ) : (
-                  <div className={cn("w-3 h-3 rounded-full flex-shrink-0 bg-gradient-to-r", getListColor(index))} />
+          {showListsSkeleton ? (
+            <SkeletonLoader type="list" count={8} />
+          ) : isLoadingLists ? null : (
+            lists.map((list, index) => (
+              <div
+                key={list.id}
+                className={cn(
+                  "p-3 mx-2 my-1 rounded-lg cursor-pointer transition-all group flex items-center justify-between",
+                  selectedListId === list.id ? "bg-blue-600 text-white" : "hover:bg-muted text-foreground",
                 )}
-                {editingListId === list.id ? (
-                  <ListInputItem
-                    initialValue={list.name}
-                    onSave={(newName) => handleRenameList(list.id, newName)}
-                    onCancel={() => setEditingListId(null)}
-                    className="flex-1 py-1"
-                  />
-                ) : (
-                  <>
-                    <span className="truncate text-sm font-medium">{list.name}</span>
-                    <span className="text-xs opacity-75 flex-shrink-0">{list.member_count}</span>
-                  </>
-                )}
-              </div>
-              {list.id !== "all" && (
-                <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0">
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      setEditingListId(list.id)
-                      setEditingListName(list.name)
-                    }}
-                    className={cn("p-1 rounded hover:bg-opacity-20 hover:bg-white transition-colors")}
-                  >
-                    <Edit2 size={14} />
-                  </button>
-                  {lists.length > 2 && (
+              >
+                <div onClick={() => setSelectedListId(list.id)} className="flex-1 flex items-center gap-2 min-w-0">
+                  {list.id === "all" ? (
+                    <Users size={16} className="flex-shrink-0" />
+                  ) : (
+                    <div className={cn("w-3 h-3 rounded-full flex-shrink-0 bg-gradient-to-r", getListColor(index))} />
+                  )}
+                  {editingListId === list.id ? (
+                    <ListInputItem
+                      initialValue={list.name}
+                      onSave={(newName) => handleRenameList(list.id, newName)}
+                      onCancel={() => setEditingListId(null)}
+                      className="flex-1 py-1"
+                    />
+                  ) : (
+                    <>
+                      <span className="truncate text-sm font-medium">{list.name}</span>
+                      <span className="text-xs opacity-75 flex-shrink-0">{list.member_count}</span>
+                    </>
+                  )}
+                </div>
+                {list.id !== "all" && (
+                  <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0">
                     <button
                       onClick={(e) => {
                         e.stopPropagation()
-                        handleDeleteList(list)
+                        setEditingListId(list.id)
+                        setEditingListName(list.name)
                       }}
-                      className={cn("p-1 rounded hover:bg-red-500 hover:bg-opacity-20 transition-colors")}
+                      className={cn("p-1 rounded hover:bg-opacity-20 hover:bg-white transition-colors")}
                     >
-                      <Trash2 size={14} />
+                      <Edit2 size={14} />
                     </button>
-                  )}
-                </div>
-              )}
-            </div>
-          ))}
+                    {lists.length > 2 && (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          handleDeleteList(list)
+                        }}
+                        className={cn("p-1 rounded hover:bg-red-500 hover:bg-opacity-20 transition-colors")}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            ))
+          )}
         </div>
       </div>
 
@@ -471,11 +495,9 @@ export function ContactsView() {
 
         {/* Contacts Table - Desktop Only */}
         <div className="flex-1 overflow-auto hidden md:block">
-          {isLoadingContacts ? (
-            <div className="flex items-center justify-center h-64">
-              <Loader2 className="h-8 w-8 animate-spin text-primary" />
-            </div>
-          ) : (
+          {showContactsSkeleton ? (
+            <SkeletonLoader type="table" count={8} className="p-6" />
+          ) : isLoadingContacts ? null : (
             <table className="w-full">
               <thead className="bg-muted border-b border-border sticky top-0">
                 <tr>
@@ -608,7 +630,7 @@ export function ContactsView() {
             </table>
           )}
 
-          {!isLoadingContacts && contacts.length === 0 && (
+          {(!isLoadingContacts && !showContactsSkeleton && contacts.length === 0) && (
             <div className="flex items-center justify-center h-64 text-muted-foreground">
               <p>No contacts found. Try adjusting your search or add a new contact.</p>
             </div>
@@ -617,144 +639,143 @@ export function ContactsView() {
 
         {/* Contact Cards - Mobile Only */}
         <div className="flex-1 overflow-auto md:hidden p-4">
-          {isLoadingContacts ? (
-            <div className="flex items-center justify-center h-64">
-              <Loader2 className="h-8 w-8 animate-spin text-primary" />
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {contacts.map((contact) => (
-                <div
-                  key={contact.id}
-                  onClick={() => handleSelectContact(contact)}
-                  className="bg-card border border-border rounded-lg p-4 space-y-3 cursor-pointer transition-all duration-200 hover:shadow-md hover:border-primary/50 active:scale-[0.98]"
-                >
-                  {/* Header */}
-                  <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-cyan-500 rounded-full flex items-center justify-center text-white text-sm font-semibold flex-shrink-0">
-                      {getContactInitials(contact)}
+          {showContactsSkeleton ? (
+            <SkeletonLoader type="contact-row" count={5} />
+          ) : isLoadingContacts ? null : (
+            <>
+              <div className="space-y-3">
+                {contacts.map((contact) => (
+                  <div
+                    key={contact.id}
+                    onClick={() => handleSelectContact(contact)}
+                    className="bg-card border border-border rounded-lg p-4 space-y-3 cursor-pointer transition-all duration-200 hover:shadow-md hover:border-primary/50 active:scale-[0.98]"
+                  >
+                    {/* Header */}
+                    <div className="flex items-center gap-3">
+                      <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-cyan-500 rounded-full flex items-center justify-center text-white text-sm font-semibold flex-shrink-0">
+                        {getContactInitials(contact)}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <h3 className="font-semibold text-base truncate">{getContactFullName(contact)}</h3>
+                        {contact.position && (
+                          <p className="text-sm text-muted-foreground truncate">{contact.position}</p>
+                        )}
+                      </div>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <button
+                            onClick={(e) => e.stopPropagation()}
+                            className="p-2 hover:bg-muted rounded-lg transition-colors flex-shrink-0"
+                          >
+                            <MoreVertical size={18} className="text-muted-foreground" />
+                          </button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="rounded-xl border-border shadow-xl w-48">
+                          <DropdownMenuItem
+                            onClick={(e) => handleEditContact(e as any, contact)}
+                            className="flex items-center gap-2 py-3 cursor-pointer"
+                          >
+                            <Edit2 size={16} className="text-blue-500" />
+                            <span className="font-medium">Edit Details</span>
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem
+                            onClick={(e) => handleDeleteContactAction(e as any, contact)}
+                            className="flex items-center gap-2 py-3 cursor-pointer text-red-600 focus:text-red-600 focus:bg-red-50"
+                          >
+                            <Trash2 size={16} />
+                            <span className="font-medium">Delete Contact</span>
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <h3 className="font-semibold text-base truncate">{getContactFullName(contact)}</h3>
-                      {contact.position && (
-                        <p className="text-sm text-muted-foreground truncate">{contact.position}</p>
-                      )}
-                    </div>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <button
-                          onClick={(e) => e.stopPropagation()}
-                          className="p-2 hover:bg-muted rounded-lg transition-colors flex-shrink-0"
-                        >
-                          <MoreVertical size={18} className="text-muted-foreground" />
-                        </button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="rounded-xl border-border shadow-xl w-48">
-                        <DropdownMenuItem
-                          onClick={(e) => handleEditContact(e as any, contact)}
-                          className="flex items-center gap-2 py-3 cursor-pointer"
-                        >
-                          <Edit2 size={16} className="text-blue-500" />
-                          <span className="font-medium">Edit Details</span>
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                          onClick={(e) => handleDeleteContactAction(e as any, contact)}
-                          className="flex items-center gap-2 py-3 cursor-pointer text-red-600 focus:text-red-600 focus:bg-red-50"
-                        >
-                          <Trash2 size={16} />
-                          <span className="font-medium">Delete Contact</span>
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </div>
 
-                  {/* Contact Info */}
-                  <div className="space-y-2">
-                    <a
-                      href={`mailto:${contact.email}`}
-                      onClick={(e) => e.stopPropagation()}
-                      className="flex items-center gap-2 text-sm group"
-                    >
-                      <Mail size={16} className="text-muted-foreground flex-shrink-0" />
-                      <span className="text-primary group-hover:underline truncate">{contact.email}</span>
-                    </a>
-                    {contact.phone && (
+                    {/* Contact Info */}
+                    <div className="space-y-2">
                       <a
-                        href={`tel:${contact.phone}`}
+                        href={`mailto:${contact.email}`}
                         onClick={(e) => e.stopPropagation()}
                         className="flex items-center gap-2 text-sm group"
                       >
-                        <Phone size={16} className="text-muted-foreground flex-shrink-0" />
-                        <span className="text-primary group-hover:underline">{contact.phone}</span>
+                        <Mail size={16} className="text-muted-foreground flex-shrink-0" />
+                        <span className="text-primary group-hover:underline truncate">{contact.email}</span>
                       </a>
-                    )}
-                    {contact.company_name && (
-                      <div className="flex items-center gap-2 text-sm">
-                        <Building2 size={16} className="text-muted-foreground flex-shrink-0" />
-                        <span className="text-muted-foreground truncate">{contact.company_name}</span>
-                      </div>
-                    )}
-
-                    {/* List Selector - Mobile */}
-                    <div className="pt-3 border-t border-border/50 mt-2" onClick={(e) => e.stopPropagation()}>
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">List</span>
-                        <Select
-                          value={contact.list_ids?.[0] || "none"}
-                          onValueChange={(value) => handleMoveContact(contact, value)}
+                      {contact.phone && (
+                        <a
+                          href={`tel:${contact.phone}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="flex items-center gap-2 text-sm group"
                         >
-                          <SelectTrigger className="h-7 w-[140px] text-[11px] font-semibold rounded-full bg-muted/60 border-none transition-all px-3">
-                            <div className="flex items-center gap-2">
-                              {(() => {
-                                const listId = contact.list_ids?.[0]
-                                if (!listId) return <div className="w-1.5 h-1.5 rounded-full bg-slate-400" />
-                                const listIndex = lists.findIndex((l) => l.id === listId)
-                                return (
-                                  <div
-                                    className={cn("w-1.5 h-1.5 rounded-full bg-gradient-to-r shadow-sm", getListColor(listIndex))}
-                                  />
-                                )
-                              })()}
-                              <SelectValue placeholder="Assign List" />
-                            </div>
-                          </SelectTrigger>
-                          <SelectContent className="rounded-xl border-border/50">
-                            <SelectItem value="none" className="text-xs">
+                          <Phone size={16} className="text-muted-foreground flex-shrink-0" />
+                          <span className="text-primary group-hover:underline">{contact.phone}</span>
+                        </a>
+                      )}
+                      {contact.company_name && (
+                        <div className="flex items-center gap-2 text-sm">
+                          <Building2 size={16} className="text-muted-foreground flex-shrink-0" />
+                          <span className="text-muted-foreground truncate">{contact.company_name}</span>
+                        </div>
+                      )}
+
+                      {/* List Selector - Mobile */}
+                      <div className="pt-3 border-t border-border/50 mt-2" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">List</span>
+                          <Select
+                            value={contact.list_ids?.[0] || "none"}
+                            onValueChange={(value) => handleMoveContact(contact, value)}
+                          >
+                            <SelectTrigger className="h-7 w-[140px] text-[11px] font-semibold rounded-full bg-muted/60 border-none transition-all px-3">
                               <div className="flex items-center gap-2">
-                                {/* <div className="w-1.5 h-1.5 rounded-full bg-slate-400" /> */}
-                                <span>No List</span>
+                                {(() => {
+                                  const listId = contact.list_ids?.[0]
+                                  if (!listId) return <div className="w-1.5 h-1.5 rounded-full bg-slate-400" />
+                                  const listIndex = lists.findIndex((l) => l.id === listId)
+                                  return (
+                                    <div
+                                      className={cn("w-1.5 h-1.5 rounded-full bg-gradient-to-r shadow-sm", getListColor(listIndex))}
+                                    />
+                                  )
+                                })()}
+                                <SelectValue placeholder="Assign List" />
                               </div>
-                            </SelectItem>
-                            {lists
-                              .filter((l) => l.id !== "all")
-                              .map((list) => {
-                                const listIndex = lists.findIndex((l) => l.id === list.id)
-                                return (
-                                  <SelectItem key={list.id} value={list.id} className="text-xs">
-                                    <div className="flex items-center gap-2">
-                                      <div
-                                        className={cn("w-1.5 h-1.5 rounded-full bg-gradient-to-r", getListColor(listIndex))}
-                                      />
-                                      <span>{list.name}</span>
-                                    </div>
-                                  </SelectItem>
-                                )
-                              })}
-                          </SelectContent>
-                        </Select>
+                            </SelectTrigger>
+                            <SelectContent className="rounded-xl border-border/50">
+                              <SelectItem value="none" className="text-xs">
+                                <div className="flex items-center gap-2">
+                                  {/* <div className="w-1.5 h-1.5 rounded-full bg-slate-400" /> */}
+                                  <span>No List</span>
+                                </div>
+                              </SelectItem>
+                              {lists
+                                .filter((l) => l.id !== "all")
+                                .map((list) => {
+                                  const listIndex = lists.findIndex((l) => l.id === list.id)
+                                  return (
+                                    <SelectItem key={list.id} value={list.id} className="text-xs">
+                                      <div className="flex items-center gap-2">
+                                        <div
+                                          className={cn("w-1.5 h-1.5 rounded-full bg-gradient-to-r", getListColor(listIndex))}
+                                        />
+                                        <span>{list.name}</span>
+                                      </div>
+                                    </SelectItem>
+                                  )
+                                })}
+                            </SelectContent>
+                          </Select>
+                        </div>
                       </div>
                     </div>
                   </div>
+                ))}
+              </div>
+              {contacts.length === 0 && (
+                <div className="flex items-center justify-center h-64 text-muted-foreground">
+                  <p className="text-center">No contacts found. Try adjusting your search or add a new contact.</p>
                 </div>
-              ))}
-            </div>
-          )}
-
-          {!isLoadingContacts && contacts.length === 0 && (
-            <div className="flex items-center justify-center h-64 text-muted-foreground">
-              <p className="text-center">No contacts found. Try adjusting your search or add a new contact.</p>
-            </div>
+              )}
+            </>
           )}
         </div>
       </div>

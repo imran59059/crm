@@ -34,10 +34,15 @@ import {
 import { smtpApi, type SmtpConfig } from "@/lib/api/smtp"
 import { cn } from "@/lib/utils"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { useLoadingStore } from "@/lib/store/use-loading-store"
+import { SkeletonLoader } from "@/components/shared/skeleton-loader"
+import { useDelayedLoading } from "@/lib/hooks/use-delayed-loading"
 
 export function SmtpView() {
     const [configs, setConfigs] = useState<SmtpConfig[]>([])
-    const [loading, setLoading] = useState(true)
+    const { startLoading, stopLoading } = useLoadingStore()
+    const [isLoadingConfigs, setIsLoadingConfigs] = useState(false)
+    const showSkeleton = useDelayedLoading(isLoadingConfigs)
     const [isSubmitLoading, setIsSubmitLoading] = useState(false)
     const [isTestLoading, setIsTestLoading] = useState(false)
     const [showDialog, setShowDialog] = useState(false)
@@ -65,13 +70,13 @@ export function SmtpView() {
 
     const fetchConfigs = async () => {
         try {
-            setLoading(true)
+            if (configs.length === 0) setIsLoadingConfigs(true)
             const response = await smtpApi.getAll()
             setConfigs(response.data)
         } catch (error) {
             toast.error("Failed to fetch SMTP configurations")
         } finally {
-            setLoading(false)
+            setIsLoadingConfigs(false)
         }
     }
 
@@ -123,6 +128,7 @@ export function SmtpView() {
             }
 
             setIsSubmitLoading(true)
+            startLoading(editingConfig ? "Updating SMTP Config..." : "Adding SMTP Config...")
             if (editingConfig) {
                 const { smtp_pass, ...restOfFormData } = formData;
                 const dataToUpdate = smtp_pass ? formData : restOfFormData;
@@ -139,17 +145,21 @@ export function SmtpView() {
             toast.error("Failed to save SMTP configuration")
         } finally {
             setIsSubmitLoading(false)
+            stopLoading()
         }
     }
 
     const handleDelete = async (id: number) => {
         if (!confirm("Are you sure you want to delete this configuration?")) return
         try {
+            startLoading("Deleting SMTP configuration...")
             await smtpApi.delete(id)
             toast.success("SMTP configuration deleted")
             fetchConfigs()
         } catch (error) {
             toast.error("Failed to delete SMTP configuration")
+        } finally {
+            stopLoading()
         }
     }
 
@@ -160,10 +170,12 @@ export function SmtpView() {
                 return
             }
             setIsTestLoading(true)
+            startLoading("Testing connection...")
             const testData = { ...formData }
             if (editingConfig && !formData.smtp_pass) {
                 toast.info("Please enter the password to test connection")
                 setIsTestLoading(false)
+                stopLoading()
                 return
             }
 
@@ -177,6 +189,7 @@ export function SmtpView() {
             toast.error(error.response?.data?.message || "Connection failed")
         } finally {
             setIsTestLoading(false)
+            stopLoading()
         }
     }
 
@@ -229,16 +242,13 @@ export function SmtpView() {
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {loading ? (
+                        {showSkeleton ? (
                             <TableRow>
-                                <TableCell colSpan={5} className="h-24 text-center">
-                                    <div className="flex items-center justify-center gap-2">
-                                        <Loader2 className="h-4 w-4 animate-spin" />
-                                        Loading configurations...
-                                    </div>
+                                <TableCell colSpan={5} className="p-0">
+                                    <SkeletonLoader type="table" count={5} />
                                 </TableCell>
                             </TableRow>
-                        ) : configs.length === 0 ? (
+                        ) : isLoadingConfigs ? null : configs.length === 0 ? (
                             <TableRow>
                                 <TableCell colSpan={5} className="h-24 text-center text-muted-foreground">
                                     No SMTP configurations found. Add one to start sending emails.

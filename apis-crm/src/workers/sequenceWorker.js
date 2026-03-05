@@ -96,7 +96,7 @@ const sequenceWorker = new Worker('sequenceQueue', async (job) => {
     try {
         const enrollRes = await pool.query(`
             SELECT se.*, s.smtp_config_id, s.sender_email, s.daily_send_limit, s.id as seq_id,
-                   smtp.provider_limit
+                   s.status as sequence_status, smtp.provider_limit
             FROM sequence_enrollments se
             JOIN email_sequences s ON se.sequence_id = s.id
             LEFT JOIN smtp_configs smtp ON s.smtp_config_id = smtp.id
@@ -106,6 +106,12 @@ const sequenceWorker = new Worker('sequenceQueue', async (job) => {
         const enrollment = enrollRes.rows[0];
         if (!enrollment) {
             console.log(`⚠️ Enrollment not found: ${enrollment_id}`);
+            return;
+        }
+
+        // --- SEQUENCE STATUS CHECK (Soft Pause) ---
+        if (enrollment.sequence_status !== 'active') {
+            console.log(`⏸️ Sequence ${enrollment.seq_id} is '${enrollment.sequence_status}'. Skipping enrollment ${enrollment_id}.`);
             return;
         }
 
@@ -176,6 +182,8 @@ const sequenceWorker = new Worker('sequenceQueue', async (job) => {
                     tenant_id: enrollment.tenant_id,
                     smtp_id: enrollment.smtp_config_id,
                     sequence_id: enrollment.seq_id,
+                    enrollment_id: enrollment_id,
+                    step_id: step.id,
                     from: enrollment.sender_email,
                     to: targetData.email,
                     subject: dynamicSubject,

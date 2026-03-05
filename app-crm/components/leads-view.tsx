@@ -20,6 +20,9 @@ import { statusApi, type LeadStatus } from "@/lib/api/statuses"
 import type { Lead, CreateLeadInput } from "@/lib/types/leads"
 import { LeadDetails } from "./lead-details"
 import * as XLSX from "xlsx"
+import { useLoadingStore } from "@/lib/store/use-loading-store"
+import { SkeletonLoader } from "@/components/shared/skeleton-loader"
+import { useDelayedLoading } from "@/lib/hooks/use-delayed-loading"
 
 const DEFAULT_STATUS_COLOR = "bg-gray-100 text-gray-800 border-gray-200"
 
@@ -39,7 +42,9 @@ const SOURCE_OPTIONS = [
 export function LeadsView() {
     const [leads, setLeads] = useState<Lead[]>([])
     const [filteredLeads, setFilteredLeads] = useState<Lead[]>([])
-    const [loading, setLoading] = useState(true)
+    const { startLoading, stopLoading, isLoading } = useLoadingStore()
+    const [isLoadingLeads, setIsLoadingLeads] = useState(false)
+    const showSkeleton = useDelayedLoading(isLoadingLeads)
     const [searchQuery, setSearchQuery] = useState("")
     const [statusFilter, setStatusFilter] = useState<string>("all")
     const [sourceFilter, setSourceFilter] = useState<string>("all")
@@ -75,7 +80,6 @@ export function LeadsView() {
     } | null>(null)
     const [showImportConfirm, setShowImportConfirm] = useState(false)
     const [updatingLeadId, setUpdatingLeadId] = useState<string | null>(null)
-    const [isBulkLoading, setIsBulkLoading] = useState(false)
     const [disqualificationModal, setDisqualificationModal] = useState<{
         isOpen: boolean;
         leadIds: string[];
@@ -109,8 +113,8 @@ export function LeadsView() {
 
     const fetchLeads = async () => {
         try {
-            // Only show global loader if we don't have leads yet
-            if (leads.length === 0) setLoading(true)
+            // Use local loader for initial fetch or when leads list is empty
+            if (leads.length === 0) setIsLoadingLeads(true)
 
             const response = await leadsApi.getAll()
             const freshLeads = response.data
@@ -125,7 +129,7 @@ export function LeadsView() {
             toast.error("Failed to fetch leads")
             console.error(error)
         } finally {
-            setLoading(false)
+            setIsLoadingLeads(false)
         }
     }
 
@@ -164,6 +168,7 @@ export function LeadsView() {
                 return
             }
 
+            startLoading("Creating lead...")
             await leadsApi.create(formData)
             toast.success("Lead created successfully")
             setShowCreateDialog(false)
@@ -185,6 +190,8 @@ export function LeadsView() {
         } catch (error) {
             toast.error("Failed to create lead")
             console.error(error)
+        } finally {
+            stopLoading()
         }
     }
 
@@ -216,6 +223,7 @@ export function LeadsView() {
 
         try {
             setUpdatingLeadId(leadId)
+            startLoading("Updating status...")
             await leadsApi.updateStatus(leadId, newStatusValue, remarks)
             toast.success("Lead status updated")
 
@@ -229,6 +237,7 @@ export function LeadsView() {
             console.error(error)
         } finally {
             setUpdatingLeadId(null)
+            stopLoading()
         }
     }
 
@@ -236,6 +245,7 @@ export function LeadsView() {
         if (!selectedLead) return
 
         try {
+            startLoading("Converting lead...")
             await leadsApi.convert(selectedLead.id, {
                 conversion_note: "Lead converted to contact",
                 status: targetConvertedStatus || undefined
@@ -248,6 +258,8 @@ export function LeadsView() {
         } catch (error) {
             toast.error("Failed to convert lead")
             console.error(error)
+        } finally {
+            stopLoading()
         }
     }
 
@@ -323,7 +335,7 @@ export function LeadsView() {
         if (!confirm(`Are you sure you want to delete ${selectedLeads.size} leads?`)) return
 
         try {
-            setIsBulkLoading(true)
+            startLoading(`Deleting ${selectedLeads.size} leads...`)
             await leadsApi.bulkDelete(Array.from(selectedLeads))
             toast.success(`Successfully deleted ${selectedLeads.size} leads`)
             setSelectedLeads(new Set())
@@ -332,7 +344,7 @@ export function LeadsView() {
             console.error("Bulk delete error:", error)
             toast.error("Failed to delete leads")
         } finally {
-            setIsBulkLoading(false)
+            stopLoading()
         }
     }
 
@@ -340,12 +352,15 @@ export function LeadsView() {
         if (!confirm("Are you sure you want to delete this lead?")) return
 
         try {
+            startLoading("Deleting lead...")
             await leadsApi.bulkDelete([leadId])
             toast.success("Lead deleted successfully")
             fetchLeads()
         } catch (error) {
             console.error("Delete lead error:", error)
             toast.error("Failed to delete lead")
+        } finally {
+            stopLoading()
         }
     }
 
@@ -366,7 +381,7 @@ export function LeadsView() {
         }
 
         try {
-            setIsBulkLoading(true)
+            startLoading(`Updating ${selectedLeads.size} leads...`)
             await leadsApi.bulkUpdateStatus(Array.from(selectedLeads), newStatusValue, remarks)
             toast.success(`Successfully updated ${selectedLeads.size} leads`)
             setSelectedLeads(new Set())
@@ -376,7 +391,7 @@ export function LeadsView() {
             console.error("Bulk status update error:", error)
             toast.error("Failed to update status")
         } finally {
-            setIsBulkLoading(false)
+            stopLoading()
         }
     }
 
@@ -517,13 +532,13 @@ export function LeadsView() {
         return date.toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' })
     }
 
-    if (loading) {
-        return (
-            <div className="flex items-center justify-center h-full">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" />
-            </div>
-        )
-    }
+    // if (isLoading) {
+    //     return (
+    //         <div className="flex items-center justify-center h-full">
+    //             <Loader2 className="h-8 w-8 animate-spin text-primary" />
+    //         </div>
+    //     )
+    // }
 
     return (
         <div className="h-full flex flex-col bg-background">
@@ -622,7 +637,7 @@ export function LeadsView() {
                                 <div className="flex items-center gap-1">
                                     <DropdownMenu>
                                         <DropdownMenuTrigger asChild>
-                                            <Button variant="ghost" size="sm" className="h-8 gap-2 text-xs" disabled={isBulkLoading}>
+                                            <Button variant="ghost" size="sm" className="h-8 gap-2 text-xs" disabled={isLoading}>
                                                 <UserCheck className="h-3.5 w-3.5" />
                                                 Update Status
                                             </Button>
@@ -652,7 +667,7 @@ export function LeadsView() {
                                         size="sm"
                                         className="h-8 gap-2 text-xs"
                                         onClick={() => handleExport(filteredLeads.filter(l => selectedLeads.has(l.id)))}
-                                        disabled={isBulkLoading}
+                                        disabled={isLoading}
                                     >
                                         <Download className="h-3.5 w-3.5" />
                                         Export
@@ -663,7 +678,7 @@ export function LeadsView() {
                                         size="sm"
                                         className="h-8 gap-2 text-xs text-destructive hover:text-destructive hover:bg-destructive/10"
                                         onClick={handleBulkDelete}
-                                        disabled={isBulkLoading}
+                                        disabled={isLoading}
                                     >
                                         <Trash2 className="h-3.5 w-3.5" />
                                         Delete
@@ -724,96 +739,323 @@ export function LeadsView() {
 
             {/* Table - Desktop Only */}
             <div className="flex-1 overflow-auto hidden md:block">
-                <table className="w-full">
-                    <thead className="bg-muted/50 border-b border-border sticky top-0 z-10">
-                        <tr>
-                            <th className="px-4 py-3 text-left w-12">
-                                <Checkbox
-                                    checked={selectedLeads.size === filteredLeads.length && filteredLeads.length > 0}
-                                    onCheckedChange={handleSelectAll}
-                                />
-                            </th>
-                            <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase">
-                                Name
-                            </th>
-                            <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase">
-                                Email
-                            </th>
-                            <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase">
-                                Mobile No.
-                            </th>
-                            <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase">
-                                Status
-                            </th>
-                            <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase">
-                                Company
-                            </th>
-                            <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase">
-                                Score
-                            </th>
-                            <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase">
-                                Source
-                            </th>
-                            <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase">
-                                Executive
-                            </th>
-                            <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground uppercase">
-                                Actions
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border">
+                {showSkeleton ? (
+                    <SkeletonLoader type="table" count={10} className="p-6" />
+                ) : isLoadingLeads ? null : (
+                    <table className="w-full">
+                        <thead className="bg-muted/50 border-b border-border sticky top-0 z-10">
+                            <tr>
+                                <th className="px-4 py-3 text-left w-12">
+                                    <Checkbox
+                                        checked={selectedLeads.size === filteredLeads.length && filteredLeads.length > 0}
+                                        onCheckedChange={handleSelectAll}
+                                    />
+                                </th>
+                                <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase">
+                                    Name
+                                </th>
+                                <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase">
+                                    Email
+                                </th>
+                                <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase">
+                                    Mobile No.
+                                </th>
+                                <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase">
+                                    Status
+                                </th>
+                                <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase">
+                                    Company
+                                </th>
+                                <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase">
+                                    Score
+                                </th>
+                                <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase">
+                                    Source
+                                </th>
+                                <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase">
+                                    Executive
+                                </th>
+                                <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground uppercase">
+                                    Actions
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border">
+                            {filteredLeads.map((lead) => {
+                                const statusObj = statuses.find(s => s.value === lead.status)
+                                const isConverted = statusObj?.category === 'CONVERTED' || lead.status === 'converted'
+                                const statusLabel = statusObj?.label || lead.status
+
+                                const statusStyle = isConverted
+                                    ? "bg-emerald-100 text-emerald-800 border-emerald-200"
+                                    : statusObj ? { backgroundColor: `${statusObj.color}15`, color: statusObj.color, borderColor: `${statusObj.color}30` }
+                                        : undefined
+
+                                return (
+                                    <tr
+                                        key={lead.id}
+                                        onClick={() => handleSelectLeadRow(lead)}
+                                        className="hover:bg-muted/30 transition-colors cursor-pointer"
+                                    >
+                                        <td className="px-4 py-3">
+                                            <div onClick={(e) => e.stopPropagation()}>
+                                                <Checkbox
+                                                    checked={selectedLeads.has(lead.id)}
+                                                    onCheckedChange={() => handleSelectLead(lead.id)}
+                                                />
+                                            </div>
+                                        </td>
+                                        <td className="px-4 py-3">
+                                            <div className="flex items-center gap-3">
+                                                <Avatar className="h-8 w-8">
+                                                    <AvatarFallback className="bg-gradient-to-br from-blue-500 to-cyan-500 text-white text-xs">
+                                                        {getLeadInitials(lead)}
+                                                    </AvatarFallback>
+                                                </Avatar>
+                                                <span className="font-medium text-sm">{getLeadFullName(lead)}</span>
+                                            </div>
+                                        </td>
+                                        <td className="px-4 py-3">
+                                            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                                                <Mail className="h-3.5 w-3.5" />
+                                                <span>{lead.email}</span>
+                                            </div>
+                                        </td>
+                                        <td className="px-4 py-3">
+                                            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                                                <Phone className="h-3.5 w-3.5" />
+                                                <span>{lead.phone || "—"}</span>
+                                            </div>
+                                        </td>
+                                        <td className="px-4 py-3">
+                                            {isConverted ? (
+                                                <Badge
+                                                    variant="outline"
+                                                    onClick={(e) => e.stopPropagation()}
+                                                    className={cn(
+                                                        "cursor-not-allowed opacity-75",
+                                                        typeof statusStyle === 'string' ? statusStyle : ""
+                                                    )}
+                                                    style={typeof statusStyle === 'object' ? statusStyle : {}}
+                                                >
+                                                    {statusLabel}
+                                                </Badge>
+                                            ) : (
+                                                <DropdownMenu>
+                                                    <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
+                                                        <Badge
+                                                            variant="outline"
+                                                            className={cn(
+                                                                "cursor-pointer hover:opacity-80 transition-opacity",
+                                                                typeof statusStyle === 'string' ? statusStyle : "",
+                                                                updatingLeadId === lead.id && "opacity-50 pointer-events-none"
+                                                            )}
+                                                            style={typeof statusStyle === 'object' ? statusStyle : {}}
+                                                        >
+                                                            {updatingLeadId === lead.id ? (
+                                                                <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                                                            ) : null}
+                                                            {statusLabel}
+                                                        </Badge>
+                                                    </DropdownMenuTrigger>
+                                                    <DropdownMenuContent align="start" onClick={(e) => e.stopPropagation()}>
+                                                        {statuses.filter(s => s.is_active).map((status) => (
+                                                            <DropdownMenuItem
+                                                                key={status.id}
+                                                                onClick={() => handleUpdateStatus(lead.id, status.value)}
+                                                                disabled={lead.status === status.value}
+                                                            >
+                                                                <div className="flex items-center gap-2 w-full justify-between">
+                                                                    <div className="flex items-center gap-2">
+                                                                        <div className="w-2 h-2 rounded-full" style={{ backgroundColor: status.color }} />
+                                                                        {status.label}
+                                                                    </div>
+                                                                    {status.category === 'CONVERTED' && (
+                                                                        <UserCheck className="h-3.5 w-3.5 text-emerald-600" />
+                                                                    )}
+                                                                </div>
+                                                            </DropdownMenuItem>
+                                                        ))}
+                                                    </DropdownMenuContent>
+                                                </DropdownMenu>
+                                            )}
+                                        </td>
+                                        <td className="px-4 py-3">
+                                            <span className="text-sm text-foreground">{lead.company_name || "—"}</span>
+                                        </td>
+                                        <td className="px-4 py-3 w-full">
+                                            <div className="flex items-center gap-2">
+                                                <div className={cn(
+                                                    "px-2 py-0.5 rounded text-[10px] font-bold uppercase",
+                                                    (lead.current_score || 0) >= 80 ? "bg-red-100 text-red-700" :
+                                                        (lead.current_score || 0) >= 40 ? "bg-yellow-100 text-yellow-700" :
+                                                            "bg-cyan-100 text-cyan-700"
+                                                )}>
+                                                    {lead.current_score || 0} %
+                                                </div>
+                                                {/* <span className="text-xs text-muted-foreground capitalize">
+                                                {lead.lead_quality || 'cold'}
+                                            </span> */}
+                                            </div>
+                                        </td>
+                                        <td className="px-4 py-3">
+                                            <div className="text-sm text-muted-foreground max-w-[200px] truncate">
+                                                {lead.source ? `${lead.source}` : "—"}
+                                            </div>
+                                        </td>
+                                        <td className="px-4 py-3">
+                                            <div className="flex items-center gap-2">
+                                                <Avatar className="h-6 w-6">
+                                                    <AvatarFallback className="bg-muted text-xs">
+                                                        {lead.owner_name ? lead.owner_name.split(' ').map(n => n[0]).join('').toUpperCase() : "—"}
+                                                    </AvatarFallback>
+                                                </Avatar>
+                                                <span className="text-sm text-muted-foreground truncate max-w-[100px]">
+                                                    {lead.owner_name || "Unassigned"}
+                                                </span>
+                                            </div>
+                                        </td>
+                                        <td className="px-4 py-3">
+                                            <div className="flex items-center justify-end gap-1">
+                                                <Button variant="ghost" size="icon" className="h-8 w-8" onClick={(e) => e.stopPropagation()}>
+                                                    <Phone className="h-4 w-4" />
+                                                </Button>
+                                                <Button variant="ghost" size="icon" className="h-8 w-8" onClick={(e) => e.stopPropagation()}>
+                                                    <Calendar className="h-4 w-4" />
+                                                </Button>
+                                                <DropdownMenu>
+                                                    <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
+                                                        <Button variant="ghost" size="icon" className="h-8 w-8">
+                                                            <MoreVertical className="h-4 w-4" />
+                                                        </Button>
+                                                    </DropdownMenuTrigger>
+                                                    <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+                                                        <DropdownMenuItem>
+                                                            <Edit2 className="h-4 w-4 mr-2" />
+                                                            Edit Lead
+                                                        </DropdownMenuItem>
+                                                        <DropdownMenuSeparator />
+                                                        <DropdownMenuItem
+                                                            className="text-destructive"
+                                                            onClick={(e) => {
+                                                                e.stopPropagation()
+                                                                handleDeleteLead(lead.id)
+                                                            }}
+                                                        >
+                                                            <Trash2 className="h-4 w-4 mr-2" />
+                                                            Delete Lead
+                                                        </DropdownMenuItem>
+                                                    </DropdownMenuContent>
+                                                </DropdownMenu>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                )
+                            })}
+                        </tbody>
+                    </table>
+                )}
+
+                {(!isLoadingLeads && !showSkeleton && filteredLeads.length === 0) && (
+                    <div className="flex items-center justify-center h-64 text-muted-foreground">
+                        <p>No leads found. Try adjusting your filters or create a new lead.</p>
+                    </div>
+                )}
+            </div>
+
+            {/* Card View - Mobile Only */}
+            <div className="flex-1 overflow-auto md:hidden p-4">
+                {showSkeleton ? (
+                    <SkeletonLoader type="contact-row" count={5} />
+                ) : isLoadingLeads ? null : (
+                    <div className="space-y-3">
                         {filteredLeads.map((lead) => {
                             const statusObj = statuses.find(s => s.value === lead.status)
                             const isConverted = statusObj?.category === 'CONVERTED' || lead.status === 'converted'
                             const statusLabel = statusObj?.label || lead.status
-
                             const statusStyle = isConverted
                                 ? "bg-emerald-100 text-emerald-800 border-emerald-200"
                                 : statusObj ? { backgroundColor: `${statusObj.color}15`, color: statusObj.color, borderColor: `${statusObj.color}30` }
-                                    : undefined
+                                    : DEFAULT_STATUS_COLOR
 
                             return (
-                                <tr
+                                <div
                                     key={lead.id}
                                     onClick={() => handleSelectLeadRow(lead)}
-                                    className="hover:bg-muted/30 transition-colors cursor-pointer"
+                                    className="bg-card border border-border rounded-lg p-4 space-y-3 cursor-pointer hover:bg-muted/30 transition-colors"
                                 >
-                                    <td className="px-4 py-3">
-                                        <div onClick={(e) => e.stopPropagation()}>
-                                            <Checkbox
-                                                checked={selectedLeads.has(lead.id)}
-                                                onCheckedChange={() => handleSelectLead(lead.id)}
-                                            />
-                                        </div>
-                                    </td>
-                                    <td className="px-4 py-3">
-                                        <div className="flex items-center gap-3">
-                                            <Avatar className="h-8 w-8">
-                                                <AvatarFallback className="bg-gradient-to-br from-blue-500 to-cyan-500 text-white text-xs">
+                                    {/* Header */}
+                                    <div className="flex items-start justify-between">
+                                        <div className="flex items-center gap-3 flex-1">
+                                            <Avatar className="h-10 w-10">
+                                                <AvatarFallback className="bg-gradient-to-br from-blue-500 to-cyan-500 text-white text-sm">
                                                     {getLeadInitials(lead)}
                                                 </AvatarFallback>
                                             </Avatar>
-                                            <span className="font-medium text-sm">{getLeadFullName(lead)}</span>
+                                            <div className="flex-1 min-w-0">
+                                                <h3 className="font-semibold text-sm">{getLeadFullName(lead)}</h3>
+                                                {lead.company_name && (
+                                                    <p className="text-xs text-muted-foreground flex items-center gap-1">
+                                                        <Building2 className="h-3 w-3" />
+                                                        {lead.company_name}
+                                                    </p>
+                                                )}
+                                            </div>
                                         </div>
-                                    </td>
-                                    <td className="px-4 py-3">
-                                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                                            <Mail className="h-3.5 w-3.5" />
-                                            <span>{lead.email}</span>
+                                        <DropdownMenu>
+                                            <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
+                                                <Button variant="ghost" size="icon" className="h-8 w-8">
+                                                    <MoreVertical className="h-4 w-4" />
+                                                </Button>
+                                            </DropdownMenuTrigger>
+                                            <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+                                                <DropdownMenuItem
+                                                    onClick={() => {
+                                                        setSelectedLead(lead)
+                                                        setShowCreateDialog(true)
+                                                    }}
+                                                >
+                                                    <Edit2 className="h-4 w-4 mr-2" />
+                                                    Edit Lead
+                                                </DropdownMenuItem>
+                                                <DropdownMenuSeparator />
+                                                <DropdownMenuItem
+                                                    className="text-destructive"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation()
+                                                        handleDeleteLead(lead.id)
+                                                    }}
+                                                >
+                                                    <Trash2 className="h-4 w-4 mr-2" />
+                                                    Delete Lead
+                                                </DropdownMenuItem>
+                                            </DropdownMenuContent>
+                                        </DropdownMenu>
+                                    </div>
+
+                                    {/* Contact Info */}
+                                    <div className="space-y-2">
+                                        <div className="flex items-center gap-2 text-sm">
+                                            <Mail className="h-4 w-4 text-muted-foreground" />
+                                            <a href={`mailto:${lead.email}`} className="text-primary hover:underline">
+                                                {lead.email}
+                                            </a>
                                         </div>
-                                    </td>
-                                    <td className="px-4 py-3">
-                                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                                            <Phone className="h-3.5 w-3.5" />
-                                            <span>{lead.phone || "—"}</span>
-                                        </div>
-                                    </td>
-                                    <td className="px-4 py-3">
+                                        {lead.phone && (
+                                            <div className="flex items-center gap-2 text-sm">
+                                                <Phone className="h-4 w-4 text-muted-foreground" />
+                                                <a href={`tel:${lead.phone}`} className="text-primary hover:underline">
+                                                    {lead.phone}
+                                                </a>
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    {/* Status and Source */}
+                                    <div className="flex items-center gap-2 flex-wrap">
                                         {isConverted ? (
                                             <Badge
                                                 variant="outline"
-                                                onClick={(e) => e.stopPropagation()}
                                                 className={cn(
                                                     "cursor-not-allowed opacity-75",
                                                     typeof statusStyle === 'string' ? statusStyle : ""
@@ -861,254 +1103,35 @@ export function LeadsView() {
                                                 </DropdownMenuContent>
                                             </DropdownMenu>
                                         )}
-                                    </td>
-                                    <td className="px-4 py-3">
-                                        <span className="text-sm text-foreground">{lead.company_name || "—"}</span>
-                                    </td>
-                                    <td className="px-4 py-3 w-full">
-                                        <div className="flex items-center gap-2">
-                                            <div className={cn(
-                                                "px-2 py-0.5 rounded text-[10px] font-bold uppercase",
-                                                (lead.current_score || 0) >= 80 ? "bg-red-100 text-red-700" :
-                                                    (lead.current_score || 0) >= 40 ? "bg-yellow-100 text-yellow-700" :
-                                                        "bg-cyan-100 text-cyan-700"
-                                            )}>
-                                                {lead.current_score || 0} %
-                                            </div>
-                                            {/* <span className="text-xs text-muted-foreground capitalize">
-                                                {lead.lead_quality || 'cold'}
-                                            </span> */}
-                                        </div>
-                                    </td>
-                                    <td className="px-4 py-3">
-                                        <div className="text-sm text-muted-foreground max-w-[200px] truncate">
-                                            {lead.source ? `${lead.source}` : "—"}
-                                        </div>
-                                    </td>
-                                    <td className="px-4 py-3">
-                                        <div className="flex items-center gap-2">
-                                            <Avatar className="h-6 w-6">
-                                                <AvatarFallback className="bg-muted text-xs">
-                                                    {lead.owner_name ? lead.owner_name.split(' ').map(n => n[0]).join('').toUpperCase() : "—"}
-                                                </AvatarFallback>
-                                            </Avatar>
-                                            <span className="text-sm text-muted-foreground truncate max-w-[100px]">
-                                                {lead.owner_name || "Unassigned"}
+                                        {lead.source && (
+                                            <span className="text-xs text-muted-foreground px-2 py-1 bg-muted rounded">
+                                                {lead.source}
                                             </span>
-                                        </div>
-                                    </td>
-                                    <td className="px-4 py-3">
-                                        <div className="flex items-center justify-end gap-1">
-                                            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={(e) => e.stopPropagation()}>
-                                                <Phone className="h-4 w-4" />
-                                            </Button>
-                                            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={(e) => e.stopPropagation()}>
-                                                <Calendar className="h-4 w-4" />
-                                            </Button>
-                                            <DropdownMenu>
-                                                <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                                                    <Button variant="ghost" size="icon" className="h-8 w-8">
-                                                        <MoreVertical className="h-4 w-4" />
-                                                    </Button>
-                                                </DropdownMenuTrigger>
-                                                <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-                                                    <DropdownMenuItem>
-                                                        <Edit2 className="h-4 w-4 mr-2" />
-                                                        Edit Lead
-                                                    </DropdownMenuItem>
-                                                    <DropdownMenuSeparator />
-                                                    <DropdownMenuItem
-                                                        className="text-destructive"
-                                                        onClick={(e) => {
-                                                            e.stopPropagation()
-                                                            handleDeleteLead(lead.id)
-                                                        }}
-                                                    >
-                                                        <Trash2 className="h-4 w-4 mr-2" />
-                                                        Delete Lead
-                                                    </DropdownMenuItem>
-                                                </DropdownMenuContent>
-                                            </DropdownMenu>
-                                        </div>
-                                    </td>
-                                </tr>
+                                        )}
+                                    </div>
+
+                                    {/* Quick Actions */}
+                                    <div className="flex items-center gap-2 pt-2 border-t border-border" onClick={(e) => e.stopPropagation()}>
+                                        <Button variant="outline" size="sm" className="flex-1 gap-2">
+                                            <Phone className="h-4 w-4" />
+                                            Call
+                                        </Button>
+                                        <Button variant="outline" size="sm" className="flex-1 gap-2">
+                                            <Mail className="h-4 w-4" />
+                                            Email
+                                        </Button>
+                                        <Button variant="outline" size="sm" className="flex-1 gap-2">
+                                            <Calendar className="h-4 w-4" />
+                                            Meeting
+                                        </Button>
+                                    </div>
+                                </div>
                             )
                         })}
-                    </tbody>
-                </table>
-
-                {filteredLeads.length === 0 && (
-                    <div className="flex items-center justify-center h-64 text-muted-foreground">
-                        <p>No leads found. Try adjusting your filters or create a new lead.</p>
                     </div>
                 )}
-            </div>
 
-            {/* Card View - Mobile Only */}
-            <div className="flex-1 overflow-auto md:hidden p-4">
-                <div className="space-y-3">
-                    {filteredLeads.map((lead) => {
-                        const statusObj = statuses.find(s => s.value === lead.status)
-                        const isConverted = statusObj?.category === 'CONVERTED' || lead.status === 'converted'
-                        const statusLabel = statusObj?.label || lead.status
-                        const statusStyle = isConverted
-                            ? "bg-emerald-100 text-emerald-800 border-emerald-200"
-                            : statusObj ? { backgroundColor: `${statusObj.color}15`, color: statusObj.color, borderColor: `${statusObj.color}30` }
-                                : DEFAULT_STATUS_COLOR
-
-                        return (
-                            <div
-                                key={lead.id}
-                                onClick={() => handleSelectLeadRow(lead)}
-                                className="bg-card border border-border rounded-lg p-4 space-y-3 cursor-pointer hover:bg-muted/30 transition-colors"
-                            >
-                                {/* Header */}
-                                <div className="flex items-start justify-between">
-                                    <div className="flex items-center gap-3 flex-1">
-                                        <Avatar className="h-10 w-10">
-                                            <AvatarFallback className="bg-gradient-to-br from-blue-500 to-cyan-500 text-white text-sm">
-                                                {getLeadInitials(lead)}
-                                            </AvatarFallback>
-                                        </Avatar>
-                                        <div className="flex-1 min-w-0">
-                                            <h3 className="font-semibold text-sm">{getLeadFullName(lead)}</h3>
-                                            {lead.company_name && (
-                                                <p className="text-xs text-muted-foreground flex items-center gap-1">
-                                                    <Building2 className="h-3 w-3" />
-                                                    {lead.company_name}
-                                                </p>
-                                            )}
-                                        </div>
-                                    </div>
-                                    <DropdownMenu>
-                                        <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                                            <Button variant="ghost" size="icon" className="h-8 w-8">
-                                                <MoreVertical className="h-4 w-4" />
-                                            </Button>
-                                        </DropdownMenuTrigger>
-                                        <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-                                            <DropdownMenuItem
-                                                onClick={() => {
-                                                    setSelectedLead(lead)
-                                                    setShowCreateDialog(true)
-                                                }}
-                                            >
-                                                <Edit2 className="h-4 w-4 mr-2" />
-                                                Edit Lead
-                                            </DropdownMenuItem>
-                                            <DropdownMenuSeparator />
-                                            <DropdownMenuItem
-                                                className="text-destructive"
-                                                onClick={(e) => {
-                                                    e.stopPropagation()
-                                                    handleDeleteLead(lead.id)
-                                                }}
-                                            >
-                                                <Trash2 className="h-4 w-4 mr-2" />
-                                                Delete Lead
-                                            </DropdownMenuItem>
-                                        </DropdownMenuContent>
-                                    </DropdownMenu>
-                                </div>
-
-                                {/* Contact Info */}
-                                <div className="space-y-2">
-                                    <div className="flex items-center gap-2 text-sm">
-                                        <Mail className="h-4 w-4 text-muted-foreground" />
-                                        <a href={`mailto:${lead.email}`} className="text-primary hover:underline">
-                                            {lead.email}
-                                        </a>
-                                    </div>
-                                    {lead.phone && (
-                                        <div className="flex items-center gap-2 text-sm">
-                                            <Phone className="h-4 w-4 text-muted-foreground" />
-                                            <a href={`tel:${lead.phone}`} className="text-primary hover:underline">
-                                                {lead.phone}
-                                            </a>
-                                        </div>
-                                    )}
-                                </div>
-
-                                {/* Status and Source */}
-                                <div className="flex items-center gap-2 flex-wrap">
-                                    {isConverted ? (
-                                        <Badge
-                                            variant="outline"
-                                            className={cn(
-                                                "cursor-not-allowed opacity-75",
-                                                typeof statusStyle === 'string' ? statusStyle : ""
-                                            )}
-                                            style={typeof statusStyle === 'object' ? statusStyle : {}}
-                                        >
-                                            {statusLabel}
-                                        </Badge>
-                                    ) : (
-                                        <DropdownMenu>
-                                            <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                                                <Badge
-                                                    variant="outline"
-                                                    className={cn(
-                                                        "cursor-pointer hover:opacity-80 transition-opacity",
-                                                        typeof statusStyle === 'string' ? statusStyle : "",
-                                                        updatingLeadId === lead.id && "opacity-50 pointer-events-none"
-                                                    )}
-                                                    style={typeof statusStyle === 'object' ? statusStyle : {}}
-                                                >
-                                                    {updatingLeadId === lead.id ? (
-                                                        <Loader2 className="h-3 w-3 animate-spin mr-1" />
-                                                    ) : null}
-                                                    {statusLabel}
-                                                </Badge>
-                                            </DropdownMenuTrigger>
-                                            <DropdownMenuContent align="start" onClick={(e) => e.stopPropagation()}>
-                                                {statuses.filter(s => s.is_active).map((status) => (
-                                                    <DropdownMenuItem
-                                                        key={status.id}
-                                                        onClick={() => handleUpdateStatus(lead.id, status.value)}
-                                                        disabled={lead.status === status.value}
-                                                    >
-                                                        <div className="flex items-center gap-2 w-full justify-between">
-                                                            <div className="flex items-center gap-2">
-                                                                <div className="w-2 h-2 rounded-full" style={{ backgroundColor: status.color }} />
-                                                                {status.label}
-                                                            </div>
-                                                            {status.category === 'CONVERTED' && (
-                                                                <UserCheck className="h-3.5 w-3.5 text-emerald-600" />
-                                                            )}
-                                                        </div>
-                                                    </DropdownMenuItem>
-                                                ))}
-                                            </DropdownMenuContent>
-                                        </DropdownMenu>
-                                    )}
-                                    {lead.source && (
-                                        <span className="text-xs text-muted-foreground px-2 py-1 bg-muted rounded">
-                                            {lead.source}
-                                        </span>
-                                    )}
-                                </div>
-
-                                {/* Quick Actions */}
-                                <div className="flex items-center gap-2 pt-2 border-t border-border" onClick={(e) => e.stopPropagation()}>
-                                    <Button variant="outline" size="sm" className="flex-1 gap-2">
-                                        <Phone className="h-4 w-4" />
-                                        Call
-                                    </Button>
-                                    <Button variant="outline" size="sm" className="flex-1 gap-2">
-                                        <Mail className="h-4 w-4" />
-                                        Email
-                                    </Button>
-                                    <Button variant="outline" size="sm" className="flex-1 gap-2">
-                                        <Calendar className="h-4 w-4" />
-                                        Meeting
-                                    </Button>
-                                </div>
-                            </div>
-                        )
-                    })}
-                </div>
-
-                {filteredLeads.length === 0 && (
+                {(!isLoadingLeads && !showSkeleton && filteredLeads.length === 0) && (
                     <div className="flex items-center justify-center h-64 text-muted-foreground">
                         <p className="text-center">No leads found. Try adjusting your filters or create a new lead.</p>
                     </div>
@@ -1400,9 +1423,9 @@ export function LeadsView() {
                         <Button
                             variant="destructive"
                             onClick={handleConfirmDisqualification}
-                            disabled={isBulkLoading || !disqualificationModal.remarks.trim()}
+                            disabled={isLoading || !disqualificationModal.remarks.trim()}
                         >
-                            {isBulkLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                             Confirm {disqualificationModal.status === 'lost' ? 'Lost' : 'Disqualify'}
                         </Button>
                     </DialogFooter>

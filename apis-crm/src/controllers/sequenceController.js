@@ -9,17 +9,42 @@ const getSequences = async (req, res, next) => {
     try {
         const { tenant_id } = req.user;
         const result = await pool.query(
-            `SELECT s.*, 
-       (SELECT COUNT(*) FROM sequence_steps WHERE sequence_id = s.id) as step_count,
-       (SELECT COUNT(*) FROM sequence_enrollments WHERE sequence_id = s.id) as enrollment_count,
-       COALESCE(s.sender_email, (SELECT from_email FROM smtp_configs WHERE id = s.smtp_config_id)) as display_sender_email
-       FROM email_sequences s 
-       WHERE tenant_id = $1 
+            `SELECT s.*,
+       (SELECT COUNT(*) FROM sequence_steps WHERE sequence_id = s.id) AS step_count,
+       (SELECT COUNT(*) FROM sequence_enrollments WHERE sequence_id = s.id) AS enrollment_count,
+       COALESCE(s.sender_email, (SELECT from_email FROM smtp_configs WHERE id = s.smtp_config_id)) AS display_sender_email,
+       ROUND(
+         COALESCE(
+           (
+             SELECT COUNT(DISTINCT se.lead_id)::numeric
+             FROM sequence_enrollments se
+             WHERE se.sequence_id = s.id
+               AND EXISTS (
+                 SELECT 1 FROM sequence_logs sl
+                 WHERE sl.enrollment_id = se.id
+                   AND sl.event_type = 'opened'
+               )
+           ), 0
+         )
+         * 100.0
+         / NULLIF(
+             (SELECT COUNT(*) FROM sequence_enrollments WHERE sequence_id = s.id),
+             0
+           ),
+         1
+       ) AS open_rate
+       FROM email_sequences s
+       WHERE tenant_id = $1
        ORDER BY created_at DESC`,
             [tenant_id]
         );
 
-        res.json({ success: true, data: result.rows });
+        const rows = result.rows.map(row => ({
+            ...row,
+            openRate: row.open_rate ? parseFloat(row.open_rate) : null
+        }));
+
+        res.json({ success: true, data: rows });
     } catch (error) {
         next(error);
     }
@@ -32,14 +57,16 @@ const createSequence = async (req, res, next) => {
     const client = await pool.connect();
     try {
         const { tenant_id, id: user_id } = req.user;
-        const { name, steps, smtp_config_id, sender_email, daily_send_limit } = req.body;
+        const { name, status, steps, smtp_config_id, sender_email, daily_send_limit } = req.body;
+        const validStatuses = ['draft', 'active', 'paused'];
+        const sequenceStatus = validStatuses.includes(status) ? status : 'draft';
 
         await client.query('BEGIN');
 
         // 1. Create Sequence
         const seqRes = await client.query(
             'INSERT INTO email_sequences (tenant_id, name, status, smtp_config_id, sender_email, daily_send_limit) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *',
-            [tenant_id, name, 'draft', smtp_config_id, sender_email, daily_send_limit || 50]
+            [tenant_id, name, sequenceStatus, smtp_config_id, sender_email, daily_send_limit || 50]
         );
         const sequence = seqRes.rows[0];
 
@@ -405,13 +432,58 @@ const bulkEnroll = async (req, res, next) => {
     }
 };
 
+/**
+ * Get analytics for a single sequence (sent, opened, bounced, open_rate)
+ */
+const getSequenceAnalytics = async (req, res, next) => {
+    try {
+        const { id } = req.params;
+        const { tenant_id } = req.user;
+
+        // Verify ownership
+        const seqCheck = await pool.query(
+            'SELECT id FROM email_sequences WHERE id = $1 AND tenant_id = $2',
+            [id, tenant_id]
+        );
+        if (seqCheck.rows.length === 0) {
+            return res.status(404).json({ success: false, message: 'Sequence not found' });
+        }
+
+        const result = await pool.query(
+            `SELECT
+               COUNT(*) FILTER (WHERE sl.event_type = 'sent')    AS sent,
+               COUNT(*) FILTER (WHERE sl.event_type = 'opened')  AS opened,
+               COUNT(*) FILTER (WHERE sl.event_type = 'bounced') AS bounced
+             FROM sequence_enrollments se
+             JOIN sequence_logs sl ON sl.enrollment_id = se.id
+             WHERE se.sequence_id = $1`,
+            [id]
+        );
+
+        const row = result.rows[0];
+        const sent = parseInt(row.sent) || 0;
+        const opened = parseInt(row.opened) || 0;
+        const bounced = parseInt(row.bounced) || 0;
+        const openRate = sent > 0 ? parseFloat(((opened / sent) * 100).toFixed(1)) : 0;
+
+        res.json({
+            success: true,
+            data: { sent, opened, bounced, openRate }
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
 module.exports = {
+
     getSequences,
     createSequence,
     getSequenceById,
     updateSequence,
     deleteSequence,
     enrollLead,
-    bulkEnroll
+    bulkEnroll,
+    getSequenceAnalytics
 };
 
