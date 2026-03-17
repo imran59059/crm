@@ -6,8 +6,8 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { toast } from "sonner"
 import { Loader2, X } from "lucide-react"
 import { createContactSchema, type CreateContactFormData } from "@/lib/validations/contacts"
-import { contactsApi, contactListsApi } from "@/lib/api/contacts"
-import { companiesApi } from "@/lib/api/companies"
+import { useCreateContact } from "@/hooks/queries/use-contacts"
+import { useCompanies } from "@/hooks/queries/use-companies"
 import type { ContactList } from "@/lib/types/contacts"
 import type { Company } from "@/lib/types/companies"
 import { Button } from "@/components/ui/button"
@@ -40,13 +40,11 @@ interface CreateContactDialogProps {
 export function CreateContactDialog({
     open,
     onClose,
-    onSuccess,
     selectedListId,
     availableLists
-}: CreateContactDialogProps) {
-    const [isSubmitting, setIsSubmitting] = useState(false)
-    const [companies, setCompanies] = useState<Company[]>([])
-    const [isLoadingCompanies, setIsLoadingCompanies] = useState(false)
+}: Omit<CreateContactDialogProps, 'onSuccess'>) {
+    const { data: companies = [], isLoading: isLoadingCompanies } = useCompanies()
+    const createContactMutation = useCreateContact()
 
     const {
         register,
@@ -77,49 +75,23 @@ export function CreateContactDialog({
         }
     }, [open, selectedListId, setValue])
 
-    // Fetch companies when dialog opens
-    useEffect(() => {
-        if (open) {
-            fetchCompanies()
-        }
-    }, [open])
-
-    const fetchCompanies = async () => {
-        try {
-            setIsLoadingCompanies(true)
-            const response = await companiesApi.getAll()
-            setCompanies(response.data)
-        } catch (error) {
-            console.error("Failed to load companies:", error)
-        } finally {
-            setIsLoadingCompanies(false)
-        }
-    }
 
     const onSubmit = async (data: CreateContactFormData) => {
-        try {
-            setIsSubmitting(true)
-
-            // Clean up empty optional fields
-            const cleanData = {
-                ...data,
-                phone: data.phone || undefined,
-                position: data.position || undefined,
-                company_id: data.company_id || undefined,
-                list_ids: data.list_ids?.length ? data.list_ids : undefined,
-            }
-
-            await contactsApi.create(cleanData)
-            toast.success("Contact created successfully!")
-            reset()
-            onSuccess()
-            onClose()
-        } catch (error) {
-            toast.error(error instanceof Error ? error.message : "Failed to create contact")
-            console.error(error)
-        } finally {
-            setIsSubmitting(false)
+        // Clean up empty optional fields
+        const cleanData = {
+            ...data,
+            phone: data.phone || undefined,
+            position: data.position || undefined,
+            company_id: data.company_id || undefined,
+            list_ids: data.list_ids?.length ? data.list_ids : undefined,
         }
+
+        createContactMutation.mutate(cleanData, {
+            onSuccess: () => {
+                reset()
+                onClose()
+            }
+        })
     }
 
     const handleClose = () => {
@@ -130,7 +102,7 @@ export function CreateContactDialog({
     const toggleListSelection = (listId: string) => {
         const currentLists = selectedListIds || []
         const newLists = currentLists.includes(listId)
-            ? currentLists.filter(id => id !== listId)
+            ? currentLists.filter((id: string) => id !== listId)
             : [...currentLists, listId]
         setValue("list_ids", newLists)
     }
@@ -154,7 +126,7 @@ export function CreateContactDialog({
                                 id="first_name"
                                 {...register("first_name")}
                                 placeholder="John"
-                                disabled={isSubmitting}
+                                disabled={createContactMutation.isPending}
                             />
                             {errors.first_name && (
                                 <p className="text-sm text-destructive">{errors.first_name.message}</p>
@@ -170,7 +142,7 @@ export function CreateContactDialog({
                                 id="last_name"
                                 {...register("last_name")}
                                 placeholder="Doe"
-                                disabled={isSubmitting}
+                                disabled={createContactMutation.isPending}
                             />
                             {errors.last_name && (
                                 <p className="text-sm text-destructive">{errors.last_name.message}</p>
@@ -188,7 +160,7 @@ export function CreateContactDialog({
                             type="email"
                             {...register("email")}
                             placeholder="john.doe@example.com"
-                            disabled={isSubmitting}
+                            disabled={createContactMutation.isPending}
                         />
                         {errors.email && (
                             <p className="text-sm text-destructive">{errors.email.message}</p>
@@ -202,7 +174,7 @@ export function CreateContactDialog({
                             id="phone"
                             {...register("phone")}
                             placeholder="+1 (555) 123-4567"
-                            disabled={isSubmitting}
+                            disabled={createContactMutation.isPending}
                         />
                         {errors.phone && (
                             <p className="text-sm text-destructive">{errors.phone.message}</p>
@@ -217,7 +189,7 @@ export function CreateContactDialog({
                                 id="position"
                                 {...register("position")}
                                 placeholder="Software Engineer"
-                                disabled={isSubmitting}
+                                disabled={createContactMutation.isPending}
                             />
                             {errors.position && (
                                 <p className="text-sm text-destructive">{errors.position.message}</p>
@@ -234,7 +206,7 @@ export function CreateContactDialog({
                                     <Select
                                         value={field.value || "none"}
                                         onValueChange={(value) => field.onChange(value === "none" ? "" : value)}
-                                        disabled={isSubmitting || isLoadingCompanies}
+                                        disabled={createContactMutation.isPending || isLoadingCompanies}
                                     >
                                         <SelectTrigger id="company_id">
                                             <SelectValue placeholder={isLoadingCompanies ? "Loading..." : "Select company"} />
@@ -276,7 +248,7 @@ export function CreateContactDialog({
                                                 id={`list-${list.id}`}
                                                 checked={selectedListIds.includes(list.id)}
                                                 onCheckedChange={() => toggleListSelection(list.id)}
-                                                disabled={isSubmitting}
+                                                disabled={createContactMutation.isPending}
                                             />
                                             <Label
                                                 htmlFor={`list-${list.id}`}
@@ -304,7 +276,7 @@ export function CreateContactDialog({
                             id="is_vip"
                             checked={isVip}
                             onCheckedChange={(checked) => setValue("is_vip", checked as boolean)}
-                            disabled={isSubmitting}
+                            disabled={createContactMutation.isPending}
                         />
                         <Label
                             htmlFor="is_vip"
@@ -320,12 +292,12 @@ export function CreateContactDialog({
                             type="button"
                             variant="outline"
                             onClick={handleClose}
-                            disabled={isSubmitting}
+                            disabled={createContactMutation.isPending}
                         >
                             Cancel
                         </Button>
-                        <Button type="submit" disabled={isSubmitting}>
-                            {isSubmitting ? (
+                        <Button type="submit" disabled={createContactMutation.isPending}>
+                            {createContactMutation.isPending ? (
                                 <>
                                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                                     Creating...

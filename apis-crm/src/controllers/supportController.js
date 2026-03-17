@@ -3,13 +3,15 @@ const { createActivity } = require('./activityController');
 
 const createTicket = async (req, res, next) => {
   try {
-    const { subject, description, priority, contact_id, assigned_to } = req.body;
-    const { tenant_id } = req.user;
+    const { subject, description, priority, status, contact_id, assigned_to, category, source, product_id } = req.body;
+    const { tenant_id, id: user_id } = req.user;
+
+    const ticket_number = 'TKT-' + Date.now().toString().slice(-6) + Math.floor(Math.random() * 1000);
 
     const result = await pool.query(
-      `INSERT INTO tickets (tenant_id, subject, description, priority, contact_id, assigned_to, status)
-       VALUES ($1, $2, $3, $4, $5, $6, 'open') RETURNING id, subject`,
-      [tenant_id, subject, description, priority || 'low', contact_id, assigned_to]
+      `INSERT INTO tickets (tenant_id, ticket_number, subject, description, priority, status, contact_id, assigned_to, category, source, product_id, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id, ticket_number, subject`,
+      [tenant_id, ticket_number, subject, description, priority || 'medium', status || 'open', contact_id, assigned_to, category, source || 'Manual', product_id, user_id]
     );
 
     return res.status(201).json({
@@ -59,7 +61,34 @@ const updateTicket = async (req, res, next) => {
 };
 
 
+const getAllTickets = async (req, res, next) => {
+  try {
+    const { tenant_id } = req.user;
+
+    const result = await pool.query(
+      `SELECT t.*, 
+              c.first_name as contact_first_name, 
+              c.last_name as contact_last_name, 
+              c.email as contact_email
+       FROM tickets t
+       LEFT JOIN contacts c ON t.contact_id = c.id
+       WHERE t.tenant_id = $1
+       ORDER BY t.created_at DESC`,
+      [tenant_id]
+    );
+
+    return res.json({
+      success: true,
+      count: result.rowCount,
+      data: result.rows,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   createTicket,
-  updateTicket
+  updateTicket,
+  getAllTickets
 };

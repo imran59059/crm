@@ -191,9 +191,13 @@ const updateDealStageSchema = Joi.object({
 const createTicketSchema = Joi.object({
   subject: Joi.string().min(2).max(255).required(),
   description: Joi.string().allow('').optional(),
-  priority: Joi.string().valid('low', 'medium', 'high').optional(),
+  priority: Joi.string().valid('low', 'medium', 'high', 'urgent').optional(),
+  status: Joi.string().valid('open', 'in_progress', 'resolved', 'closed').optional(),
   contact_id: Joi.string().uuid().optional(),
   assigned_to: Joi.string().uuid().optional(),
+  category: Joi.string().max(100).optional(),
+  source: Joi.string().max(50).optional(),
+  product_id: Joi.string().uuid().optional(),
 });
 
 // STEP 18: Custom Permission

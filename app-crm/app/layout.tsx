@@ -32,6 +32,8 @@ export const metadata: Metadata = {
 
 
 
+import QueryProvider from '@/components/providers/query-provider'
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -40,8 +42,10 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={`font-sans antialiased`}>
-        {children}
-        <Toaster position="bottom-right" richColors />
+        <QueryProvider>
+          {children}
+          <Toaster position="bottom-right" richColors />
+        </QueryProvider>
         {/* <Analytics /> */}
       </body>
     </html>

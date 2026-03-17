@@ -10,5 +10,6 @@ router.use(setTenantContext);
 
 // STEP 17: Create Ticket
 router.post('/tickets', validate(createTicketSchema), supportController.createTicket);
+router.get('/tickets', supportController.getAllTickets);
 
 module.exports = router;

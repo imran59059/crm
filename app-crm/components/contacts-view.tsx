@@ -26,12 +26,14 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { contactsApi, contactListsApi } from "@/lib/api/contacts"
+import { useContacts, useContactLists, useContactStats, useCreateContactList, useDeleteContactList, useUpdateContactList, useDeleteContact, useUpdateContact } from "@/hooks/queries/use-contacts"
 import { useLoadingStore } from "@/lib/store/use-loading-store"
 import { useAuthStore } from "@/lib/store/auth-store"
 import { Skeleton } from "@/components/ui/skeleton"
 import { SkeletonLoader } from "@/components/shared/skeleton-loader"
 import { useDelayedLoading } from "@/lib/hooks/use-delayed-loading"
 import type { Contact, ContactList } from "@/lib/types/contacts"
+import { useMemo } from "react"
 
 const LIST_COLORS = [
   "from-blue-500 to-cyan-500",
@@ -40,17 +42,39 @@ const LIST_COLORS = [
 ]
 
 export function ContactsView() {
-  const [contacts, setContacts] = useState<Contact[]>([])
-  const [lists, setLists] = useState<ContactList[]>([])
-  const [selectedListId, setSelectedListId] = useState<string>("")
+  const [selectedListId, setSelectedListId] = useState<string>("all")
   const [searchTerm, setSearchTerm] = useState("")
+  
+  const { data: contactListsData = [], isLoading: isLoadingLists } = useContactLists()
+  const { data: contactStats } = useContactStats()
+  const { data: contacts = [], isLoading: isLoadingContacts, refetch: refetchContacts } = useContacts({
+    list_id: selectedListId === "all" ? undefined : selectedListId || undefined,
+    search: searchTerm || undefined,
+  })
+
+  const lists = useMemo(() => {
+    const allContactsList: ContactList = {
+      id: "all",
+      name: "All Contacts",
+      description: "All contacts in your CRM",
+      member_count: contactStats?.total_contacts || 0,
+      created_at: new Date().toISOString(),
+    }
+    return [allContactsList, ...contactListsData]
+  }, [contactListsData, contactStats])
+
+  const createListMutation = useCreateContactList()
+  const deleteListMutation = useDeleteContactList()
+  const updateListMutation = useUpdateContactList()
+  const deleteContactMutation = useDeleteContact()
+  const updateContactMutation = useUpdateContact()
+
   const [showNewListInput, setShowNewListInput] = useState(false)
   const [editingListId, setEditingListId] = useState<string | null>(null)
   const [editingListName, setEditingListName] = useState("")
   const [selectedContact, setSelectedContact] = useState<Contact | null>(null)
   const [selectedContactIndex, setSelectedContactIndex] = useState(0)
-  const [isLoadingLists, setIsLoadingLists] = useState(true)
-  const [isLoadingContacts, setIsLoadingContacts] = useState(false)
+  
   const showListsSkeleton = useDelayedLoading(isLoadingLists)
   const showContactsSkeleton = useDelayedLoading(isLoadingContacts)
   const { startLoading, stopLoading } = useLoadingStore()
@@ -62,96 +86,29 @@ export function ContactsView() {
   const [contactToDelete, setContactToDelete] = useState<Contact | null>(null)
   const [isDeleteContactOpen, setIsDeleteContactOpen] = useState(false)
 
+  const isAnyMutationPending = 
+    createListMutation.isPending || 
+    deleteListMutation.isPending || 
+    updateListMutation.isPending || 
+    deleteContactMutation.isPending || 
+    updateContactMutation.isPending;
+
   // Permission checks
   const hasCreatePermission = useAuthStore((state) => state.hasPermission("create_contact"))
 
-  const [isFirstLoad, setIsFirstLoad] = useState(true)
-
-  // Fetch contact lists on mount
-  useEffect(() => {
-    fetchContactLists()
-  }, [])
-
-  // Fetch contacts when list or search changes
-  useEffect(() => {
-    if (lists.length > 0) {
-      fetchContacts(!isFirstLoad)
-      if (isFirstLoad) setIsFirstLoad(false)
-    }
-  }, [selectedListId, searchTerm])
-
-  const fetchContactLists = async (silent = false) => {
-    try {
-      if (!silent && lists.length === 0) setIsLoadingLists(true)
-      const [listsResponse, statsResponse] = await Promise.all([
-        contactListsApi.getAll(),
-        contactsApi.getStats(),
-      ])
-
-      // Add "All Contacts" as the first virtual list
-      const allContactsList: ContactList = {
-        id: "all",
-        name: "All Contacts",
-        description: "All contacts in your CRM",
-        member_count: (statsResponse as any).data.total_contacts,
-        created_at: new Date().toISOString(),
-      }
-
-      setLists([allContactsList, ...listsResponse.data])
-      // Set "All Contacts" as default
-      if (!selectedListId) {
-        setSelectedListId("all")
-      }
-    } catch (error) {
-      toast.error("Failed to load contact lists")
-      console.error(error)
-    } finally {
-      setIsLoadingLists(false)
-    }
-  }
-
-  const fetchContacts = async (silent = false) => {
-    try {
-      if (!silent && contacts.length === 0) setIsLoadingContacts(true)
-      const response = await contactsApi.getAll({
-        list_id: selectedListId === "all" ? undefined : selectedListId || undefined,
-        search: searchTerm || undefined,
-      })
-      setContacts(response.data)
-
-      // Update "All Contacts" member count
-      if (selectedListId === "all") {
-        setLists(prevLists =>
-          prevLists.map(list =>
-            list.id === "all"
-              ? { ...list, member_count: response.data.length }
-              : list
-          )
-        )
-      }
-    } catch (error) {
-      toast.error("Failed to load contacts")
-      console.error(error)
-    } finally {
-      setIsLoadingContacts(false)
-    }
-  }
-
   const handleCreateList = async (name: string) => {
     if (name.trim()) {
-      try {
-        startLoading("Creating list...")
-        const response = await contactListsApi.create({ name: name })
-        await fetchContactLists(true)
-        setSelectedListId(response.data.id)
-        setShowNewListInput(false)
-        toast.success("Contact list created")
-      } catch (error) {
-        toast.error("Failed to create list")
-        console.error(error)
-      } finally {
-        stopLoading()
-      }
+      createListMutation.mutate({ name }, {
+        onSuccess: (response) => {
+            if (response.success) {
+                setSelectedListId(response.data.id)
+                setShowNewListInput(false)
+            }
+        },
+        onSettled: () => {
+            setShowNewListInput(false)
+        }
+      })
     } else {
       setShowNewListInput(false)
     }
@@ -165,23 +122,15 @@ export function ContactsView() {
 
   const confirmDeleteList = async () => {
     if (!listToDelete) return
-
-    try {
-      startLoading("Deleting list...")
-      await contactListsApi.delete(listToDelete.id)
-      toast.success("List deleted successfully")
-      if (selectedListId === listToDelete.id) {
-        setSelectedListId("all")
-      }
-      fetchContactLists(true)
-    } catch (error) {
-      toast.error("Failed to delete list")
-      console.error(error)
-    } finally {
-      stopLoading()
-      setIsDeleteDialogOpen(false)
-      setListToDelete(null)
-    }
+    deleteListMutation.mutate(listToDelete.id, {
+        onSuccess: () => {
+            if (selectedListId === listToDelete.id) {
+                setSelectedListId("all")
+            }
+            setIsDeleteDialogOpen(false)
+            setListToDelete(null)
+        }
+    })
   }
 
   const handleRenameList = async (listId: string, newName: string) => {
@@ -192,18 +141,11 @@ export function ContactsView() {
     }
 
     if (newName.trim()) {
-      try {
-        startLoading("Renaming list...")
-        await contactListsApi.update(listId, { name: newName })
-        toast.success("List renamed successfully")
-        setEditingListId(null)
-        fetchContactLists(true)
-      } catch (error) {
-        toast.error("Failed to rename list")
-        console.error(error)
-      } finally {
-        stopLoading()
-      }
+      updateListMutation.mutate({ id: listId, data: { name: newName } }, {
+        onSuccess: () => {
+            setEditingListId(null)
+        }
+      })
     } else {
       setEditingListId(null)
     }
@@ -223,21 +165,12 @@ export function ContactsView() {
 
   const confirmDeleteContact = async () => {
     if (!contactToDelete) return
-
-    try {
-      startLoading("Deleting contact...")
-      await contactsApi.delete(contactToDelete.id)
-      toast.success("Contact deleted successfully")
-      fetchContacts(true)
-      fetchContactLists(true)
-    } catch (error) {
-      toast.error("Failed to delete contact")
-      console.error(error)
-    } finally {
-      stopLoading()
-      setIsDeleteContactOpen(false)
-      setContactToDelete(null)
-    }
+    deleteContactMutation.mutate(contactToDelete.id, {
+        onSuccess: () => {
+            setIsDeleteContactOpen(false)
+            setContactToDelete(null)
+        }
+    })
   }
 
   const currentList = lists.find((list) => list.id === selectedListId)
@@ -273,28 +206,12 @@ export function ContactsView() {
   const handleMoveContact = async (contact: Contact, newListId: string) => {
     const newListIds = newListId === "none" ? [] : [newListId]
 
-    // Optimistic update
-    const previousContacts = [...contacts]
-    setContacts(prev => prev.map(c => c.id === contact.id ? { ...c, list_ids: newListIds } : c))
-
-    try {
-      startLoading("Moving contact...")
-      await contactsApi.update(contact.id, {
-        list_ids: newListIds
-      })
-
-      toast.success("Contact moved successfully")
-      // Silent refresh to sync all data
-      fetchContacts(true)
-      fetchContactLists(true)
-    } catch (error) {
-      // Revert on error
-      setContacts(previousContacts)
-      toast.error("Failed to move contact")
-      console.error(error)
-    } finally {
-      stopLoading()
-    }
+    updateContactMutation.mutate({
+        id: contact.id,
+        data: {
+          list_ids: newListIds
+        }
+    })
   }
 
   // if (isLoading) {
@@ -397,7 +314,7 @@ export function ContactsView() {
         </div>
       </div>
 
-      <div className="flex-1 flex flex-col h-full">
+      <div className="flex-1 flex flex-col h-full min-w-0">
         {/* Header */}
         <div className="border-b border-border p-4 md:p-6">
           {/* Desktop Header */}
@@ -494,7 +411,7 @@ export function ContactsView() {
         </div>
 
         {/* Contacts Table - Desktop Only */}
-        <div className="flex-1 overflow-auto hidden md:block">
+        <div className="flex-1 overflow-y-auto overflow-x-hidden hidden md:block">
           {showContactsSkeleton ? (
             <SkeletonLoader type="table" count={8} className="p-6" />
           ) : isLoadingContacts ? null : (
@@ -795,10 +712,6 @@ export function ContactsView() {
       <CreateContactDialog
         open={showCreateDialog}
         onClose={() => setShowCreateDialog(false)}
-        onSuccess={() => {
-          fetchContacts()
-          fetchContactLists()
-        }}
         selectedListId={selectedListId}
         availableLists={lists}
       />
@@ -807,10 +720,6 @@ export function ContactsView() {
       <EditContactDialog
         open={showEditDialog}
         onClose={() => setShowEditDialog(false)}
-        onSuccess={() => {
-          fetchContacts(true)
-          fetchContactLists(true)
-        }}
         contact={contactToEdit}
         availableLists={lists}
       />

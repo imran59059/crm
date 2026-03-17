@@ -3,7 +3,9 @@
 import { useState } from "react"
 import { X, ArrowLeft, ArrowRight, Mail, Phone, MessageSquare, CheckCircle2, ChevronDown, Plus } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { useContact } from "@/hooks/queries/use-contacts"
 import type { Contact } from "@/lib/types/contacts"
+import { Loader2 } from "lucide-react"
 
 interface ContactDetailsProps {
   contact: Contact | null
@@ -13,7 +15,10 @@ interface ContactDetailsProps {
   onNavigate: (index: number) => void
 }
 
-export function ContactDetails({ contact, onClose, allContacts, currentIndex, onNavigate }: ContactDetailsProps) {
+export function ContactDetails({ contact: initialContact, onClose, allContacts, currentIndex, onNavigate }: ContactDetailsProps) {
+  const { data: fetchedContact, isLoading } = useContact(initialContact?.id || "")
+  const contact = fetchedContact || initialContact
+  
   const [activeTab, setActiveTab] = useState("overview")
   const [expandedSections, setExpandedSections] = useState<string[]>(["channels", "information"])
 

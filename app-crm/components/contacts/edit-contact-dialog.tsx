@@ -6,8 +6,8 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { toast } from "sonner"
 import { Loader2 } from "lucide-react"
 import { createContactSchema, type CreateContactFormData } from "@/lib/validations/contacts"
-import { contactsApi } from "@/lib/api/contacts"
-import { companiesApi } from "@/lib/api/companies"
+import { useUpdateContact } from "@/hooks/queries/use-contacts"
+import { useCompanies } from "@/hooks/queries/use-companies"
 import type { Contact, ContactList } from "@/lib/types/contacts"
 import type { Company } from "@/lib/types/companies"
 import { Button } from "@/components/ui/button"
@@ -40,13 +40,11 @@ interface EditContactDialogProps {
 export function EditContactDialog({
     open,
     onClose,
-    onSuccess,
     contact,
     availableLists
-}: EditContactDialogProps) {
-    const [isSubmitting, setIsSubmitting] = useState(false)
-    const [companies, setCompanies] = useState<Company[]>([])
-    const [isLoadingCompanies, setIsLoadingCompanies] = useState(false)
+}: Omit<EditContactDialogProps, 'onSuccess'>) {
+    const { data: companies = [], isLoading: isLoadingCompanies } = useCompanies()
+    const updateContactMutation = useUpdateContact()
 
     const {
         register,
@@ -86,47 +84,26 @@ export function EditContactDialog({
                 list_ids: contact.list_ids || [],
                 company_id: contact.company_id || '',
             })
-            fetchCompanies()
         }
     }, [open, contact, reset])
-
-    const fetchCompanies = async () => {
-        try {
-            setIsLoadingCompanies(true)
-            const response = await companiesApi.getAll()
-            setCompanies(response.data)
-        } catch (error) {
-            console.error("Failed to load companies:", error)
-        } finally {
-            setIsLoadingCompanies(false)
-        }
-    }
 
     const onSubmit = async (data: CreateContactFormData) => {
         if (!contact) return
 
-        try {
-            setIsSubmitting(true)
-
-            // Clean up empty optional fields
-            const cleanData = {
-                ...data,
-                phone: data.phone || undefined,
-                position: data.position || undefined,
-                company_id: data.company_id || undefined,
-                list_ids: data.list_ids?.length ? data.list_ids : undefined,
-            }
-
-            await contactsApi.update(contact.id, cleanData)
-            toast.success("Contact updated successfully!")
-            onSuccess()
-            onClose()
-        } catch (error) {
-            toast.error(error instanceof Error ? error.message : "Failed to update contact")
-            console.error(error)
-        } finally {
-            setIsSubmitting(false)
+        // Clean up empty optional fields
+        const cleanData = {
+            ...data,
+            phone: data.phone || undefined,
+            position: data.position || undefined,
+            company_id: data.company_id || undefined,
+            list_ids: data.list_ids?.length ? data.list_ids : undefined,
         }
+
+        updateContactMutation.mutate({ id: contact.id, data: cleanData }, {
+            onSuccess: () => {
+                onClose()
+            }
+        })
     }
 
     const handleClose = () => {
@@ -136,7 +113,7 @@ export function EditContactDialog({
     const toggleListSelection = (listId: string) => {
         const currentLists = selectedListIds || []
         const newLists = currentLists.includes(listId)
-            ? currentLists.filter(id => id !== listId)
+            ? currentLists.filter((id: string) => id !== listId)
             : [...currentLists, listId]
         setValue("list_ids", newLists)
     }
@@ -162,7 +139,7 @@ export function EditContactDialog({
                                 id="edit_first_name"
                                 {...register("first_name")}
                                 placeholder="John"
-                                disabled={isSubmitting}
+                                disabled={updateContactMutation.isPending}
                                 className="rounded-xl border-slate-200 focus:ring-blue-500/20"
                             />
                             {errors.first_name && (
@@ -179,7 +156,7 @@ export function EditContactDialog({
                                 id="edit_last_name"
                                 {...register("last_name")}
                                 placeholder="Doe"
-                                disabled={isSubmitting}
+                                disabled={updateContactMutation.isPending}
                                 className="rounded-xl border-slate-200 focus:ring-blue-500/20"
                             />
                             {errors.last_name && (
@@ -198,7 +175,7 @@ export function EditContactDialog({
                             type="email"
                             {...register("email")}
                             placeholder="john.doe@example.com"
-                            disabled={isSubmitting}
+                            disabled={updateContactMutation.isPending}
                             className="rounded-xl border-slate-200 focus:ring-blue-500/20"
                         />
                         {errors.email && (
@@ -213,7 +190,7 @@ export function EditContactDialog({
                             id="edit_phone"
                             {...register("phone")}
                             placeholder="+1 (555) 123-4567"
-                            disabled={isSubmitting}
+                            disabled={updateContactMutation.isPending}
                             className="rounded-xl border-slate-200 focus:ring-blue-500/20"
                         />
                     </div>
@@ -226,7 +203,7 @@ export function EditContactDialog({
                                 id="edit_position"
                                 {...register("position")}
                                 placeholder="Software Engineer"
-                                disabled={isSubmitting}
+                                disabled={updateContactMutation.isPending}
                                 className="rounded-xl border-slate-200 focus:ring-blue-500/20"
                             />
                         </div>
@@ -241,7 +218,7 @@ export function EditContactDialog({
                                     <Select
                                         value={field.value || "none"}
                                         onValueChange={(value) => field.onChange(value === "none" ? "" : value)}
-                                        disabled={isSubmitting || isLoadingCompanies}
+                                        disabled={updateContactMutation.isPending || isLoadingCompanies}
                                     >
                                         <SelectTrigger id="edit_company_id" className="rounded-xl border-slate-200">
                                             <SelectValue placeholder={isLoadingCompanies ? "Loading..." : "Select company"} />
@@ -275,7 +252,7 @@ export function EditContactDialog({
                                                 id={`edit-list-${list.id}`}
                                                 checked={selectedListIds.includes(list.id)}
                                                 onCheckedChange={() => toggleListSelection(list.id)}
-                                                disabled={isSubmitting}
+                                                disabled={updateContactMutation.isPending}
                                                 className="rounded-md border-slate-300"
                                             />
                                             <Label
@@ -299,7 +276,7 @@ export function EditContactDialog({
                             id="edit_is_vip"
                             checked={isVip}
                             onCheckedChange={(checked) => setValue("is_vip", checked as boolean)}
-                            disabled={isSubmitting}
+                            disabled={updateContactMutation.isPending}
                             className="border-amber-300 data-[state=checked]:bg-amber-500 data-[state=checked]:border-amber-500"
                         />
                         <Label
@@ -316,17 +293,17 @@ export function EditContactDialog({
                             type="button"
                             variant="ghost"
                             onClick={handleClose}
-                            disabled={isSubmitting}
+                            disabled={updateContactMutation.isPending}
                             className="rounded-xl hover:bg-slate-100"
                         >
                             Cancel
                         </Button>
                         <Button
                             type="submit"
-                            disabled={isSubmitting}
+                            disabled={updateContactMutation.isPending}
                             className="rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-600/20 px-6"
                         >
-                            {isSubmitting ? (
+                            {updateContactMutation.isPending ? (
                                 <>
                                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                                     Updating...

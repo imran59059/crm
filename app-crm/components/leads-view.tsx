@@ -15,8 +15,8 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { Textarea } from "@/components/ui/textarea"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { leadsApi } from "@/lib/api/leads"
-import { statusApi, type LeadStatus } from "@/lib/api/statuses"
+import { useLeads, useCreateLead, useUpdateLeadStatus, useConvertLead, useBulkUpdateLeadStatus, useBulkDeleteLeads, useImportLeads } from "@/hooks/queries/use-leads"
+import { useStatuses } from "@/hooks/queries/use-statuses"
 import type { Lead, CreateLeadInput } from "@/lib/types/leads"
 import { LeadDetails } from "./lead-details"
 import * as XLSX from "xlsx"
@@ -40,17 +40,34 @@ const SOURCE_OPTIONS = [
 ]
 
 export function LeadsView() {
-    const [leads, setLeads] = useState<Lead[]>([])
+    const { data: leads = [], isLoading: isLoadingLeads, refetch } = useLeads()
+    const { data: statuses = [] } = useStatuses()
+    
     const [filteredLeads, setFilteredLeads] = useState<Lead[]>([])
-    const { startLoading, stopLoading, isLoading } = useLoadingStore()
-    const [isLoadingLeads, setIsLoadingLeads] = useState(false)
+    const { startLoading, stopLoading } = useLoadingStore()
     const showSkeleton = useDelayedLoading(isLoadingLeads)
+    
+    // Mutations
+    const createLeadMutation = useCreateLead()
+    const updateStatusMutation = useUpdateLeadStatus()
+    const convertLeadMutation = useConvertLead()
+    const bulkUpdateStatusMutation = useBulkUpdateLeadStatus()
+    const bulkDeleteLeadsMutation = useBulkDeleteLeads()
+    const importLeadsMutation = useImportLeads()
+
+    const isAnyMutationPending = 
+        createLeadMutation.isPending || 
+        updateStatusMutation.isPending || 
+        convertLeadMutation.isPending || 
+        bulkUpdateStatusMutation.isPending || 
+        bulkDeleteLeadsMutation.isPending ||
+        importLeadsMutation.isPending;
+
     const [searchQuery, setSearchQuery] = useState("")
     const [statusFilter, setStatusFilter] = useState<string>("all")
     const [sourceFilter, setSourceFilter] = useState<string>("all")
     const [qualityFilter, setQualityFilter] = useState<string>("all")
     const [selectedLeads, setSelectedLeads] = useState<Set<string>>(new Set())
-    const [statuses, setStatuses] = useState<LeadStatus[]>([])
     const [showCreateDialog, setShowCreateDialog] = useState(false)
     const [showConvertDialog, setShowConvertDialog] = useState(false)
     const [showFilters, setShowFilters] = useState(false)
@@ -79,7 +96,6 @@ export function LeadsView() {
         leads: CreateLeadInput[];
     } | null>(null)
     const [showImportConfirm, setShowImportConfirm] = useState(false)
-    const [updatingLeadId, setUpdatingLeadId] = useState<string | null>(null)
     const [disqualificationModal, setDisqualificationModal] = useState<{
         isOpen: boolean;
         leadIds: string[];
@@ -93,45 +109,17 @@ export function LeadsView() {
     })
     const [targetConvertedStatus, setTargetConvertedStatus] = useState<string | null>(null)
 
+    // Keep selectedLead fresh when leads data changes
     useEffect(() => {
-        fetchLeads()
-        fetchStatuses()
-    }, [])
-
-    const fetchStatuses = async () => {
-        try {
-            const response = await statusApi.getStatuses()
-            setStatuses(response.data)
-        } catch (error) {
-            console.error("Failed to fetch statuses:", error)
+        if (selectedLead) {
+            const freshLead = leads.find((l: Lead) => l.id === selectedLead.id)
+            if (freshLead) setSelectedLead(freshLead)
         }
-    }
+    }, [leads, selectedLead])
 
     useEffect(() => {
         filterLeads()
     }, [leads, searchQuery, statusFilter, sourceFilter, qualityFilter])
-
-    const fetchLeads = async () => {
-        try {
-            // Use local loader for initial fetch or when leads list is empty
-            if (leads.length === 0) setIsLoadingLeads(true)
-
-            const response = await leadsApi.getAll()
-            const freshLeads = response.data
-            setLeads(freshLeads)
-
-            // Update selectedLead reference if one is open to keep data fresh
-            if (selectedLead) {
-                const updatedLead = freshLeads.find((l: Lead) => l.id === selectedLead.id)
-                if (updatedLead) setSelectedLead(updatedLead)
-            }
-        } catch (error) {
-            toast.error("Failed to fetch leads")
-            console.error(error)
-        } finally {
-            setIsLoadingLeads(false)
-        }
-    }
 
     const filterLeads = () => {
         let filtered = [...leads]
@@ -162,37 +150,30 @@ export function LeadsView() {
     }
 
     const handleCreateLead = async () => {
-        try {
-            if (!formData.first_name || !formData.last_name || !formData.email) {
-                toast.error("Please fill in all required fields")
-                return
-            }
-
-            startLoading("Creating lead...")
-            await leadsApi.create(formData)
-            toast.success("Lead created successfully")
-            setShowCreateDialog(false)
-            setFormData({
-                first_name: "",
-                last_name: "",
-                email: "",
-                phone: "",
-                company_name: "",
-                source: "",
-                job_title: "",
-                industry: "",
-                company_size: "",
-                annual_revenue: "",
-                country: "",
-                website: "",
-            })
-            fetchLeads()
-        } catch (error) {
-            toast.error("Failed to create lead")
-            console.error(error)
-        } finally {
-            stopLoading()
+        if (!formData.first_name || !formData.last_name || !formData.email) {
+            toast.error("Please fill in all required fields")
+            return
         }
+
+        createLeadMutation.mutate(formData, {
+            onSuccess: () => {
+                setShowCreateDialog(false)
+                setFormData({
+                    first_name: "",
+                    last_name: "",
+                    email: "",
+                    phone: "",
+                    company_name: "",
+                    source: "",
+                    job_title: "",
+                    industry: "",
+                    company_size: "",
+                    annual_revenue: "",
+                    country: "",
+                    website: "",
+                })
+            }
+        })
     }
 
     const handleUpdateStatus = async (leadId: string, newStatusValue: string, remarks?: string) => {
@@ -221,46 +202,29 @@ export function LeadsView() {
             return
         }
 
-        try {
-            setUpdatingLeadId(leadId)
-            startLoading("Updating status...")
-            await leadsApi.updateStatus(leadId, newStatusValue, remarks)
-            toast.success("Lead status updated")
-
-            // Optimistic local update
-            setLeads(prev => prev.map(lead =>
-                lead.id === leadId ? { ...lead, status: newStatusValue as any } : lead
-            ))
-            setDisqualificationModal(prev => ({ ...prev, isOpen: false }))
-        } catch (error) {
-            toast.error("Failed to update lead status")
-            console.error(error)
-        } finally {
-            setUpdatingLeadId(null)
-            stopLoading()
-        }
+        updateStatusMutation.mutate({ id: leadId, status: newStatusValue, remarks }, {
+            onSuccess: () => {
+                setDisqualificationModal(prev => ({ ...prev, isOpen: false }))
+            }
+        })
     }
 
     const handleConvertLead = async () => {
         if (!selectedLead) return
 
-        try {
-            startLoading("Converting lead...")
-            await leadsApi.convert(selectedLead.id, {
+        convertLeadMutation.mutate({
+            id: selectedLead.id,
+            data: {
                 conversion_note: "Lead converted to contact",
                 status: targetConvertedStatus || undefined
-            })
-            toast.success("Lead converted successfully")
-            setShowConvertDialog(false)
-            setSelectedLead(null)
-            setTargetConvertedStatus(null)
-            fetchLeads()
-        } catch (error) {
-            toast.error("Failed to convert lead")
-            console.error(error)
-        } finally {
-            stopLoading()
-        }
+            }
+        }, {
+            onSuccess: () => {
+                setShowConvertDialog(false)
+                setSelectedLead(null)
+                setTargetConvertedStatus(null)
+            }
+        })
     }
 
     const handleSelectLead = (leadId: string) => {
@@ -334,34 +298,16 @@ export function LeadsView() {
         if (selectedLeads.size === 0) return
         if (!confirm(`Are you sure you want to delete ${selectedLeads.size} leads?`)) return
 
-        try {
-            startLoading(`Deleting ${selectedLeads.size} leads...`)
-            await leadsApi.bulkDelete(Array.from(selectedLeads))
-            toast.success(`Successfully deleted ${selectedLeads.size} leads`)
-            setSelectedLeads(new Set())
-            fetchLeads()
-        } catch (error) {
-            console.error("Bulk delete error:", error)
-            toast.error("Failed to delete leads")
-        } finally {
-            stopLoading()
-        }
+        bulkDeleteLeadsMutation.mutate(Array.from(selectedLeads), {
+            onSuccess: () => {
+                setSelectedLeads(new Set())
+            }
+        })
     }
 
     const handleDeleteLead = async (leadId: string) => {
         if (!confirm("Are you sure you want to delete this lead?")) return
-
-        try {
-            startLoading("Deleting lead...")
-            await leadsApi.bulkDelete([leadId])
-            toast.success("Lead deleted successfully")
-            fetchLeads()
-        } catch (error) {
-            console.error("Delete lead error:", error)
-            toast.error("Failed to delete lead")
-        } finally {
-            stopLoading()
-        }
+        bulkDeleteLeadsMutation.mutate([leadId])
     }
 
     const handleBulkStatusUpdate = async (newStatusValue: string, remarks?: string) => {
@@ -380,19 +326,12 @@ export function LeadsView() {
             return
         }
 
-        try {
-            startLoading(`Updating ${selectedLeads.size} leads...`)
-            await leadsApi.bulkUpdateStatus(Array.from(selectedLeads), newStatusValue, remarks)
-            toast.success(`Successfully updated ${selectedLeads.size} leads`)
-            setSelectedLeads(new Set())
-            fetchLeads()
-            setDisqualificationModal(prev => ({ ...prev, isOpen: false }))
-        } catch (error) {
-            console.error("Bulk status update error:", error)
-            toast.error("Failed to update status")
-        } finally {
-            stopLoading()
-        }
+        bulkUpdateStatusMutation.mutate({ leadIds: Array.from(selectedLeads), status: newStatusValue, remarks }, {
+            onSuccess: () => {
+                setSelectedLeads(new Set())
+                setDisqualificationModal(prev => ({ ...prev, isOpen: false }))
+            }
+        })
     }
 
     const handleConfirmDisqualification = () => {
@@ -490,21 +429,12 @@ export function LeadsView() {
     const confirmImport = async () => {
         if (!importSummary || importSummary.leads.length === 0) return
 
-        try {
-            setIsImporting(true)
-            const response = await leadsApi.import(importSummary.leads)
-            if (response.success) {
-                toast.success(response.message)
+        importLeadsMutation.mutate(importSummary.leads, {
+            onSuccess: () => {
                 setShowImportConfirm(false)
                 setImportSummary(null)
-                fetchLeads()
             }
-        } catch (error) {
-            console.error("Confirm import error:", error)
-            toast.error("Failed to import leads")
-        } finally {
-            setIsImporting(false)
-        }
+        })
     }
 
     const downloadSampleCSV = () => {
@@ -637,7 +567,7 @@ export function LeadsView() {
                                 <div className="flex items-center gap-1">
                                     <DropdownMenu>
                                         <DropdownMenuTrigger asChild>
-                                            <Button variant="ghost" size="sm" className="h-8 gap-2 text-xs" disabled={isLoading}>
+                                            <Button variant="ghost" size="sm" className="h-8 gap-2 text-xs" disabled={isAnyMutationPending}>
                                                 <UserCheck className="h-3.5 w-3.5" />
                                                 Update Status
                                             </Button>
@@ -667,7 +597,7 @@ export function LeadsView() {
                                         size="sm"
                                         className="h-8 gap-2 text-xs"
                                         onClick={() => handleExport(filteredLeads.filter(l => selectedLeads.has(l.id)))}
-                                        disabled={isLoading}
+                                        disabled={isAnyMutationPending}
                                     >
                                         <Download className="h-3.5 w-3.5" />
                                         Export
@@ -678,7 +608,7 @@ export function LeadsView() {
                                         size="sm"
                                         className="h-8 gap-2 text-xs text-destructive hover:text-destructive hover:bg-destructive/10"
                                         onClick={handleBulkDelete}
-                                        disabled={isLoading}
+                                        disabled={isAnyMutationPending}
                                     >
                                         <Trash2 className="h-3.5 w-3.5" />
                                         Delete
@@ -848,11 +778,11 @@ export function LeadsView() {
                                                             className={cn(
                                                                 "cursor-pointer hover:opacity-80 transition-opacity",
                                                                 typeof statusStyle === 'string' ? statusStyle : "",
-                                                                updatingLeadId === lead.id && "opacity-50 pointer-events-none"
+                                                                (updateStatusMutation.isPending && updateStatusMutation.variables?.id === lead.id) && "opacity-50 pointer-events-none"
                                                             )}
                                                             style={typeof statusStyle === 'object' ? statusStyle : {}}
                                                         >
-                                                            {updatingLeadId === lead.id ? (
+                                                            {(updateStatusMutation.isPending && updateStatusMutation.variables?.id === lead.id) ? (
                                                                 <Loader2 className="h-3 w-3 animate-spin mr-1" />
                                                             ) : null}
                                                             {statusLabel}
@@ -1072,11 +1002,11 @@ export function LeadsView() {
                                                         className={cn(
                                                             "cursor-pointer hover:opacity-80 transition-opacity",
                                                             typeof statusStyle === 'string' ? statusStyle : "",
-                                                            updatingLeadId === lead.id && "opacity-50 pointer-events-none"
+                                                            (updateStatusMutation.isPending && updateStatusMutation.variables?.id === lead.id) && "opacity-50 pointer-events-none"
                                                         )}
                                                         style={typeof statusStyle === 'object' ? statusStyle : {}}
                                                     >
-                                                        {updatingLeadId === lead.id ? (
+                                                        {(updateStatusMutation.isPending && updateStatusMutation.variables?.id === lead.id) ? (
                                                             <Loader2 className="h-3 w-3 animate-spin mr-1" />
                                                         ) : null}
                                                         {statusLabel}
@@ -1423,9 +1353,9 @@ export function LeadsView() {
                         <Button
                             variant="destructive"
                             onClick={handleConfirmDisqualification}
-                            disabled={isLoading || !disqualificationModal.remarks.trim()}
+                             disabled={isAnyMutationPending || !disqualificationModal.remarks.trim()}
                         >
-                            {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            {isAnyMutationPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                             Confirm {disqualificationModal.status === 'lost' ? 'Lost' : 'Disqualify'}
                         </Button>
                     </DialogFooter>
@@ -1530,7 +1460,7 @@ export function LeadsView() {
                     allLeads={filteredLeads}
                     currentIndex={selectedLeadIndex}
                     onNavigate={handleNavigateLead}
-                    onUpdate={fetchLeads}
+                    onUpdate={refetch}
                     onConvert={() => setShowConvertDialog(true)}
                     statuses={statuses}
                 />
