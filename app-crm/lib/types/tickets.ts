@@ -18,6 +18,7 @@ export interface Ticket {
     contact_first_name?: string;
     contact_last_name?: string;
     contact_email?: string;
+    assigned_to_name?: string;
 }
 
 export interface TicketsResponse {
@@ -43,7 +44,12 @@ export interface CreateTicketInput {
 }
 
 export interface UpdateTicketInput {
+    subject?: string;
+    description?: string;
+    priority?: string;
+    category?: string;
     status?: string;
+    assigned_to?: string;
     resolution_note?: string;
     call_logged?: boolean;
     duration_minutes?: number;

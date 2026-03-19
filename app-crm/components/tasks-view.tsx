@@ -5,129 +5,97 @@ import type React from "react"
 import { useState, useEffect } from "react"
 import { Plus, Trash2, Check, Loader2, Edit2 } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { tasksApi, type Task } from "@/lib/api/tasks"
-import { usersApi } from "@/lib/api/users"
-import { companiesApi } from "@/lib/api/companies"
-import { toast } from "sonner"
+import { useTasks, useCreateTask, useUpdateTask, useDeleteTask } from "@/hooks/queries/use-tasks"
+import { useUsers } from "@/hooks/queries/use-users"
+import { useCompanies } from "@/hooks/queries/use-companies"
+import { useDelayedLoading } from "@/lib/hooks/use-delayed-loading"
+import { useQueryClient } from "@tanstack/react-query"
+import { queryKeys } from "@/lib/constants/query-keys"
+import { type Task } from "@/lib/api/tasks"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Badge } from "@/components/ui/badge"
 import { SkeletonLoader } from "@/components/shared/skeleton-loader"
-import { useDelayedLoading } from "@/lib/hooks/use-delayed-loading"
+import { toast } from "sonner"
 
 export function TasksView() {
-  const [tasks, setTasks] = useState<Task[]>([])
-  const [users, setUsers] = useState<any[]>([])
-  const [companies, setCompanies] = useState<any[]>([])
-  const [isLoading, setIsLoading] = useState(false)
-  const [isLoadingTasks, setIsLoadingTasks] = useState(false)
-  const showSkeleton = useDelayedLoading(isLoadingTasks)
-  const [filterPriority, setFilterPriority] = useState<"All" | "High" | "Medium" | "Low" | "Completed">("All")
-  const [showNewTaskModal, setShowNewTaskModal] = useState(false)
-  const [newTask, setNewTask] = useState({
-    title: "",
-    description: "",
-    priority: "Medium",
-    date: "",
-    assigned_to: "", // ID
-    company_id: "", // ID
-  })
-  const [editingTaskId, setEditingTaskId] = useState<string | null>(null)
+    const queryClient = useQueryClient()
+    const { data: users = [] } = useUsers({ is_active: true })
+    const { data: companies = [] } = useCompanies()
+    const [filterPriority, setFilterPriority] = useState<"All" | "High" | "Medium" | "Low" | "Completed">("All")
+    
+    const { data: tasks = [], isLoading: isLoadingTasks } = useTasks()
+    const showSkeleton = useDelayedLoading(isLoadingTasks)
+    
+    const createTaskMutation = useCreateTask()
+    const updateTaskMutation = useUpdateTask()
+    const deleteTaskMutation = useDeleteTask()
 
-  useEffect(() => {
-    fetchData()
-  }, [])
+    const [showNewTaskModal, setShowNewTaskModal] = useState(false)
+    const [newTask, setNewTask] = useState({
+        title: "",
+        description: "",
+        priority: "Medium",
+        date: "",
+        assigned_to: "", // ID
+        company_id: "", // ID
+    })
+    const [editingTaskId, setEditingTaskId] = useState<string | null>(null)
 
-  const fetchData = async () => {
-    try {
-      if (tasks.length === 0) setIsLoadingTasks(true)
-      const [tasksRes, usersRes, companiesRes] = await Promise.all([
-        tasksApi.getTasks(),
-        usersApi.getAll({ is_active: true }),
-        companiesApi.getAll()
-      ])
-
-      setTasks((tasksRes as any).data)
-      setUsers(usersRes.data || [])
-      setCompanies(companiesRes.data || [])
-    } catch (error) {
-      console.error("Failed to fetch data:", error)
-      toast.error("Failed to load data")
-    } finally {
-      setIsLoadingTasks(false)
-    }
-  }
-  console.log({ users })
-  const fetchTasks = async () => {
-    try {
-      const response = await tasksApi.getTasks() as any
-      setTasks(response.data)
-    } catch (error) {
-      console.error("Failed to fetch tasks", error)
-    }
-  }
-
-  const pendingTasks = tasks.filter((t) => !t.completed)
-  const completedTasks = tasks.filter((t) => t.completed)
+  const pendingTasks = tasks.filter((t: Task) => !t.completed)
+  const completedTasks = tasks.filter((t: Task) => t.completed)
 
   const getFilteredTasks = () => {
     let filtered = filterPriority === "Completed" ? completedTasks : pendingTasks
 
     if (filterPriority !== "All" && filterPriority !== "Completed") {
-      filtered = filtered.filter((t) => t.priority === filterPriority)
+      filtered = filtered.filter((t: Task) => t.priority === filterPriority)
     }
 
     return filtered
   }
 
-  const handleAddTask = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!newTask.title) return
+    const handleAddTask = async (e: React.FormEvent) => {
+        e.preventDefault()
+        if (!newTask.title) return
 
-    try {
-      const ownerName = users.find(u => u.id === newTask.assigned_to)?.first_name || 'Unassigned';
-      const companyName = companies.find(c => c.id === newTask.company_id)?.name || '';
+        const ownerName = users.find(u => u.id === newTask.assigned_to)?.first_name || 'Unassigned';
+        const companyName = companies.find(c => c.id === newTask.company_id)?.name || '';
 
-      if (editingTaskId) {
-        await tasksApi.updateTask(editingTaskId, {
-          title: newTask.title,
-          description: newTask.description,
-          priority: newTask.priority as any,
-          date: newTask.date,
-          assigned_to: newTask.assigned_to,
-          company_id: newTask.company_id,
-        })
-        toast.success("Task updated successfully")
-      } else {
-        await tasksApi.createTask({
-          title: newTask.title,
-          description: newTask.description,
-          priority: newTask.priority as any,
-          date: newTask.date,
-          assigned_to: newTask.assigned_to,
-          company_id: newTask.company_id,
-          owner: ownerName,
-          company: companyName
-        })
-        toast.success("Task created successfully")
-      }
+        const taskData = {
+            title: newTask.title,
+            description: newTask.description,
+            priority: newTask.priority as any,
+            date: newTask.date,
+            assigned_to: newTask.assigned_to,
+            company_id: newTask.company_id,
+            owner: ownerName,
+            company: companyName
+        }
 
-      setShowNewTaskModal(false)
-      setEditingTaskId(null)
-      setNewTask({ title: "", description: "", priority: "Medium", date: "", assigned_to: "", company_id: "" })
-      fetchTasks()
-    } catch (error) {
-      console.error("Failed to save task:", error)
-      toast.error("Failed to save task")
+        if (editingTaskId) {
+            updateTaskMutation.mutate({ id: editingTaskId, data: taskData }, {
+                onSuccess: () => {
+                    setShowNewTaskModal(false)
+                    setEditingTaskId(null)
+                    setNewTask({ title: "", description: "", priority: "Medium", date: "", assigned_to: "", company_id: "" })
+                }
+            })
+        } else {
+            createTaskMutation.mutate(taskData, {
+                onSuccess: () => {
+                    setShowNewTaskModal(false)
+                    setNewTask({ title: "", description: "", priority: "Medium", date: "", assigned_to: "", company_id: "" })
+                }
+            })
+        }
     }
-  }
 
-  const handleEditTask = (task: Task) => {
-    setEditingTaskId(task.id)
+    const handleEditTask = (task: Task) => {
+        setEditingTaskId(task.id)
     setNewTask({
       title: task.title,
       description: task.description,
@@ -139,29 +107,14 @@ export function TasksView() {
     setShowNewTaskModal(true)
   }
 
-  const handleToggleTask = async (id: string, currentStatus: boolean) => {
-    try {
-      // Optimistic update
-      setTasks(tasks.map((t) => (t.id === id ? { ...t, completed: !currentStatus } : t)))
-
-      await tasksApi.updateTask(id, { completed: !currentStatus })
-    } catch (error) {
-      console.error("Failed to update task:", error)
-      toast.error("Failed to update task status")
-      fetchTasks() // Revert on error
+    const handleToggleTask = async (id: string, currentStatus: boolean) => {
+        updateTaskMutation.mutate({ id, data: { completed: !currentStatus } })
     }
-  }
 
-  const handleDeleteTask = async (id: string) => {
-    try {
-      await tasksApi.deleteTask(id)
-      setTasks(tasks.filter((t) => t.id !== id))
-      toast.success("Task deleted")
-    } catch (error) {
-      console.error("Failed to delete task:", error)
-      toast.error("Failed to delete task")
+    const handleDeleteTask = async (id: string) => {
+        if (!confirm("Are you sure you want to delete this task?")) return
+        deleteTaskMutation.mutate(id)
     }
-  }
 
   const getPriorityColor = (priority: string) => {
     switch (priority) {
@@ -176,18 +129,9 @@ export function TasksView() {
     }
   }
 
-  const handleUpdatePriority = async (id: string, newPriority: "High" | "Medium" | "Low") => {
-    try {
-      // Optimistic update
-      setTasks(tasks.map((t) => (t.id === id ? { ...t, priority: newPriority } : t)))
-      await tasksApi.updateTask(id, { priority: newPriority })
-      toast.success(`Priority updated to ${newPriority}`, { duration: 1000 })
-    } catch (error) {
-      console.error("Failed to update priority:", error)
-      toast.error("Failed to update priority")
-      fetchTasks()
+    const handleUpdatePriority = async (id: string, newPriority: "High" | "Medium" | "Low") => {
+        updateTaskMutation.mutate({ id, data: { priority: newPriority } })
     }
-  }
 
   const filteredTasks = getFilteredTasks()
 
@@ -468,8 +412,10 @@ export function TasksView() {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium"
+                  disabled={createTaskMutation.isPending || updateTaskMutation.isPending}
+                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium flex items-center justify-center gap-2"
                 >
+                  {(createTaskMutation.isPending || updateTaskMutation.isPending) && <Loader2 className="h-4 w-4 animate-spin" />}
                   {editingTaskId ? "Save Changes" : "Create Task"}
                 </button>
               </div>

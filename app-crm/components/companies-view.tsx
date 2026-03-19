@@ -6,9 +6,8 @@ import { cn } from "@/lib/utils"
 import { CompanyDetails } from "@/components/company-details"
 import { CreateCompanyDialog } from "./companies/create-company-dialog"
 import { EditCompanyDialog } from "./companies/edit-company-dialog"
-import { companiesApi } from "@/lib/api/companies"
+import { useCompanies, useDeleteCompany } from "@/hooks/queries/use-companies"
 import type { Company } from "@/lib/types/companies"
-import { toast } from "sonner"
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -32,9 +31,10 @@ import { SkeletonLoader } from "@/components/shared/skeleton-loader"
 import { useDelayedLoading } from "@/lib/hooks/use-delayed-loading"
 
 export function CompaniesView() {
-    const [companies, setCompanies] = useState<Company[]>([])
+    const { data: companies = [], isLoading: isLoadingCompanies } = useCompanies()
+    const deleteCompanyMutation = useDeleteCompany()
+    
     const { startLoading, stopLoading } = useLoadingStore()
-    const [isLoadingCompanies, setIsLoadingCompanies] = useState(false)
     const showSkeleton = useDelayedLoading(isLoadingCompanies)
     const [searchTerm, setSearchTerm] = useState("")
     const [filterStatus, setFilterStatus] = useState<"all" | "prospect" | "customer" | "partner">("all")
@@ -45,23 +45,6 @@ export function CompaniesView() {
     const [showEditDialog, setShowEditDialog] = useState(false)
     const [companyToDelete, setCompanyToDelete] = useState<Company | null>(null)
     const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
-
-    useEffect(() => {
-        fetchCompanies()
-    }, [])
-
-    const fetchCompanies = async () => {
-        try {
-            if (companies.length === 0) setIsLoadingCompanies(true)
-            const response = await companiesApi.getAll()
-            setCompanies(response.data)
-        } catch (error) {
-            toast.error("Failed to fetch companies")
-            console.error(error)
-        } finally {
-            setIsLoadingCompanies(false)
-        }
-    }
 
     const filteredCompanies = companies.filter((company) => {
         const matchesSearch =
@@ -91,19 +74,12 @@ export function CompaniesView() {
     const confirmDeleteCompany = async () => {
         if (!companyToDelete) return
 
-        try {
-            startLoading("Deleting company...")
-            await companiesApi.delete(companyToDelete.id)
-            toast.success("Company deleted successfully")
-            fetchCompanies()
-        } catch (error) {
-            toast.error(error instanceof Error ? error.message : "Failed to delete company")
-            console.error(error)
-        } finally {
-            setIsDeleteDialogOpen(false)
-            setCompanyToDelete(null)
-            stopLoading()
-        }
+        deleteCompanyMutation.mutate(companyToDelete.id, {
+            onSettled: () => {
+                setIsDeleteDialogOpen(false)
+                setCompanyToDelete(null)
+            }
+        })
     }
 
     const getStatusColor = (status: string) => {
@@ -309,7 +285,6 @@ export function CompaniesView() {
             <CreateCompanyDialog
                 open={showCreateDialog}
                 onClose={() => setShowCreateDialog(false)}
-                onSuccess={fetchCompanies}
             />
 
             <EditCompanyDialog
@@ -318,7 +293,6 @@ export function CompaniesView() {
                     setShowEditDialog(false)
                     setCompanyToEdit(null)
                 }}
-                onSuccess={fetchCompanies}
                 company={companyToEdit}
             />
 

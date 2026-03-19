@@ -1,0 +1,623 @@
+"use client"
+
+import { useState } from "react"
+import { X, ArrowLeft, Mail, Phone, Calendar, Clock, User, Tag, AlertCircle, CheckCircle2, MoreVertical, Edit2, Loader2, MessageSquare, History, Check } from "lucide-react"
+import { cn } from "@/lib/utils"
+import { useTicket, useUpdateTicket, useTicketActivities } from "@/hooks/queries/use-tickets"
+import { useUsers } from "@/hooks/queries/use-users"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Separator } from "@/components/ui/separator"
+import { Textarea } from "@/components/ui/textarea"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { toast } from "sonner"
+
+interface TicketDetailsProps {
+  ticketId: string | null
+  onClose: () => void
+}
+
+export function TicketDetails({ ticketId, onClose }: TicketDetailsProps) {
+  const { data: ticket, isLoading, isError } = useTicket(ticketId || "")
+  const { data: activities = [] } = useTicketActivities(ticketId || "")
+  const { data: users = [] } = useUsers()
+  const updateTicketMutation = useUpdateTicket()
+  const [updateNote, setUpdateNote] = useState("")
+
+  const [isEditingSubject, setIsEditingSubject] = useState(false)
+  const [editedSubject, setEditedSubject] = useState("")
+  const [isEditingCategory, setIsEditingCategory] = useState(false)
+  const [editedCategory, setEditedCategory] = useState("")
+  const [isEditingDescription, setIsEditingDescription] = useState(false)
+  const [editedDescription, setEditedDescription] = useState("")
+  const [isEditingPriority, setIsEditingPriority] = useState(false)
+  const [editedPriority, setEditedPriority] = useState("")
+  const [isEditingAgent, setIsEditingAgent] = useState(false)
+
+  const handleUpdateSubject = async () => {
+    if (!ticketId || !editedSubject.trim()) return
+    updateTicketMutation.mutate({ 
+      id: ticketId, 
+      data: { subject: editedSubject } 
+    }, {
+      onSuccess: () => {
+        setIsEditingSubject(false)
+        toast.success("Subject updated")
+      }
+    })
+  }
+
+  const handleUpdateCategory = async () => {
+    if (!ticketId || !editedCategory.trim()) return
+    updateTicketMutation.mutate({ 
+      id: ticketId, 
+      data: { category: editedCategory } 
+    }, {
+      onSuccess: () => {
+        setIsEditingCategory(false)
+        toast.success("Category updated")
+      }
+    })
+  }
+
+  const handleUpdateDescription = async () => {
+    if (!ticketId) return
+    updateTicketMutation.mutate({ 
+      id: ticketId, 
+      data: { description: editedDescription } 
+    }, {
+      onSuccess: () => {
+        setIsEditingDescription(false)
+        toast.success("Description updated")
+      }
+    })
+  }
+
+  const handleUpdatePriority = async (newPriority: string) => {
+    if (!ticketId) return
+    updateTicketMutation.mutate({ 
+      id: ticketId, 
+      data: { priority: newPriority } 
+    }, {
+      onSuccess: () => {
+        setIsEditingPriority(false)
+        toast.success("Priority updated")
+      }
+    })
+  }
+
+  const handleStatusChange = async (newStatus: string) => {
+    if (!ticketId) return
+    updateTicketMutation.mutate({ 
+      id: ticketId, 
+      data: { 
+        status: newStatus,
+        resolution_note: updateNote 
+      } 
+    })
+    setUpdateNote("")
+  }
+
+  const handleAssignment = async (userId: string) => {
+    if (!ticketId) return
+    updateTicketMutation.mutate({ 
+      id: ticketId, 
+      data: { 
+        assigned_to: userId,
+        resolution_note: `Ticket Re-assigned.`
+      } 
+    }, {
+      onSuccess: () => {
+        setIsEditingAgent(false)
+        toast.success("Assignment updated")
+      }
+    })
+  }
+
+  const getStatusIcon = (status: string) => {
+    switch (status) {
+      case "open": return <AlertCircle size={16} className="text-blue-500" />
+      case "in_progress": return <Clock size={16} className="text-amber-500" />
+      case "resolved": return <CheckCircle2 size={16} className="text-emerald-500" />
+      case "closed": return <X size={16} className="text-slate-500" />
+      default: return <AlertCircle size={16} />
+    }
+  }
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case "open": return "bg-blue-100 text-blue-700 hover:bg-blue-100"
+      case "in_progress": return "bg-amber-100 text-amber-700 hover:bg-amber-100"
+      case "resolved": return "bg-emerald-100 text-emerald-700 hover:bg-emerald-100"
+      case "closed": return "bg-slate-100 text-slate-700 hover:bg-slate-100"
+      default: return "bg-gray-100 text-gray-700 hover:bg-gray-100"
+    }
+  }
+
+  if (!ticketId) return null
+
+  return (
+    <div 
+      className={cn(
+        "fixed inset-0 z-50 bg-black/40 flex justify-end transition-opacity duration-300 backdrop-blur-[2px]",
+        ticketId ? "opacity-100" : "opacity-0 pointer-events-none"
+      )}
+      onClick={onClose}
+    >
+      <div 
+        className={cn(
+          "w-full md:max-w-2xl bg-white flex flex-col h-full shadow-2xl transition-transform duration-500 ease-out",
+          ticketId ? "translate-x-0" : "translate-x-full"
+        )}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {isLoading ? (
+          <div className="flex-1 flex items-center justify-center">
+            <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
+          </div>
+        ) : isError || !ticket ? (
+          <div className="flex-1 flex flex-col items-center justify-center p-6 text-center">
+            <div className="bg-red-50 p-4 rounded-full mb-4">
+              <AlertCircle className="w-8 h-8 text-red-500" />
+            </div>
+            <h3 className="text-lg font-bold text-slate-900">Failed to load ticket</h3>
+            <p className="text-slate-500 mt-1 max-w-xs">There was an error fetching the ticket details. Please try again later.</p>
+            <Button variant="outline" className="mt-6" onClick={onClose}>Close</Button>
+          </div>
+        ) : (
+          <>
+            {/* Header */}
+            <div className="p-4 border-b flex items-center justify-between bg-slate-50 shrink-0">
+              <div className="flex items-center gap-3">
+                <Button variant="ghost" size="icon" onClick={onClose} className="rounded-full h-10 w-10 hover:bg-slate-200">
+                  <ArrowLeft size={20} />
+                </Button>
+                <div>
+                  <h2 className="text-lg font-bold text-slate-900">{ticket.ticket_number}</h2>
+                  <div className="flex items-center gap-2 group/category">
+                    {isEditingCategory ? (
+                      <div className="flex items-center gap-1">
+                        <input
+                          autoFocus
+                          value={editedCategory}
+                          onChange={(e) => setEditedCategory(e.target.value)}
+                          onKeyDown={(e) => e.key === 'Enter' && handleUpdateCategory()}
+                          className="text-[10px] text-slate-900 uppercase font-black tracking-widest bg-slate-100 border-b border-blue-500 focus:outline-none py-0.5"
+                        />
+                        <button onClick={handleUpdateCategory} className="text-emerald-500 hover:text-emerald-600 transition-colors">
+                          <Check size={12} strokeWidth={3} />
+                        </button>
+                        <button onClick={() => setIsEditingCategory(false)} className="text-slate-400 hover:text-slate-500 transition-colors">
+                          <X size={12} strokeWidth={3} />
+                        </button>
+                      </div>
+                    ) : (
+                      <>
+                        <p className="text-[10px] text-slate-500 uppercase font-black tracking-widest italic">{ticket.category || 'General'}</p>
+                        <button 
+                          onClick={() => {
+                            setEditedCategory(ticket.category || 'General')
+                            setIsEditingCategory(true)
+                          }}
+                          className="opacity-0 group-hover/category:opacity-100 transition-opacity"
+                        >
+                          <Edit2 size={10} className="text-slate-400 hover:text-slate-600" />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <Badge className={cn("px-3 py-1.5 capitalize font-bold text-[11px] shadow-sm border-none transition-all", getStatusColor(ticket.status))}>
+                  <span className="mr-2">{getStatusIcon(ticket.status)}</span>
+                  {ticket.status.replace('_', ' ')}
+                </Badge>
+                <Button variant="ghost" size="icon" className="rounded-full h-10 w-10">
+                  <MoreVertical size={20} />
+                </Button>
+              </div>
+            </div>
+
+            {/* Content */}
+            <div className="flex-1 overflow-y-auto">
+              <div className="p-8 space-y-10">
+                {/* Title & Description */}
+                <section>
+                  <div className="flex items-center gap-3 mb-6 group/title">
+                    {isEditingSubject ? (
+                      <div className="flex items-center gap-2 flex-1">
+                        <input
+                          autoFocus
+                          value={editedSubject}
+                          onChange={(e) => setEditedSubject(e.target.value)}
+                          onKeyDown={(e) => e.key === 'Enter' && handleUpdateSubject()}
+                          className="text-2xl md:text-3xl font-black text-slate-900 leading-tight bg-slate-50 border-b-2 border-blue-500 focus:outline-none w-full pb-1"
+                        />
+                        <Button 
+                          size="icon" 
+                          onClick={handleUpdateSubject}
+                          disabled={updateTicketMutation.isPending}
+                          className="h-10 w-10 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white shrink-0"
+                        >
+                          {updateTicketMutation.isPending ? <Loader2 size={18} className="animate-spin" /> : <Check size={18} />}
+                        </Button>
+                        <Button 
+                          size="icon" 
+                          variant="ghost"
+                          onClick={() => setIsEditingSubject(false)}
+                          className="h-10 w-10 rounded-full hover:bg-slate-100 shrink-0"
+                        >
+                          <X size={18} className="text-slate-400" />
+                        </Button>
+                      </div>
+                    ) : (
+                      <>
+                        <h1 className="text-2xl md:text-3xl font-black text-slate-900 leading-tight">{ticket.subject}</h1>
+                        <Button 
+                          variant="ghost" 
+                          size="icon" 
+                          onClick={() => {
+                            setEditedSubject(ticket.subject)
+                            setIsEditingSubject(true)
+                          }}
+                          className="h-10 w-10 rounded-full opacity-0 group-hover/title:opacity-100 hover:bg-slate-100 transition-all shrink-0"
+                        >
+                          <Edit2 size={18} className="text-slate-400" />
+                        </Button>
+                      </>
+                    )}
+                  </div>
+
+                  <div className="bg-slate-50 rounded-[2rem] p-8 border border-slate-100 shadow-inner group/desc relative">
+                    {isEditingDescription ? (
+                      <div className="space-y-4">
+                        <Textarea
+                          autoFocus
+                          value={editedDescription}
+                          onChange={(e) => setEditedDescription(e.target.value)}
+                          className="w-full bg-white rounded-xl p-4 border-none shadow-sm min-h-[150px] text-sm md:text-base leading-relaxed text-slate-700"
+                        />
+                        <div className="flex justify-end gap-2">
+                          <Button variant="ghost" size="sm" onClick={() => setIsEditingDescription(false)} className="rounded-lg h-9">
+                            Cancel
+                          </Button>
+                          <Button size="sm" onClick={handleUpdateDescription} className="bg-blue-600 hover:bg-blue-700 text-white rounded-lg h-9 px-6 shadow-sm">
+                            <Check size={14} className="mr-2" />
+                            Save
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <button 
+                          onClick={() => {
+                            setEditedDescription(ticket.description || "")
+                            setIsEditingDescription(true)
+                          }}
+                          className="absolute top-4 right-4 p-2 bg-white rounded-lg shadow-sm border border-slate-100 opacity-0 group-hover/desc:opacity-100 transition-opacity hover:bg-slate-50"
+                        >
+                          <Edit2 size={14} className="text-slate-400" />
+                        </button>
+                        <p className="text-slate-700 whitespace-pre-wrap leading-relaxed text-sm md:text-base">
+                          {ticket.description || "No description provided."}
+                        </p>
+                      </>
+                    )}
+                  </div>
+                </section>
+
+                <Separator className="bg-slate-100" />
+
+                {/* Info Grid */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                  <div className="flex items-start gap-4 p-4 rounded-2xl bg-slate-50/50 hover:bg-slate-50 transition-colors group/agent relative">
+                    <div className="p-3 bg-white rounded-xl shadow-sm group-hover/agent:shadow-md transition-shadow">
+                      <User size={20} className="text-blue-600" />
+                    </div>
+                    <div className="flex-1 text-left">
+                      <div className="flex items-center justify-between mb-1.5">
+                        <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.25em]">Assigned Agent</p>
+                        {!isEditingAgent && (
+                          <button 
+                            onClick={() => setIsEditingAgent(true)}
+                            className="opacity-0 group-hover/agent:opacity-100 transition-opacity"
+                          >
+                            <Edit2 size={10} className="text-slate-400 hover:text-slate-600" />
+                          </button>
+                        )}
+                      </div>
+
+                      {isEditingAgent ? (
+                        <div className="flex items-center gap-2">
+                          <Select 
+                            value={ticket.assigned_to || "unassigned"} 
+                            onValueChange={(val) => handleAssignment(val === "unassigned" ? "" : val)}
+                          >
+                            <SelectTrigger className="h-8 w-full bg-white border-slate-200 rounded-lg text-xs font-bold text-slate-700 shadow-sm hover:border-blue-300 transition-all">
+                              <SelectValue placeholder="Select Agent" />
+                            </SelectTrigger>
+                            <SelectContent className="rounded-xl shadow-xl border-slate-100">
+                              <SelectItem value="unassigned" className="text-slate-400 italic">Unassigned</SelectItem>
+                              {users.map((user: any) => (
+                                <SelectItem key={user.id} value={user.id}>
+                                  {user.first_name} {user.last_name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <button onClick={() => setIsEditingAgent(false)} className="text-slate-400 hover:text-slate-500">
+                            <X size={12} strokeWidth={3} />
+                          </button>
+                        </div>
+                      ) : (
+                        <p className="text-sm font-bold text-slate-800">{ticket.assigned_to_name || 'Unassigned'}</p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-start gap-4 p-4 rounded-2xl bg-slate-50/50 hover:bg-slate-50 transition-colors group">
+                    <div className="p-3 bg-white rounded-xl shadow-sm group-hover:shadow-md transition-shadow">
+                      <Calendar size={20} className="text-indigo-600" />
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-1">Created Date</p>
+                      <p className="text-sm font-bold text-slate-800">
+                        {new Date(ticket.created_at).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}
+                      </p>
+                      <p className="text-[10px] text-slate-500 mt-1 font-medium">{new Date(ticket.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-start gap-4 p-4 rounded-2xl bg-slate-50/50 hover:bg-slate-50 transition-colors group/priority relative">
+                    <div className="p-3 bg-white rounded-xl shadow-sm group-hover/priority:shadow-md transition-shadow">
+                      <AlertCircle size={20} className="text-orange-600" />
+                    </div>
+                    <div className="flex-1">
+                      <div className="flex items-center justify-between mb-1">
+                        <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">Priority</p>
+                        {!isEditingPriority && (
+                          <button 
+                            onClick={() => setIsEditingPriority(true)}
+                            className="opacity-0 group-hover/priority:opacity-100 transition-opacity"
+                          >
+                            <Edit2 size={10} className="text-slate-400 hover:text-slate-600" />
+                          </button>
+                        )}
+                      </div>
+                      
+                      {isEditingPriority ? (
+                        <div className="flex items-center gap-2">
+                          <Select 
+                            defaultValue={ticket.priority} 
+                            onValueChange={handleUpdatePriority}
+                          >
+                            <SelectTrigger className="h-8 w-full bg-white border-slate-200 rounded-lg text-[10px] font-bold uppercase tracking-wider">
+                              <SelectValue placeholder="Priority" />
+                            </SelectTrigger>
+                            <SelectContent className="rounded-xl">
+                              <SelectItem value="low">Low</SelectItem>
+                              <SelectItem value="medium">Medium</SelectItem>
+                              <SelectItem value="high">High</SelectItem>
+                              <SelectItem value="urgent">Urgent</SelectItem>
+                            </SelectContent>
+                          </Select>
+                          <button onClick={() => setIsEditingPriority(false)} className="text-slate-400 hover:text-slate-500">
+                            <X size={12} strokeWidth={3} />
+                          </button>
+                        </div>
+                      ) : (
+                        <Badge variant="outline" className={cn(
+                          "capitalize font-bold text-[10px] py-0.5 px-3 border-2 transition-all",
+                          ticket.priority === 'urgent' ? "border-red-500 text-red-600 bg-red-50" : 
+                          ticket.priority === 'high' ? "border-orange-500 text-orange-600 bg-orange-50" :
+                          "border-slate-300 text-slate-600 bg-white"
+                        )}>
+                          {ticket.priority}
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-start gap-4 p-4 rounded-2xl bg-slate-50/50 hover:bg-slate-50 transition-colors group">
+                    <div className="p-3 bg-white rounded-xl shadow-sm group-hover:shadow-md transition-shadow">
+                      <Tag size={20} className="text-emerald-600" />
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-1">Source Path</p>
+                      <p className="text-sm font-bold text-slate-800 mt-1 capitalize flex items-center gap-2">
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+                        {ticket.source || 'Manual'}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Customer Section */}
+                <section>
+                  <h3 className="text-[11px] font-black text-slate-500 uppercase tracking-[0.25em] mb-6 pl-1">Customer Profile</h3>
+                  <div className="bg-gradient-to-br from-slate-200 to-slate-100 rounded-[2rem] p-8 text-slate-800 shadow-md relative overflow-hidden group">
+                    <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-full -mr-16 -mt-16 group-hover:scale-125 transition-transform duration-700"></div>
+                    {ticket.contact_first_name ? (
+                      <div className="flex flex-col md:flex-row items-center md:items-start justify-between gap-6">
+                        <div className="flex flex-col md:flex-row items-center md:items-start gap-6">
+                          <div className="h-20 w-20 rounded-2xl bg-blue-500 flex items-center justify-center text-3xl font-black shadow-lg ring-4 ring-white/10 group-hover:rotate-6 transition-all">
+                            {ticket.contact_first_name[0]}{ticket.contact_last_name?.[0] || ''}
+                          </div>
+                          <div className="text-center md:text-left">
+                            <h4 className="text-xl font-bold tracking-tight">{ticket.contact_first_name} {ticket.contact_last_name}</h4>
+                            <p className="text-slate-400 font-medium text-sm mt-1">{ticket.contact_email}</p>
+                            <div className="flex items-center justify-center md:justify-start gap-3 mt-4">
+                              <span className="px-2 py-0.5 bg-slate-50 border-slate-200 rounded-md text-[10px] font-bold uppercase tracking-wider">Premium Account</span>
+                              <span className="px-2 py-0.5 bg-slate-50 border-slate-200 rounded-md text-[10px] font-bold uppercase tracking-wider">Verified VIP</span>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex gap-3">
+                          <Button variant="outline" size="icon" className="rounded-xl h-12 w-12 bg-slate-50 border-slate-200 hover:bg-slate-100 hover:border-slate-200 transition-all">
+                            <Phone size={20} className="text-slate-800" />
+                          </Button>
+                          <Button variant="outline" size="icon" className="rounded-xl h-12 w-12 bg-slate-50 border-slate-200 hover:bg-slate-100 hover:border-slate-200 transition-all">
+                            <Mail size={20} className="text-slate-800" />
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="text-center py-6 text-slate-400 italic">No customer linked to this ticket</div>
+                    )}
+                  </div>
+                </section>
+
+                {/* Timeline / Update Area */}
+                <section className="space-y-6 pt-4">
+                  <h3 className="text-[11px] font-black text-slate-500 uppercase tracking-[0.25em] mb-6 pl-1">Resolution & Timeline</h3>
+                  <div className="space-y-6 bg-slate-50 border-2 border-dashed rounded-[2rem] p-8">
+                    
+                    {/* Activity History List - Premium Timeline */}
+                    <div className="space-y-6 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar scroll-smooth">
+                      {activities.length > 0 ? (
+                        activities.map((activity: any, idx: number) => {
+                          const isNote = activity.type === 'Note'
+                          const isCall = activity.type === 'Call'
+                          const isSystem = activity.description.includes('Re-assigned') || activity.description.includes('Status updated')
+                          
+                          return (
+                            <div key={activity.id} className="relative group">
+                              {/* Timeline Connector Line */}
+                              {idx !== activities.length - 1 && (
+                                <div className="absolute left-[19px] top-10 bottom-[-24px] w-[2px] bg-slate-200 group-hover:bg-blue-100 transition-colors"></div>
+                              )}
+                              
+                              <div className="flex gap-4 items-start">
+                                {/* Icon Indicator */}
+                                <div className={cn(
+                                  "relative z-10 w-10 h-10 rounded-full flex items-center justify-center shrink-0 shadow-sm border-4 border-white transition-all transform group-hover:scale-110",
+                                  isNote ? "bg-blue-50 text-blue-600 border-blue-100/50" : 
+                                  isCall ? "bg-amber-50 text-amber-600 border-amber-100/50" : 
+                                  "bg-slate-100 text-slate-500 border-slate-200/50"
+                                )}>
+                                  {isNote && <MessageSquare size={16} />}
+                                  {isCall && <Phone size={16} />}
+                                  {!isNote && !isCall && <History size={16} />}
+                                </div>
+
+                                {/* Content Card */}
+                                <div className={cn(
+                                  "flex-1 p-5 rounded-3xl transition-all border shadow-sm group-hover:shadow-md",
+                                  idx === 0 ? "bg-white border-blue-100 shadow-blue-50/50" : "bg-white border-slate-100"
+                                )}>
+                                  <div className="flex items-center justify-between mb-3">
+                                    <div className="flex items-center gap-2">
+                                      <span className={cn(
+                                        "text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-widest",
+                                        isNote ? "bg-blue-100 text-blue-700" : 
+                                        isCall ? "bg-amber-100 text-amber-700" : 
+                                        "bg-slate-100 text-slate-500"
+                                      )}>
+                                        {activity.type}
+                                      </span>
+                                      {isSystem && (
+                                        <span className="text-[9px] font-black px-2 py-0.5 rounded-full bg-slate-900 text-white uppercase tracking-widest">System</span>
+                                      )}
+                                    </div>
+                                    <div className="flex items-center gap-1.5 text-slate-400 font-bold text-[10px]">
+                                      <Clock size={10} />
+                                      {new Date(activity.created_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}
+                                    </div>
+                                  </div>
+
+                                  <p className={cn(
+                                    "text-sm leading-relaxed",
+                                    isSystem ? "text-slate-500 italic font-medium" : "text-slate-700 font-semibold"
+                                  )}>
+                                    {activity.description}
+                                  </p>
+
+                                  <div className="flex items-center justify-between mt-4 pt-3 border-t border-slate-50">
+                                    <div className="flex items-center gap-2">
+                                      <div className="w-5 h-5 rounded-full bg-slate-100 flex items-center justify-center text-[10px] font-black text-slate-400 border border-white shadow-sm overflow-hidden">
+                                        {activity.avatar ? (
+                                          <img src={activity.avatar} alt="" className="w-full h-full object-cover" />
+                                        ) : (
+                                          activity.creator_name?.[0] || 'A'
+                                        )}
+                                      </div>
+                                      <span className="text-[10px] font-bold text-slate-400 hover:text-slate-600 transition-colors">
+                                        {activity.creator_name || 'Administrator'}
+                                      </span>
+                                    </div>
+                                    <div className="flex gap-1">
+                                      <div className="w-1 h-1 rounded-full bg-slate-200"></div>
+                                      <div className="w-1 h-1 rounded-full bg-slate-200"></div>
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          )
+                        })
+                      ) : (
+                        <div className="flex flex-col items-center justify-center py-12 text-center bg-white/50 rounded-3xl border border-dashed border-slate-200">
+                          <div className="w-12 h-12 bg-slate-100 rounded-full flex items-center justify-center mb-3">
+                            <History size={24} className="text-slate-300" />
+                          </div>
+                          <p className="text-[11px] font-black text-slate-400 uppercase tracking-widest">No activity history yet</p>
+                        </div>
+                      )}
+                    </div>
+
+
+                    <Separator className="bg-white border-white h-0.5" />
+
+                    <div className="space-y-3 pt-2">
+                      <label className="text-[11px] font-black text-slate-500 uppercase flex items-center gap-2">
+                        <Edit2 size={12} />
+                        Add Timeline Note
+                      </label>
+                      <Textarea 
+                        placeholder="Log your progress or final resolution notes here..."
+                        value={updateNote}
+                        onChange={(e) => setUpdateNote(e.target.value)}
+                        className="bg-white rounded-2xl p-5 border-none shadow-sm focus-visible:ring-blue-500/20 min-h-[120px] resize-none"
+                      />
+                    </div>
+                    <div className="flex flex-wrap items-center gap-4">
+                      <div className="flex-1 min-w-[200px]">
+                        <Select value={ticket.status} onValueChange={handleStatusChange}>
+                          <SelectTrigger className="h-12 bg-white border-none shadow-sm rounded-xl font-bold capitalize text-slate-700">
+                            <SelectValue placeholder="Update Status" />
+                          </SelectTrigger>
+                          <SelectContent className="rounded-xl">
+                            <SelectItem value="open">Mark as Open</SelectItem>
+                            <SelectItem value="in_progress">Set to In Progress</SelectItem>
+                            <SelectItem value="resolved">Mark as Resolved</SelectItem>
+                            <SelectItem value="closed">Close Ticket</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <Button 
+                        onClick={() => handleStatusChange(ticket.status)} 
+                        disabled={updateTicketMutation.isPending || !updateNote.trim()}
+                        className="h-12 bg-slate-900 hover:bg-black text-white px-8 rounded-xl font-bold shadow-lg transition-all active:scale-95"
+                      >
+                        {updateTicketMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-3" /> : <CheckCircle2 className="w-4 h-4 mr-3" />}
+                        Add & Update
+                      </Button>
+                    </div>
+                  </div>
+                </section>
+              </div>
+            </div>
+            
+            {/* Footer Bottom Actions */}
+            {/* <div className="p-6 bg-white border-t flex justify-end gap-3 shrink-0">
+               <Button variant="outline" onClick={onClose} className="rounded-xl border-slate-200">
+                  Close
+               </Button>
+               <Button className="bg-blue-600 hover:bg-blue-700 rounded-xl px-8 shadow-md">
+                 Save Changes
+               </Button>
+            </div> */}
+          </>
+        )}
+      </div>
+    </div>
+  )
+}

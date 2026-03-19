@@ -6,7 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { toast } from "sonner"
 import { Loader2, Building2, Globe, Users, DollarSign, MapPin } from "lucide-react"
 import { createCompanySchema, type CreateCompanyFormData } from "@/lib/validations/companies"
-import { companiesApi } from "@/lib/api/companies"
+import { useUpdateCompany } from "@/hooks/queries/use-companies"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -22,17 +22,15 @@ import type { Company } from "@/lib/types/companies"
 interface EditCompanyDialogProps {
     open: boolean
     onClose: () => void
-    onSuccess: () => void
     company: Company | null
 }
 
 export function EditCompanyDialog({
     open,
     onClose,
-    onSuccess,
     company
 }: EditCompanyDialogProps) {
-    const [isSubmitting, setIsSubmitting] = useState(false)
+    const updateCompanyMutation = useUpdateCompany()
 
     const {
         register,
@@ -72,31 +70,23 @@ export function EditCompanyDialog({
     const onSubmit = async (data: CreateCompanyFormData) => {
         if (!company) return
 
-        try {
-            setIsSubmitting(true)
-
-            // Clean data for API
-            const cleanData = {
-                ...data,
-                industry: data.industry || undefined,
-                website: data.website || undefined,
-                address: data.address || undefined,
-                city: data.city || undefined,
-                country: data.country || undefined,
-                employees: (data.employees !== undefined && !isNaN(data.employees)) ? data.employees : undefined,
-                revenue: (data.revenue !== undefined && !isNaN(data.revenue)) ? data.revenue : undefined,
-            }
-
-            await companiesApi.update(company.id, cleanData as any)
-            toast.success("Company updated successfully!")
-            onSuccess()
-            onClose()
-        } catch (error) {
-            toast.error(error instanceof Error ? error.message : "Failed to update company")
-            console.error(error)
-        } finally {
-            setIsSubmitting(false)
+        // Clean data for API
+        const cleanData = {
+            ...data,
+            industry: data.industry || undefined,
+            website: data.website || undefined,
+            address: data.address || undefined,
+            city: data.city || undefined,
+            country: data.country || undefined,
+            employees: (data.employees !== undefined && !isNaN(data.employees)) ? data.employees : undefined,
+            revenue: (data.revenue !== undefined && !isNaN(data.revenue)) ? data.revenue : undefined,
         }
+
+        updateCompanyMutation.mutate({ id: company.id, data: cleanData as any }, {
+            onSuccess: () => {
+                onClose()
+            }
+        })
     }
 
     const handleClose = () => {
@@ -126,7 +116,7 @@ export function EditCompanyDialog({
                                 id="edit_name"
                                 {...register("name")}
                                 placeholder="Acme Corporation"
-                                disabled={isSubmitting}
+                                disabled={updateCompanyMutation.isPending}
                                 className="rounded-xl border-slate-200 focus:ring-blue-500/20 py-5"
                             />
                             {errors.name && (
@@ -144,7 +134,7 @@ export function EditCompanyDialog({
                                 id="edit_website"
                                 {...register("website")}
                                 placeholder="https://example.com"
-                                disabled={isSubmitting}
+                                disabled={updateCompanyMutation.isPending}
                                 className="rounded-xl border-slate-200 focus:ring-blue-500/20"
                             />
                             {errors.website && (
@@ -162,7 +152,7 @@ export function EditCompanyDialog({
                                 id="edit_industry"
                                 {...register("industry")}
                                 placeholder="Technology, Finance, etc."
-                                disabled={isSubmitting}
+                                disabled={updateCompanyMutation.isPending}
                                 className="rounded-xl border-slate-200 focus:ring-blue-500/20"
                             />
                         </div>
@@ -178,7 +168,7 @@ export function EditCompanyDialog({
                                 type="number"
                                 {...register("employees", { valueAsNumber: true })}
                                 placeholder="100"
-                                disabled={isSubmitting}
+                                disabled={updateCompanyMutation.isPending}
                                 className="rounded-xl border-slate-200 focus:ring-blue-500/20"
                             />
                         </div>
@@ -194,7 +184,7 @@ export function EditCompanyDialog({
                                 type="number"
                                 {...register("revenue", { valueAsNumber: true })}
                                 placeholder="1000000"
-                                disabled={isSubmitting}
+                                disabled={updateCompanyMutation.isPending}
                                 className="rounded-xl border-slate-200 focus:ring-blue-500/20"
                             />
                         </div>
@@ -209,7 +199,7 @@ export function EditCompanyDialog({
                                 id="edit_city"
                                 {...register("city")}
                                 placeholder="San Francisco"
-                                disabled={isSubmitting}
+                                disabled={updateCompanyMutation.isPending}
                                 className="rounded-xl border-slate-200 focus:ring-blue-500/20"
                             />
                         </div>
@@ -224,7 +214,7 @@ export function EditCompanyDialog({
                                 id="edit_country"
                                 {...register("country")}
                                 placeholder="USA"
-                                disabled={isSubmitting}
+                                disabled={updateCompanyMutation.isPending}
                                 className="rounded-xl border-slate-200 focus:ring-blue-500/20"
                             />
                         </div>
@@ -239,7 +229,7 @@ export function EditCompanyDialog({
                                 id="edit_address"
                                 {...register("address")}
                                 placeholder="123 Business Way, Suite 100"
-                                disabled={isSubmitting}
+                                disabled={updateCompanyMutation.isPending}
                                 className="rounded-xl border-slate-200 focus:ring-blue-500/20"
                             />
                         </div>
@@ -250,17 +240,17 @@ export function EditCompanyDialog({
                             type="button"
                             variant="ghost"
                             onClick={handleClose}
-                            disabled={isSubmitting}
+                            disabled={updateCompanyMutation.isPending}
                             className="rounded-xl hover:bg-slate-100 font-semibold"
                         >
                             Cancel
                         </Button>
                         <Button
                             type="submit"
-                            disabled={isSubmitting}
+                            disabled={updateCompanyMutation.isPending}
                             className="rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-600/20 px-8 py-6 h-auto"
                         >
-                            {isSubmitting ? (
+                            {updateCompanyMutation.isPending ? (
                                 <>
                                     <Loader2 className="mr-2 h-5 w-5 animate-spin" />
                                     Updating...

@@ -14,6 +14,16 @@ export function useCompanies(params?: { search?: string }) {
   })
 }
 
+export function useIndustries() {
+  return useQuery({
+    queryKey: queryKeys.companies.industries(),
+    queryFn: async () => {
+      const response = await companiesApi.getIndustries()
+      return response.data
+    },
+  })
+}
+
 export function useCompany(id: string) {
   return useQuery({
     queryKey: queryKeys.companies.detail(id),

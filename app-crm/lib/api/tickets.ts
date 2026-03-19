@@ -18,4 +18,7 @@ export const ticketsApi = {
 
     update: (id: string, data: UpdateTicketInput) =>
         apiClient.patch<{ success: boolean; message: string }>(`/support/tickets/${id}`, data),
+
+    getActivities: (id: string) =>
+        apiClient.get<{ success: boolean; data: any[] }>(`/support/tickets/${id}/activities`),
 }

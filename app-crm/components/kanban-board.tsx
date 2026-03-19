@@ -3,13 +3,11 @@
 import { useState, useEffect, useRef } from "react"
 import { DealColumn } from "./deal-column"
 import { DealDetails } from "./deal-details"
-import { Plus, Shield, X } from "lucide-react"
-import { dealsApi, pipelinesApi, type Deal, type Pipeline, type PipelineStage } from "@/lib/api/deals"
-import { companiesApi } from "@/lib/api/companies"
-import { usersApi } from "@/lib/api/users"
-import type { Company } from "@/lib/types/companies"
-import type { User } from "@/lib/types/users"
-import { toast } from "sonner"
+import { Plus, Shield, X, Loader2 } from "lucide-react"
+import { useDeals, useCreateDeal, useUpdateDealStage, useDeleteDeal, useUpdateDeal, useDealOwners } from "@/hooks/queries/use-deals"
+import { usePipelines, useCreateStage } from "@/hooks/queries/use-pipelines"
+import { useCompanies } from "@/hooks/queries/use-companies"
+import type { Deal, Pipeline } from "@/lib/api/deals"
 import { useAuthStore } from "@/lib/store/auth-store"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import {
@@ -24,6 +22,8 @@ import {
 import { SkeletonLoader } from "@/components/shared/skeleton-loader"
 import { useDelayedLoading } from "@/lib/hooks/use-delayed-loading"
 import { cn } from "@/lib/utils"
+import { useQueryClient } from "@tanstack/react-query"
+import { toast } from "sonner"
 export interface Stage {
   id: string
   title: string
@@ -42,24 +42,47 @@ const stageColors = [
 ]
 
 export function KanbanBoard() {
-  const [deals, setDeals] = useState<Record<string, Deal[]>>({})
-  const [stages, setStages] = useState<Stage[]>([])
-  const [pipelines, setPipelines] = useState<Pipeline[]>([])
-  const [selectedPipeline, setSelectedPipeline] = useState<string | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
-  const showSkeleton = useDelayedLoading(isLoading)
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  const [availableCompanies, setAvailableCompanies] = useState<Company[]>([])
-  const [availableUsers, setAvailableUsers] = useState<User[]>([])
+  const { user } = useAuthStore()
+  const queryClient = useQueryClient()
+  
   const [selectedOwners, setSelectedOwners] = useState<string[]>([])
+  const [selectedPipeline, setSelectedPipeline] = useState<string | null>(null)
+  
+  const { data: pipelines = [], isLoading: isLoadingPipelines } = usePipelines()
+  const { data: availableCompanies = [] } = useCompanies()
+  const { data: availableUsers = [] } = useDealOwners()
+  
+  // Set default pipeline if none selected
+  useEffect(() => {
+    if (!selectedPipeline && pipelines.length > 0) {
+      const defaultPipeline = pipelines.find(p => p.is_default) || pipelines[0]
+      setSelectedPipeline(defaultPipeline.id)
+    }
+  }, [pipelines, selectedPipeline])
+
+  // Set default user filter
+  useEffect(() => {
+    if (user && selectedOwners.length === 0) {
+      setSelectedOwners([String(user.id)])
+    }
+  }, [user])
+
+  const { data: deals = {}, isLoading: isLoadingDeals } = useDeals(
+    selectedPipeline || undefined,
+    selectedOwners.length > 0 ? selectedOwners.join(',') : 'all'
+  )
+
+  const createDealMutation = useCreateDeal()
+  const updateDealStageMutation = useUpdateDealStage()
+  const deleteDealMutation = useDeleteDeal()
+  const updateDealMutation = useUpdateDeal()
+  const createStageMutation = useCreateStage()
 
   const [draggedDeal, setDraggedDeal] = useState<{ deal: Deal; fromStage: string } | null>(null)
   const [selectedDeal, setSelectedDeal] = useState<Deal | null>(null)
   const [selectedDealIndex, setSelectedDealIndex] = useState(0)
   const [showAddDealModal, setShowAddDealModal] = useState(false)
   const [selectedStageForDeal, setSelectedStageForDeal] = useState("")
-
-  const lastPipelineRef = useRef<string | null>(null)
 
   const [showAddStageModal, setShowAddStageModal] = useState(false)
   const [newStageName, setNewStageName] = useState("")
@@ -76,93 +99,20 @@ export function KanbanBoard() {
     title: "",
     company_id: "",
     amount: "",
-    owner: "",
+    owner: user ? `${user.first_name} ${user.last_name}` : "",
     dueDate: "",
     priority: "medium",
   })
 
-  const { user } = useAuthStore()
+  const currentPipeline = pipelines.find(p => p.id === selectedPipeline)
+  const stages: Stage[] = currentPipeline?.stages.map((stage, index) => ({
+    id: stage.id,
+    title: stage.name,
+    color: stageColors[index % stageColors.length],
+  })) || []
 
-  // Load pipelines and deals on mount
-  useEffect(() => {
-    loadPipelines()
-    loadCompanies()
-    loadUsers()
-  }, [])
-
-  const loadUsers = async () => {
-    try {
-      const response = await dealsApi.getOwners()
-      if (response.success) {
-        setAvailableUsers(response.data)
-      }
-    } catch (error) {
-      console.error('Failed to load owners:', error)
-    }
-  }
-
-  // Set default owner name when user is loaded
-  useEffect(() => {
-    if (user && !newDealForm.owner) {
-      setNewDealForm(prev => ({
-        ...prev,
-        owner: `${user.first_name} ${user.last_name}`
-      }))
-
-      // Default filter to current user
-      if (selectedOwners.length === 0) {
-        setSelectedOwners([String(user.id)])
-      }
-    }
-  }, [user])
-
-  useEffect(() => {
-    if (selectedPipeline) {
-      const isPipelineChange = selectedPipeline !== lastPipelineRef.current
-      loadDeals(isPipelineChange)
-      lastPipelineRef.current = selectedPipeline
-    }
-  }, [selectedPipeline, selectedOwners])
-
-  const loadPipelines = async (selectedId?: string) => {
-    setIsLoading(!selectedId)
-    let willLoadDeals = false
-    try {
-      const response = await pipelinesApi.getAll()
-      if (response.success && response.data.length > 0) {
-        setPipelines(response.data)
-
-        const currentId = selectedId || selectedPipeline || (response.data.find(p => p.is_default) || response.data[0]).id
-        setSelectedPipeline(currentId)
-        willLoadDeals = true
-
-        const pipeline = response.data.find(p => p.id === currentId)
-        if (pipeline) {
-          const uiStages: Stage[] = pipeline.stages.map((stage, index) => ({
-            id: stage.id,
-            title: stage.name,
-            color: stageColors[index % stageColors.length],
-          }))
-          setStages(uiStages)
-        }
-      } else {
-        setPipelines([])
-        setStages([])
-      }
-    } catch (error) {
-      console.error('Failed to load pipelines:', error)
-      toast.error('Failed to load pipelines')
-      setPipelines([])
-      setStages([])
-      setSelectedPipeline(null)
-    } finally {
-      // Only turn off loading if we don't have a pipeline to load deals for
-      // If we have one, loadDeals will handle turning off the loader
-      if (!willLoadDeals) {
-        setIsLoading(false)
-      }
-    }
-  }
+  const isLoading = isLoadingPipelines || isLoadingDeals
+  const showSkeleton = useDelayedLoading(isLoading)
 
   const handleAddStage = async () => {
     if (!newStageName.trim() || !selectedPipeline) {
@@ -170,75 +120,24 @@ export function KanbanBoard() {
       return
     }
 
-    try {
-      const nextPosition = stages.length
-      const response = await pipelinesApi.createStage(selectedPipeline, {
+    createStageMutation.mutate({
+      pipelineId: selectedPipeline,
+      data: {
         name: newStageName,
-        position: nextPosition,
+        position: stages.length,
         stage_category: newStageCategory
-      })
-
-      if (response.success) {
-        toast.success("Stage added successfully")
+      }
+    }, {
+      onSuccess: () => {
         setShowAddStageModal(false)
         setNewStageName("")
         setNewStageCategory("Open")
-        loadPipelines(selectedPipeline)
       }
-    } catch (error) {
-      console.error("Failed to add stage:", error)
-      toast.error("Failed to add stage")
-    }
-  }
-
-  const loadCompanies = async () => {
-    try {
-      const response = await companiesApi.getAll()
-      if (response.success) {
-        setAvailableCompanies(response.data)
-      }
-    } catch (error) {
-      console.error('Failed to load companies:', error)
-    }
+    })
   }
 
   const handlePipelineChange = (pipelineId: string) => {
     setSelectedPipeline(pipelineId)
-    const pipeline = pipelines.find(p => p.id === pipelineId)
-    if (pipeline) {
-      const uiStages: Stage[] = pipeline.stages.map((stage, index) => ({
-        id: stage.id,
-        title: stage.name,
-        color: stageColors[index % stageColors.length],
-      }))
-      setStages(uiStages)
-    }
-  }
-
-  const loadDeals = async (showLoading = false) => {
-    if (showLoading) setIsLoading(true)
-    try {
-      if (!selectedPipeline) {
-        setDeals({})
-        return
-      }
-
-      // If owners are selected, pass them as comma-separated string
-      // If no owners selected (all unticked), pass 'all' or empty to show according to user role
-      // But based on user request, by default show own deals.
-      const ownerIdsParam = selectedOwners.length > 0 ? selectedOwners.join(',') : 'all'
-
-      const response = await dealsApi.getAll(selectedPipeline, ownerIdsParam)
-      if (response.success) {
-        setDeals(response.data)
-      }
-    } catch (error) {
-      console.error('Failed to load deals:', error)
-      toast.error('Failed to load deals')
-      setDeals({})
-    } finally {
-      setIsLoading(false)
-    }
   }
 
   const handleDragStart = (deal: Deal, stage: string) => {
@@ -253,10 +152,10 @@ export function KanbanBoard() {
     if (!draggedDeal) return
 
     const { deal, fromStage } = draggedDeal
-    const { hasPermission } = useAuthStore.getState()
-
-    // Ownership check for drag and drop
+    
+    // Permission checks
     const isAdmin = user?.role === 'Admin' || user?.is_super_admin
+    const { hasPermission } = useAuthStore.getState()
     const canMoveAll = hasPermission('manage_all_deals') || hasPermission('edit_all_deals')
     const canMoveOwn = hasPermission('move_own_deals') || hasPermission('edit_deal')
     const currentUserId = user ? String(user.id) : null
@@ -273,60 +172,25 @@ export function KanbanBoard() {
       return
     }
 
-    // Optimistic update
-    setDeals((prevDeals) => {
-      const newDeals = { ...prevDeals }
-      newDeals[fromStage] = newDeals[fromStage].filter((d) => d.id !== deal.id)
-      newDeals[toStage] = [deal, ...(newDeals[toStage] || [])]
-      return newDeals
+    updateDealStageMutation.mutate({ id: deal.id, stageId: toStage }, {
+      onSuccess: () => {
+        toast.success('Deal moved successfully')
+      }
     })
-
     setDraggedDeal(null)
-
-    // Show instant feedback
-    toast.success('Deal moved successfully')
-
-    // Update on backend
-    try {
-      await dealsApi.updateStage(deal.id, toStage)
-    } catch (error) {
-      console.error('Failed to update deal stage:', error)
-      toast.error('Failed to move deal')
-      // Revert on error
-      loadDeals()
-    }
   }
 
   const handleAssign = async (dealId: string, userId: string) => {
-    try {
-      const response = await dealsApi.update(dealId, { owner_id: userId })
-      if (response.success) {
+    updateDealMutation.mutate({ id: dealId, data: { owner_id: userId } }, {
+      onSuccess: () => {
         toast.success('Deal reassigned successfully')
-        loadDeals() // Refresh board to show new owner
-      } else {
-        toast.error('Failed to reassign deal')
       }
-    } catch (error) {
-      console.error('Failed to reassign deal:', error)
-      toast.error('Failed to reassign deal')
-    }
+    })
   }
 
   const handleDeleteDeal = async (deal: Deal) => {
     if (!window.confirm(`Are you sure you want to delete "${deal.title}"?`)) return
-
-    try {
-      const response = await dealsApi.delete(deal.id)
-      if (response.success) {
-        toast.success("Deal deleted successfully")
-        loadDeals() // Refresh the board
-      } else {
-        toast.error(response.message || "Failed to delete deal")
-      }
-    } catch (error) {
-      toast.error("Failed to delete deal")
-      console.error(error)
-    }
+    deleteDealMutation.mutate(deal.id)
   }
 
   const handleAddDeal = async () => {
@@ -335,49 +199,15 @@ export function KanbanBoard() {
       return
     }
 
-    setIsSubmitting(true)
-
-    try {
-      // Create deal via API
-      const response = await dealsApi.create({
-        title: newDealForm.title,
-        company_id: newDealForm.company_id || undefined,
-        contact_id: undefined, // TODO: Add contact selection
-        amount: Number.parseFloat(newDealForm.amount) || 0,
-        pipeline_id: selectedPipeline,
-        stage_id: selectedStageForDeal,
-        expected_close_date: newDealForm.dueDate || undefined,
-      })
-
-      if (response.success && response.data) {
-        // Add to local state
-        const newDeal: Deal = {
-          id: response.data.id,
-          title: response.data.title,
-          company: availableCompanies.find(c => c.id === newDealForm.company_id)?.name || "No company",
-          amount: response.data.amount,
-          owner: newDealForm.owner || "Unassigned",
-          owner_id: user ? String(user.id) : "",
-          avatar: newDealForm.owner
-            ? newDealForm.owner
-              .split(" ")
-              .map((n) => n[0])
-              .join("")
-              .toUpperCase()
-            : "??",
-          dueDate: newDealForm.dueDate || "No date",
-          priority: newDealForm.priority,
-          status: response.data.status || "open",
-        }
-
-        setDeals((prevDeals) => ({
-          ...prevDeals,
-          [selectedStageForDeal]: [newDeal, ...(prevDeals[selectedStageForDeal] || [])],
-        }))
-
-        toast.success("Deal created successfully")
-
-        // Reset form
+    createDealMutation.mutate({
+      title: newDealForm.title,
+      company_id: newDealForm.company_id || undefined,
+      amount: Number.parseFloat(newDealForm.amount) || 0,
+      pipeline_id: selectedPipeline,
+      stage_id: selectedStageForDeal,
+      expected_close_date: newDealForm.dueDate || undefined,
+    }, {
+      onSuccess: () => {
         setNewDealForm({
           title: "",
           company_id: "",
@@ -389,12 +219,7 @@ export function KanbanBoard() {
         setShowAddDealModal(false)
         setSelectedStageForDeal("")
       }
-    } catch (error: any) {
-      console.error("Failed to create deal:", error)
-      toast.error(error?.message || "Failed to create deal")
-    } finally {
-      setIsSubmitting(false)
-    }
+    })
   }
 
   const getTotalValue = () => {
@@ -639,7 +464,6 @@ export function KanbanBoard() {
                 setSelectedDealIndex(allDeals.findIndex(d => d.id === deal.id))
               }}
               onDeleteDeal={handleDeleteDeal}
-              onUpdateDeal={loadDeals}
               onDealClick={(deal) => {
                 setSelectedDeal(deal)
                 const allDeals = Object.values(deals).flat()
@@ -775,8 +599,10 @@ export function KanbanBoard() {
               </button>
               <button
                 onClick={handleAddDeal}
-                className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium"
+                disabled={createDealMutation.isPending}
+                className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium flex items-center justify-center gap-2"
               >
+                {createDealMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
                 Add Deal
               </button>
             </div>
@@ -835,8 +661,10 @@ export function KanbanBoard() {
               </button>
               <button
                 onClick={handleAddStage}
-                className="flex-1 px-4 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-all font-semibold text-sm shadow-md active:scale-95"
+                disabled={createStageMutation.isPending}
+                className="flex-1 px-4 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-all font-semibold text-sm shadow-md active:scale-95 flex items-center justify-center gap-2"
               >
+                {createStageMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
                 Add Stage
               </button>
             </div>

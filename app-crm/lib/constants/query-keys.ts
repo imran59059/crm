@@ -33,5 +33,23 @@ export const queryKeys = {
     list: (filters: any) => [...queryKeys.companies.lists(), { filters }] as const,
     details: () => [...queryKeys.companies.all, 'detail'] as const,
     detail: (id: string) => [...queryKeys.companies.details(), id] as const,
+    industries: () => [...queryKeys.companies.all, 'industries'] as const,
+  },
+  deals: {
+    all: ['deals'] as const,
+    lists: () => [...queryKeys.deals.all, 'list'] as const,
+    list: (filters: any) => [...queryKeys.deals.lists(), { filters }] as const,
+    details: () => [...queryKeys.deals.all, 'detail'] as const,
+    detail: (id: string) => [...queryKeys.deals.details(), id] as const,
+  },
+  pipelines: {
+    all: ['pipelines'] as const,
+  },
+  tasks: {
+    all: ['tasks'] as const,
+    lists: () => [...queryKeys.tasks.all, 'list'] as const,
+    list: (filters: any) => [...queryKeys.tasks.lists(), { filters }] as const,
+    details: () => [...queryKeys.tasks.all, 'detail'] as const,
+    detail: (id: string) => [...queryKeys.tasks.details(), id] as const,
   },
 }

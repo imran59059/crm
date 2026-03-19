@@ -11,6 +11,7 @@ export function useTickets() {
       const response = await ticketsApi.getAll()
       return response.data
     },
+    staleTime: 60 * 1000, // 1 minute
   })
 }
 
@@ -21,6 +22,7 @@ export function useTicket(id: string) {
       const response = await ticketsApi.getById(id)
       return response.data
     },
+    staleTime: 60 * 1000, // 1 minute
     enabled: !!id,
   })
 }
@@ -53,6 +55,9 @@ export function useUpdateTicket() {
     onSuccess: (response, variables) => {
       if (response.success) {
         queryClient.invalidateQueries({ queryKey: queryKeys.tickets.all })
+        queryClient.invalidateQueries({ queryKey: queryKeys.tickets.detail(variables.id) })
+        // Also invalidate activities
+        queryClient.invalidateQueries({ queryKey: [...queryKeys.tickets.detail(variables.id), 'activities'] })
         toast.success("Ticket updated successfully")
       } else {
         toast.error("Failed to update ticket")
@@ -61,5 +66,16 @@ export function useUpdateTicket() {
     onError: (error: any) => {
       toast.error(error.message || "An error occurred while updating the ticket")
     },
+  })
+}
+
+export function useTicketActivities(ticketId: string) {
+  return useQuery({
+    queryKey: [...queryKeys.tickets.detail(ticketId), 'activities'],
+    queryFn: async () => {
+      const response = await ticketsApi.getActivities(ticketId)
+      return response.data || []
+    },
+    enabled: !!ticketId,
   })
 }

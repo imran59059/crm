@@ -5,7 +5,11 @@ import type { Ticket } from "@/lib/types/tickets"
 import { Badge } from "@/components/ui/badge"
 import { Loader2, TicketIcon } from "lucide-react"
 
-export function TicketsTable() {
+interface TicketsTableProps {
+    onSelect: (ticketId: string) => void
+}
+
+export function TicketsTable({ onSelect }: TicketsTableProps) {
     const { data: tickets = [], isLoading, error } = useTickets()
 
     const getStatusColor = (status: string) => {
@@ -62,9 +66,13 @@ export function TicketsTable() {
                             <th className="px-6 py-4">Date Open</th>
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-slate-100 uppercase text-[12px] bg-slate-50">
                         {tickets.map((ticket) => (
-                            <tr key={ticket.id} className="hover:bg-slate-50/50 transition-colors">
+                            <tr 
+                                key={ticket.id} 
+                                className="hover:bg-slate-100 transition-colors cursor-pointer group"
+                                onClick={() => onSelect(ticket.id)}
+                            >
                                 <td className="px-6 py-4 font-medium text-slate-900">
                                     {ticket.ticket_number || 'N/A'}
                                 </td>

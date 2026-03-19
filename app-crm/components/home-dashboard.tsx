@@ -4,44 +4,22 @@ import { useState, useEffect } from "react"
 import { ChevronLeft, ChevronRight, X, Loader2, Calendar, CheckCircle2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { tasksApi, type Task } from "@/lib/api/tasks"
-import { contactsApi } from "@/lib/api/contacts"
+import { useTasks, useUpdateTask } from "@/hooks/queries/use-tasks"
+import { useContactStats } from "@/hooks/queries/use-contacts"
 import { cn } from "@/lib/utils"
 
 export function HomeDashboard() {
   const [removedWidgets, setRemovedWidgets] = useState<string[]>([])
   const [currentMonth, setCurrentMonth] = useState(new Date(2025, 10)) // November 2025
-  const [tasks, setTasks] = useState<Task[]>([])
-  const [isLoadingTasks, setIsLoadingTasks] = useState(true)
-  const [contactStats, setContactStats] = useState({ total: 0, new: 0 })
+  
+  const { data: tasks = [], isLoading: isLoadingTasks } = useTasks({ status: 'pending', limit: 5 })
+  const { data: contactStatsData } = useContactStats()
+  const contactStats = contactStatsData || { total_contacts: 0, new_contacts: 0 }
+  
+  const updateTaskMutation = useUpdateTask()
 
-  useEffect(() => {
-    fetchTasks()
-    fetchContactStats()
-  }, [])
-
-  const fetchTasks = async () => {
-    try {
-      setIsLoadingTasks(true)
-      const response = await tasksApi.getTasks({ status: 'pending', limit: 5 }) as any
-      setTasks(response.data)
-    } catch (error) {
-      console.error("Failed to fetch dashboard tasks:", error)
-    } finally {
-      setIsLoadingTasks(false)
-    }
-  }
-
-  const fetchContactStats = async () => {
-    try {
-      const response = await contactsApi.getStats() as any
-      setContactStats({
-        total: response.data.total_contacts,
-        new: response.data.new_contacts
-      })
-    } catch (error) {
-      console.error("Failed to fetch contact stats:", error)
-    }
+  const handleMarkDone = (id: string) => {
+    updateTaskMutation.mutate({ id, data: { completed: true } })
   }
 
   const toggleWidget = (widgetId: string) => {
@@ -186,7 +164,12 @@ export function HomeDashboard() {
                           </div>
                         </div>
                         <div className="ml-4 flex items-center">
-                          <button className="text-xs border px-2 py-1 rounded hover:bg-gray-100 text-gray-600 font-medium">
+                          <button 
+                            onClick={() => handleMarkDone(task.id)}
+                            disabled={updateTaskMutation.isPending}
+                            className="text-xs border px-2 py-1 rounded hover:bg-gray-100 text-gray-600 font-medium flex items-center gap-1"
+                          >
+                            {updateTaskMutation.isPending && <Loader2 className="w-3 h-3 animate-spin" />}
                             Mark Done
                           </button>
                         </div>
@@ -220,7 +203,7 @@ export function HomeDashboard() {
 
             <div className="space-y-8">
               <div>
-                <p className="text-4xl font-bold text-gray-900">{contactStats.total}</p>
+                <p className="text-4xl font-bold text-gray-900">{contactStats.total_contacts}</p>
                 <p className="text-gray-600 mt-1">Total contacts</p>
                 <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center mt-4 text-blue-600">
                   👥
@@ -228,7 +211,7 @@ export function HomeDashboard() {
               </div>
 
               <div>
-                <p className="text-3xl font-bold text-gray-900">{contactStats.new}</p>
+                <p className="text-3xl font-bold text-gray-900">{contactStats.new_contacts}</p>
                 <p className="text-gray-600 mt-1">New contacts over the last 30 days</p>
                 <div className="w-12 h-12 rounded-full bg-teal-100 flex items-center justify-center mt-4 text-teal-600">
                   👥

@@ -200,6 +200,16 @@ const createTicketSchema = Joi.object({
   product_id: Joi.string().uuid().optional(),
 });
 
+// Website Ticket (Public)
+const createPublicTicketSchema = Joi.object({
+  name: Joi.string().min(2).max(255).required(),
+  email: Joi.string().email().required(),
+  subject: Joi.string().min(2).max(255).required(),
+  description: Joi.string().allow('').optional(),
+  category: Joi.string().max(100).optional(),
+  priority: Joi.string().valid('low', 'medium', 'high', 'urgent').optional(),
+});
+
 // STEP 18: Custom Permission
 const customPermissionSchema = Joi.object({
   permission_id: Joi.string().uuid().required(),
@@ -227,5 +237,6 @@ module.exports = {
   logActivitySchema,
   updateDealStageSchema,
   createTicketSchema,
+  createPublicTicketSchema,
   customPermissionSchema,
 };

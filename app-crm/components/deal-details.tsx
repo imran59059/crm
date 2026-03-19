@@ -1,7 +1,9 @@
 "use client"
 
-import type { Deal } from "./kanban-board"
+import type { Deal } from "@/lib/api/deals"
+import { useDeal } from "@/hooks/queries/use-deals"
 import { useState } from "react"
+import { Loader2 } from "lucide-react"
 import {
   ChevronLeft,
   ChevronRight,
@@ -51,7 +53,7 @@ interface HistoryEvent {
 }
 
 export function DealDetails({
-  deal,
+  deal: initialDeal,
   dealIndex,
   totalDeals,
   allDeals,
@@ -60,6 +62,9 @@ export function DealDetails({
   onNavigateNext,
   onDealChange,
 }: DealDetailsProps) {
+  const { data: fetchedDeal, isLoading } = useDeal(initialDeal?.id || "")
+  const deal = fetchedDeal || initialDeal
+
   const [activeTab, setActiveTab] = useState("overview")
   const [expandedSections, setExpandedSections] = useState({
     information: true,
@@ -79,7 +84,11 @@ export function DealDetails({
     { id: "2", title: "Send email", type: "email", date: "17/09/2022", status: "pending" },
   ])
   const [showAddTask, setShowAddTask] = useState(false)
-  const [newTask, setNewTask] = useState({ title: "", type: "todo" as const, date: "" })
+  const [newTask, setNewTask] = useState<{ title: string; type: Task["type"]; date: string }>({
+    title: "",
+    type: "todo",
+    date: ""
+  })
 
   if (!deal) return null
 
@@ -151,13 +160,13 @@ export function DealDetails({
             <button onClick={onClose} className="p-1 hover:bg-accent rounded transition-colors">
               <ChevronLeft size={20} className="text-foreground" />
             </button>
-            <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3">
               <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-400 to-cyan-400 flex items-center justify-center text-xs font-bold text-white">
-                $
+                {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : "$"}
               </div>
               <div>
                 <h1 className="text-xl font-bold text-foreground">{deal.title}</h1>
-                <p className="text-sm text-muted-foreground">Last activity: 3 days ago</p>
+                <p className="text-sm text-muted-foreground">Last activity: {deal.updated_at ? new Date(deal.updated_at).toLocaleDateString() : "3 days ago"}</p>
               </div>
             </div>
           </div>
@@ -237,11 +246,12 @@ export function DealDetails({
                       </div>
                       <div>
                         <p className="text-xs text-muted-foreground font-medium mb-1">Pipeline</p>
-                        <p className="text-foreground">Sales pipeline</p>
+                        <p className="text-foreground">{deal.pipeline_name || "Sales pipeline"}</p>
                       </div>
-                      <button className="text-primary text-sm font-medium hover:underline">
-                        Display all attributes
-                      </button>
+                      <div>
+                        <p className="text-xs text-muted-foreground font-medium mb-1">Stage</p>
+                        <p className="text-foreground">{deal.stageName || "Initial Stage"}</p>
+                      </div>
                     </div>
                   )}
                 </div>

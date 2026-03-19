@@ -11,6 +11,7 @@ export function useStatuses() {
       const response = await statusApi.getStatuses()
       return response.data
     },
+    staleTime: 5 * 60 * 1000, // 5 minutes    
   })
 }
 
