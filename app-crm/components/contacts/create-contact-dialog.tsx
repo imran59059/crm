@@ -7,20 +7,11 @@ import { toast } from "sonner"
 import { Loader2, X } from "lucide-react"
 import { createContactSchema, type CreateContactFormData } from "@/lib/validations/contacts"
 import { useCreateContact } from "@/hooks/queries/use-contacts"
-import { useCompanies } from "@/hooks/queries/use-companies"
 import type { ContactList } from "@/lib/types/contacts"
-import type { Company } from "@/lib/types/companies"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Checkbox } from "@/components/ui/checkbox"
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select"
 import {
     Dialog,
     DialogContent,
@@ -35,17 +26,20 @@ interface CreateContactDialogProps {
     onSuccess: () => void
     selectedListId?: string
     availableLists: ContactList[]
+    currentCompanyId?: string
+    currentCompanyName?: string
 }
 
 export function CreateContactDialog({
     open,
     onClose,
     selectedListId,
-    availableLists
+    availableLists,
+    currentCompanyId,
+    currentCompanyName
 }: Omit<CreateContactDialogProps, 'onSuccess'>) {
-    const { data: companies = [], isLoading: isLoadingCompanies } = useCompanies()
     const createContactMutation = useCreateContact()
-
+    console.log({currentCompanyId})
     const {
         register,
         handleSubmit,
@@ -59,7 +53,7 @@ export function CreateContactDialog({
         defaultValues: {
             is_vip: false,
             list_ids: selectedListId ? [selectedListId] : [],
-            company_id: '',
+            company_id: currentCompanyId || undefined,
         },
     })
 
@@ -199,33 +193,15 @@ export function CreateContactDialog({
                         {/* Company Select */}
                         <div className="space-y-2">
                             <Label htmlFor="company_id">Company</Label>
-                            <Controller
-                                name="company_id"
-                                control={control}
-                                render={({ field }) => (
-                                    <Select
-                                        value={field.value || "none"}
-                                        onValueChange={(value) => field.onChange(value === "none" ? "" : value)}
-                                        disabled={createContactMutation.isPending || isLoadingCompanies}
-                                    >
-                                        <SelectTrigger id="company_id">
-                                            <SelectValue placeholder={isLoadingCompanies ? "Loading..." : "Select company"} />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="none">None</SelectItem>
-                                            {companies.map((company) => (
-                                                <SelectItem key={company.id} value={company.id}>
-                                                    {company.name}
-                                                </SelectItem>
-                                            ))}
-                                            {companies.length === 0 && !isLoadingCompanies && (
-                                                <div className="px-2 py-1.5 text-sm text-muted-foreground">
-                                                    No companies available
-                                                </div>
-                                            )}
-                                        </SelectContent>
-                                    </Select>
-                                )}
+                            <Input
+                                type="hidden"
+                                {...register("company_id")}
+                            />
+                            <Input
+                                type="text"
+                                value={currentCompanyName}
+                                disabled={createContactMutation.isPending}
+                                className="w-full bg-muted cursor-not-allowed text-foreground"
                             />
                             {errors.company_id && (
                                 <p className="text-sm text-destructive">{errors.company_id.message}</p>

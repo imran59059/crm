@@ -79,3 +79,22 @@ export function useTicketActivities(ticketId: string) {
     enabled: !!ticketId,
   })
 }
+
+export function useDeleteTicket() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (id: string) => ticketsApi.delete(id),
+    onSuccess: (response) => {
+      if (response.success) {
+        queryClient.invalidateQueries({ queryKey: queryKeys.tickets.lists() })
+        toast.success("Ticket deleted successfully")
+      } else {
+        toast.error(response.message || "Failed to delete ticket")
+      }
+    },
+    onError: (error: any) => {
+      toast.error(error.message || "An error occurred while deleting the ticket")
+    },
+  })
+}

@@ -1,10 +1,14 @@
 "use client"
 
 import { useState } from "react"
-import { X, ArrowLeft, ArrowRight, Mail, Phone, MapPin, Globe, Users, TrendingUp, Edit2, Plus, Loader2 } from "lucide-react"
+import { X, ArrowLeft, ArrowRight, Mail, Phone, MapPin, Globe, Users, TrendingUp, Edit2, Plus, Loader2, Building2, DollarSign } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useCompany } from "@/hooks/queries/use-companies"
+import { useContacts, useContactLists } from "@/hooks/queries/use-contacts"
+import { CreateContactDialog } from "./contacts/create-contact-dialog"
 import type { Company } from "@/lib/types/companies"
+import type { Contact } from "@/lib/types/contacts"
+import { SkeletonLoader } from "@/components/shared/skeleton-loader"
 
 interface CompanyDetailsProps {
     company: Company | null
@@ -12,13 +16,31 @@ interface CompanyDetailsProps {
     companies: Company[]
     currentIndex: number
     onNavigate: (index: number) => void
+    isEmbedded?: boolean
 }
 
-export function CompanyDetails({ company: initialCompany, onClose, companies, currentIndex, onNavigate }: CompanyDetailsProps) {
+export function CompanyDetails({ 
+    company: initialCompany, 
+    onClose, 
+    companies, 
+    currentIndex, 
+    onNavigate,
+    isEmbedded = false 
+}: CompanyDetailsProps) {
     const { data: fetchedCompany } = useCompany(initialCompany?.id || "")
     const company = fetchedCompany || initialCompany
     
+    // Fetch contacts for this company
+    const { data: contactsResponse, isLoading: isLoadingContacts } = useContacts({ 
+        company_id: company?.id 
+    })
+    const contacts = contactsResponse || []
+
+    const { data: contactListsResponse } = useContactLists()
+    const contactLists = contactListsResponse || []
+    
     const [activeTab, setActiveTab] = useState("overview")
+    const [isCreateContactOpen, setIsCreateContactOpen] = useState(false)
 
     if (!company) return null
 
@@ -34,143 +56,128 @@ export function CompanyDetails({ company: initialCompany, onClose, companies, cu
     }
   }
 
-  return (
-    <div className="fixed inset-0 z-50 bg-black/40 flex items-end md:items-stretch justify-end animate-in fade-in duration-300 backdrop-blur-[2px]">
-      <div className="w-full md:ml-auto md:max-w-3xl lg:max-w-4xl bg-background flex flex-col h-[90vh] md:h-full overflow-hidden rounded-t-[2.5rem] md:rounded-none animate-in slide-in-from-bottom md:slide-in-from-right duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] shadow-2xl relative">
-        {/* Header */}
-        <div className="border-b border-border p-4 flex items-center justify-between bg-muted/30">
-          <div className="flex items-center gap-3 flex-1">
-            <button onClick={onClose} className="text-muted-foreground hover:text-foreground p-1 transition-colors">
-              <ArrowLeft size={20} />
-            </button>
-            <div className="flex-1">
-              <h2 className="text-lg font-semibold text-foreground">{company.name}</h2>
-              <p className="text-xs text-muted-foreground">{company.industry}</p>
+  console.log({company})
+
+  const content = (
+    <div className="flex flex-col h-full bg-background">
+        {/* Navigation - Only show if not embedded (fallback) or if needed within drawer */}
+        {!isEmbedded && (
+            <div className="border-b border-border p-4 flex items-center justify-between bg-muted/30">
+                <div className="flex items-center gap-3 flex-1">
+                    <button onClick={onClose} className="text-muted-foreground hover:text-foreground p-1 transition-colors">
+                        <ArrowLeft size={20} />
+                    </button>
+                    <div className="flex-1">
+                        <h2 className="text-lg font-semibold text-foreground">{company.name}</h2>
+                        <p className="text-xs text-muted-foreground">{company.industry}</p>
+                    </div>
+                </div>
+                <div className="flex items-center gap-2">
+                    <button
+                        onClick={handlePrevious}
+                        disabled={currentIndex === 0}
+                        className="p-1 hover:bg-muted rounded disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    >
+                        <ArrowLeft size={18} />
+                    </button>
+                    <button
+                        onClick={handleNext}
+                        disabled={currentIndex === companies.length - 1}
+                        className="p-1 hover:bg-muted rounded disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    >
+                        <ArrowRight size={18} />
+                    </button>
+                    <button onClick={onClose} className="p-1 hover:bg-muted rounded transition-colors">
+                        <X size={20} />
+                    </button>
+                </div>
             </div>
-            <div className="text-xs text-muted-foreground">
-              {currentIndex + 1} of {companies.length}
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={handlePrevious}
-              disabled={currentIndex === 0}
-              className="p-1 hover:bg-muted rounded disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            >
-              <ArrowLeft size={18} />
-            </button>
-            <button
-              onClick={handleNext}
-              disabled={currentIndex === companies.length - 1}
-              className="p-1 hover:bg-muted rounded disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            >
-              <ArrowRight size={18} />
-            </button>
-            <button onClick={onClose} className="p-1 hover:bg-muted rounded transition-colors">
-              <X size={20} />
-            </button>
-          </div>
-        </div>
+        )}
 
         {/* Tabs */}
         <div className="border-b border-border flex gap-6 px-6 bg-background">
-          <button
-            onClick={() => setActiveTab("overview")}
-            className={cn(
-              "py-3 text-sm font-medium border-b-2 transition-colors",
-              activeTab === "overview"
-                ? "text-blue-600 border-blue-600"
-                : "text-muted-foreground border-transparent hover:text-foreground",
-            )}
-          >
-            Overview
-          </button>
-          <button
-            onClick={() => setActiveTab("contacts")}
-            className={cn(
-              "py-3 text-sm font-medium border-b-2 transition-colors",
-              activeTab === "contacts"
-                ? "text-blue-600 border-blue-600"
-                : "text-muted-foreground border-transparent hover:text-foreground",
-            )}
-          >
-            Contacts
-          </button>
-          <button
-            onClick={() => setActiveTab("deals")}
-            className={cn(
-              "py-3 text-sm font-medium border-b-2 transition-colors",
-              activeTab === "deals"
-                ? "text-blue-600 border-blue-600"
-                : "text-muted-foreground border-transparent hover:text-foreground",
-            )}
-          >
-            Deals
-          </button>
+          {[
+            { id: "overview", label: "Overview", icon: Building2 },
+            { id: "contacts", label: "Contacts", icon: Users },
+            { id: "deals", label: "Deals", icon: TrendingUp }
+          ].map((tab) => (
+            <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={cn(
+                "py-4 text-sm font-semibold border-b-2 transition-all flex items-center gap-2",
+                activeTab === tab.id
+                    ? "text-blue-600 border-blue-600"
+                    : "text-muted-foreground border-transparent hover:text-foreground",
+                )}
+            >
+                <tab.icon className="h-4 w-4" />
+                {tab.label}
+            </button>
+          ))}
         </div>
 
         {/* Content */}
-        <div className="flex-1 overflow-auto">
+        <div className="flex-1 overflow-auto bg-slate-50/50 dark:bg-slate-900/50">
           {activeTab === "overview" && (
             <div className="p-6 space-y-6">
               {/* Company Information */}
-              <div className="bg-muted/50 rounded-lg p-6">
-                <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-lg font-semibold text-foreground">Company Information</h3>
+              <div className="bg-background border border-border rounded-2xl p-6 shadow-sm">
+                <div className="flex items-center justify-between mb-6">
+                  <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">Information</h3>
                 </div>
-                <div className="grid grid-cols-2 gap-6">
-                  <div>
-                    <p className="text-xs text-muted-foreground uppercase tracking-wide">Company Name</p>
-                    <p className="text-sm font-medium text-foreground mt-1">{company.name}</p>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-bold text-muted-foreground uppercase opacity-60">Company Name</p>
+                    <p className="text-sm font-semibold text-foreground">{company.name}</p>
                   </div>
-                  <div>
-                    <p className="text-xs text-muted-foreground uppercase tracking-wide">Industry</p>
-                    <p className="text-sm font-medium text-foreground mt-1">{company.industry}</p>
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-bold text-muted-foreground uppercase opacity-60">Industry</p>
+                    <p className="text-sm font-semibold text-foreground">{company.industry || "—"}</p>
                   </div>
-                  <div>
-                    <p className="text-xs text-muted-foreground uppercase tracking-wide">Website</p>
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-bold text-muted-foreground uppercase opacity-60">Website</p>
                     <a
-                      href={`https://${company.website}`}
+                      href={company.website?.startsWith('http') ? company.website : `https://${company.website}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-sm font-medium text-blue-600 hover:underline mt-1 flex items-center gap-2"
+                      className="text-sm font-semibold text-blue-600 hover:underline flex items-center gap-2"
                     >
-                      <Globe size={14} />
-                      {company.website}
+                      <Globe size={14} className="text-blue-500" />
+                      {company.website || "—"}
                     </a>
                   </div>
-                  <div>
-                    <p className="text-xs text-muted-foreground uppercase tracking-wide">Revenue</p>
-                    <p className="text-sm font-medium text-foreground mt-1 flex items-center gap-2">
-                      <TrendingUp size={14} className="text-green-600" />
-                      {company.revenue}
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-bold text-muted-foreground uppercase opacity-60">Revenue</p>
+                    <p className="text-sm font-semibold text-foreground flex items-center gap-2">
+                      <DollarSign size={14} className="text-emerald-500" />
+                      {company.revenue || "—"}
                     </p>
                   </div>
-                  <div>
-                    <p className="text-xs text-muted-foreground uppercase tracking-wide">Employees</p>
-                    <p className="text-sm font-medium text-foreground mt-1 flex items-center gap-2">
-                      <Users size={14} />
-                      {company.employees}
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-bold text-muted-foreground uppercase opacity-60">Employees</p>
+                    <p className="text-sm font-semibold text-foreground flex items-center gap-2">
+                      <Users size={14} className="text-indigo-500" />
+                      {company.employees || "—"}
                     </p>
                   </div>
-                  <div>
-                    <p className="text-xs text-muted-foreground uppercase tracking-wide">Location</p>
-                    <p className="text-sm font-medium text-foreground mt-1 flex items-center gap-2">
-                      <MapPin size={14} />
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-bold text-muted-foreground uppercase opacity-60">Location</p>
+                    <p className="text-sm font-semibold text-foreground flex items-center gap-2">
+                      <MapPin size={14} className="text-rose-500" />
                       {[company.city, company.country].filter(Boolean).join(", ") || "—"}
                     </p>
                   </div>
                 </div>
               </div>
 
-
               {/* Quick Actions */}
               <div className="flex gap-3">
-                <button className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
+                <button className="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-blue-600 text-white rounded-xl font-bold text-sm hover:bg-blue-700 transition-all shadow-md shadow-blue-500/20 active:scale-95">
                   <Mail size={16} />
                   Send Email
                 </button>
-                <button className="flex items-center gap-2 px-4 py-2 border border-border rounded-lg hover:bg-muted transition-colors text-foreground">
+                <button className="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-background border border-border rounded-xl font-bold text-sm hover:bg-muted transition-all active:scale-95">
                   <Phone size={16} />
                   Call
                 </button>
@@ -180,45 +187,96 @@ export function CompanyDetails({ company: initialCompany, onClose, companies, cu
 
           {activeTab === "contacts" && (
             <div className="p-6">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-semibold text-foreground">Associated Contacts</h3>
-                <button className="text-blue-600 hover:text-blue-700 flex items-center gap-1">
-                  <Plus size={16} />
-                  Add
+              <div className="flex items-center justify-between mb-6">
+                <div>
+                  <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">Associated Contacts</h3>
+                  <p className="text-xs text-muted-foreground mt-1">{contacts.length} contacts found</p>
+                </div>
+                <button 
+                  onClick={() => setIsCreateContactOpen(true)}
+                  className="h-9 w-9 rounded-xl bg-blue-600/10 flex items-center justify-center text-blue-600 hover:bg-blue-600 hover:text-white transition-all shadow-sm active:scale-95"
+                >
+                  <Plus size={18} />
                 </button>
               </div>
-              <div className="space-y-3">
-                <div className="bg-blue-50 rounded-lg p-4 flex items-center justify-between">
-                  <div>
-                    <p className="font-medium text-foreground">John Smith</p>
-                    <p className="text-sm text-muted-foreground">john@company.com</p>
-                  </div>
-                  <div className="flex gap-2">
-                    <button className="p-2 hover:bg-blue-100 rounded transition-colors">
-                      <Phone size={16} className="text-blue-600" />
-                    </button>
-                    <button className="p-2 hover:bg-blue-100 rounded transition-colors">
-                      <Mail size={16} className="text-blue-600" />
-                    </button>
-                  </div>
+
+              {isLoadingContacts ? (
+                <div className="space-y-4">
+                  {[1, 2, 3].map((i) => (
+                    <div key={i} className="h-20 bg-muted/50 rounded-xl animate-pulse" />
+                  ))}
                 </div>
-              </div>
+              ) : contacts.length > 0 ? (
+                <div className="space-y-3">
+                  {contacts.map((contact: Contact) => (
+                    <div key={contact.id} className="bg-background border border-border rounded-xl p-4 flex items-center justify-between shadow-sm hover:border-blue-500/30 transition-colors group">
+                      <div className="flex items-center gap-3">
+                        <div className="h-10 w-10 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white font-bold text-xs shadow-md">
+                          {contact.first_name[0]}{contact.last_name[0]}
+                        </div>
+                        <div>
+                          <p className="font-bold text-sm text-foreground">{contact.first_name} {contact.last_name}</p>
+                          <p className="text-[10px] text-muted-foreground font-medium uppercase tracking-tight">{contact.position || "Contact"}</p>
+                        </div>
+                      </div>
+                      <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                        {contact.phone && (
+                          <a href={`tel:${contact.phone}`} className="p-2 hover:bg-blue-50 text-blue-600 rounded-lg transition-colors">
+                            <Phone size={16} />
+                          </a>
+                        )}
+                        <a href={`mailto:${contact.email}`} className="p-2 hover:bg-blue-50 text-blue-600 rounded-lg transition-colors">
+                          <Mail size={16} />
+                        </a>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-12 bg-muted/20 rounded-2xl border border-dashed border-border">
+                  <Users className="h-10 w-10 text-muted-foreground/20 mx-auto mb-3" />
+                  <p className="text-sm font-semibold text-muted-foreground">No contacts associated with this company</p>
+                  <button 
+                    onClick={() => setIsCreateContactOpen(true)}
+                    className="mt-3 text-xs font-bold text-blue-600 hover:underline"
+                  >
+                    Add your first contact
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
           {activeTab === "deals" && (
-            <div className="p-6">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-semibold text-foreground">Associated Deals</h3>
-                <span className="text-sm text-muted-foreground">0 deals</span>
-              </div>
-              <div className="space-y-3">
-                  <p className="text-muted-foreground">No deals associated with this company</p>
-              </div>
+            <div className="p-6 text-center py-20 bg-background/50 border border-dashed border-border m-6 rounded-2xl">
+              <TrendingUp className="h-10 w-10 text-muted-foreground/20 mx-auto mb-4" />
+              <p className="text-sm font-bold text-muted-foreground">No deals associated yet</p>
+              <button className="mt-4 text-xs font-bold text-blue-600 hover:underline px-4 py-2">Create First Deal</button>
             </div>
           )}
         </div>
+
+        <CreateContactDialog 
+          open={isCreateContactOpen}
+          onClose={() => setIsCreateContactOpen(false)}
+          availableLists={contactLists}
+          selectedListId={undefined}
+          currentCompanyId={company.id} 
+          currentCompanyName={company.name} 
+        />
+    </div>
+  )
+
+  if (isEmbedded) {
+    return content
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/40 flex items-end md:items-stretch justify-end animate-in fade-in duration-300 backdrop-blur-[2px]">
+      <div className="w-full md:ml-auto md:max-w-3xl lg:max-w-4xl bg-background flex flex-col h-[90vh] md:h-full overflow-hidden rounded-t-[2.5rem] md:rounded-none animate-in slide-in-from-bottom md:slide-in-from-right duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] shadow-2xl relative">
+        {content}
       </div>
     </div>
   )
 }
+

@@ -13,9 +13,10 @@ interface ContactDetailsProps {
   allContacts: Contact[]
   currentIndex: number
   onNavigate: (index: number) => void
+  isEmbedded?: boolean
 }
 
-export function ContactDetails({ contact: initialContact, onClose, allContacts, currentIndex, onNavigate }: ContactDetailsProps) {
+export function ContactDetails({ contact: initialContact, onClose, allContacts, currentIndex, onNavigate, isEmbedded }: ContactDetailsProps) {
   const { data: fetchedContact, isLoading } = useContact(initialContact?.id || "")
   const contact = fetchedContact || initialContact
   
@@ -50,69 +51,8 @@ export function ContactDetails({ contact: initialContact, onClose, allContacts, 
     return `${contact.first_name || ""} ${contact.last_name || ""}`.trim()
   }
 
-  return (
-    <div className="fixed inset-0 z-50 bg-black/40 flex items-end md:items-stretch justify-end animate-in fade-in duration-300 backdrop-blur-[2px]">
-      <div className="w-full md:ml-auto md:max-w-4xl lg:max-w-5xl bg-background flex flex-col h-[90vh] md:h-full overflow-hidden rounded-t-[2.5rem] md:rounded-none animate-in slide-in-from-bottom md:slide-in-from-right duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] shadow-2xl relative">
-        {/* Header */}
-        <div className="border-b border-border p-4 md:p-6 flex items-center justify-between flex-shrink-0">
-          <div className="flex items-center gap-2 md:gap-3 flex-1 min-w-0">
-            <button
-              onClick={onClose}
-              className="p-2 hover:bg-muted rounded-lg transition-colors flex-shrink-0"
-              title="Close"
-            >
-              <X size={20} />
-            </button>
-            <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-cyan-500 rounded-full flex items-center justify-center text-white font-semibold flex-shrink-0">
-              {getContactInitials()}
-            </div>
-            <div className="flex-1 min-w-0">
-              <h1 className="text-base md:text-xl font-bold text-foreground truncate">{getContactFullName()}</h1>
-              <p className="text-xs md:text-sm text-muted-foreground truncate hidden sm:block">{contact.position || "No position"}</p>
-            </div>
-          </div>
-
-          {/* Navigation - Hidden on Mobile */}
-          <div className="hidden md:flex items-center gap-2 flex-shrink-0">
-            <span className="text-sm text-muted-foreground">
-              {currentIndex + 1} of {allContacts.length}
-            </span>
-            <button
-              onClick={handlePrevContact}
-              disabled={currentIndex === 0}
-              className="p-2 hover:bg-muted rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <ArrowLeft size={18} />
-            </button>
-            <button
-              onClick={handleNextContact}
-              disabled={currentIndex === allContacts.length - 1}
-              className="p-2 hover:bg-muted rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <ArrowRight size={18} />
-            </button>
-          </div>
-
-          {/* Action Buttons - Hidden on Mobile */}
-          <div className="hidden md:flex gap-2 ml-4 flex-shrink-0">
-            <button className="p-2 hover:bg-muted rounded-lg transition-colors" title="Note">
-              <MessageSquare size={20} />
-            </button>
-            <button className="p-2 hover:bg-muted rounded-lg transition-colors" title="Email">
-              <Mail size={20} />
-            </button>
-            <button className="p-2 hover:bg-muted rounded-lg transition-colors" title="Call">
-              <Phone size={20} />
-            </button>
-            <button className="p-2 hover:bg-muted rounded-lg transition-colors" title="Task">
-              <CheckCircle2 size={20} />
-            </button>
-            <button className="p-2 hover:bg-muted rounded-lg transition-colors" title="More">
-              <span className="text-2xl">⋯</span>
-            </button>
-          </div>
-        </div>
-
+  const bodyContent = (
+    <>
         {/* Tabs */}
         <div className="border-b border-border px-4 md:px-6 flex gap-4 md:gap-6 flex-shrink-0 overflow-x-auto">
           {["Overview", "History", "Lists"].map((tab) => (
@@ -266,7 +206,82 @@ export function ContactDetails({ contact: initialContact, onClose, allContacts, 
             </div>
           )}
         </div>
+    </>
+  )
+
+  if (isEmbedded) {
+    return (
+        <div className="flex flex-col h-full overflow-hidden">
+            {bodyContent}
+        </div>
+    )
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/40 flex items-end md:items-stretch justify-end animate-in fade-in duration-300 backdrop-blur-[2px]">
+      <div className="w-full md:ml-auto md:max-w-4xl lg:max-w-5xl bg-background flex flex-col h-[90vh] md:h-full overflow-hidden rounded-t-[2.5rem] md:rounded-none animate-in slide-in-from-bottom md:slide-in-from-right duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] shadow-2xl relative">
+        {/* Header */}
+        <div className="border-b border-border p-4 md:p-6 flex items-center justify-between flex-shrink-0">
+          <div className="flex items-center gap-2 md:gap-3 flex-1 min-w-0">
+            <button
+              onClick={onClose}
+              className="p-2 hover:bg-muted rounded-lg transition-colors flex-shrink-0"
+              title="Close"
+            >
+              <X size={20} />
+            </button>
+            <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-cyan-500 rounded-full flex items-center justify-center text-white font-semibold flex-shrink-0">
+              {getContactInitials()}
+            </div>
+            <div className="flex-1 min-w-0">
+              <h1 className="text-base md:text-xl font-bold text-foreground truncate">{getContactFullName()}</h1>
+              <p className="text-xs md:text-sm text-muted-foreground truncate hidden sm:block">{contact.position || "No position"}</p>
+            </div>
+          </div>
+
+          {/* Navigation - Hidden on Mobile */}
+          <div className="hidden md:flex items-center gap-2 flex-shrink-0">
+            <span className="text-sm text-muted-foreground">
+              {currentIndex + 1} of {allContacts.length}
+            </span>
+            <button
+              onClick={handlePrevContact}
+              disabled={currentIndex === 0}
+              className="p-2 hover:bg-muted rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <ArrowLeft size={18} />
+            </button>
+            <button
+              onClick={handleNextContact}
+              disabled={currentIndex === allContacts.length - 1}
+              className="p-2 hover:bg-muted rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <ArrowRight size={18} />
+            </button>
+          </div>
+
+          {/* Action Buttons - Hidden on Mobile */}
+          <div className="hidden md:flex gap-2 ml-4 flex-shrink-0">
+            <button className="p-2 hover:bg-muted rounded-lg transition-colors" title="Note">
+              <MessageSquare size={20} />
+            </button>
+            <button className="p-2 hover:bg-muted rounded-lg transition-colors" title="Email">
+              <Mail size={20} />
+            </button>
+            <button className="p-2 hover:bg-muted rounded-lg transition-colors" title="Call">
+              <Phone size={20} />
+            </button>
+            <button className="p-2 hover:bg-muted rounded-lg transition-colors" title="Task">
+              <CheckCircle2 size={20} />
+            </button>
+            <button className="p-2 hover:bg-muted rounded-lg transition-colors" title="More">
+              <span className="text-2xl">⋯</span>
+            </button>
+          </div>
+        </div>
+        {bodyContent}
       </div>
     </div>
   )
 }
+

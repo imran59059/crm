@@ -67,17 +67,17 @@ export function AddNoteModal({ isOpen, onClose, leadId, onSuccess }: AddNoteModa
                         </div>
                     </DialogHeader>
 
-                    <div className="p-6 space-y-4 bg-white">
-                        <div className="bg-amber-50 border border-amber-100 rounded-xl p-3 flex gap-3">
-                            <Info className="h-5 w-5 text-amber-600 flex-shrink-0" />
-                            <p className="text-[11px] text-amber-800 leading-relaxed font-medium">
+                    <div className="p-6 space-y-4 bg-card">
+                        <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-3 flex gap-3">
+                            <Info className="h-5 w-5 text-amber-500 flex-shrink-0" />
+                            <p className="text-[11px] text-amber-600 dark:text-amber-400 leading-relaxed font-medium">
                                 Notes are internal and will only be visible to your team members in the activity timeline.
                             </p>
                         </div>
 
                         <div className="space-y-2">
-                            <Label htmlFor="note" className="text-xs font-bold uppercase text-slate-500 tracking-wider flex items-center gap-1">
-                                <MessageSquare size={12} className="text-amber-600" />
+                            <Label htmlFor="note" className="text-xs font-bold uppercase text-muted-foreground tracking-wider flex items-center gap-1">
+                                <MessageSquare size={12} className="text-amber-500" />
                                 Your Note
                             </Label>
                             <Textarea
@@ -85,13 +85,13 @@ export function AddNoteModal({ isOpen, onClose, leadId, onSuccess }: AddNoteModa
                                 value={note}
                                 onChange={(e) => setNote(e.target.value)}
                                 placeholder="Type any important details, follow-up points, or lead context here..."
-                                className="min-h-[150px] border-slate-200 focus:ring-amber-500/20 text-sm leading-relaxed"
+                                className="min-h-[150px] border-border focus:ring-amber-500/20 text-sm leading-relaxed"
                                 required
                             />
                         </div>
                     </div>
 
-                    <DialogFooter className="p-6 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-3">
+                    <DialogFooter className="p-6 bg-muted/30 border-t border-border flex items-center justify-end gap-3">
                         <Button type="button" variant="outline" onClick={onClose} disabled={isLoading} className="border-slate-300">
                             Cancel
                         </Button>

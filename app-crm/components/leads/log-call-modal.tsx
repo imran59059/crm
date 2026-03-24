@@ -74,7 +74,7 @@ export function LogCallModal({ isOpen, onClose, leadId, onSuccess }: LogCallModa
                         </div>
                     </DialogHeader>
 
-                    <div className="p-6 space-y-5 bg-white">
+                    <div className="p-6 space-y-5 bg-card">
                         <div className="space-y-2">
                             <Label htmlFor="subject" className="text-xs font-bold uppercase text-slate-500 tracking-wider">Call Subject</Label>
                             <Input
@@ -137,18 +137,18 @@ export function LogCallModal({ isOpen, onClose, leadId, onSuccess }: LogCallModa
                         </div>
 
                         <div className="space-y-2">
-                            <Label htmlFor="description" className="text-xs font-bold uppercase text-slate-500 tracking-wider">Notes / Summary</Label>
+                            <Label htmlFor="description" className="text-xs font-bold uppercase text-muted-foreground tracking-wider">Notes / Summary</Label>
                             <Textarea
                                 id="description"
                                 value={formData.description}
                                 onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                                 placeholder="Describe the discussion..."
-                                className="min-h-[100px] border-slate-200 focus:ring-blue-500/20"
+                                className="min-h-[100px] border-border focus:ring-primary/20"
                             />
                         </div>
 
                         <div className="space-y-2">
-                            <Label htmlFor="nextFollowUp" className="text-xs font-bold uppercase text-slate-500 tracking-wider flex items-center gap-2">
+                            <Label htmlFor="nextFollowUp" className="text-xs font-bold uppercase text-muted-foreground tracking-wider flex items-center gap-2">
                                 <CalendarIcon size={12} className="text-blue-600" />
                                 Next Follow-up
                             </Label>
@@ -162,7 +162,7 @@ export function LogCallModal({ isOpen, onClose, leadId, onSuccess }: LogCallModa
                         </div>
                     </div>
 
-                    <DialogFooter className="p-6 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-3">
+                    <DialogFooter className="p-6 bg-muted/30 border-t border-border flex items-center justify-end gap-3">
                         <Button type="button" variant="outline" onClick={onClose} disabled={isLoading} className="border-slate-300">
                             Cancel
                         </Button>

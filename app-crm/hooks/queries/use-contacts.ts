@@ -6,7 +6,7 @@ import type { CreateContactInput, UpdateContactInput, CreateContactListInput } f
 
 // --- Contact Hooks ---
 
-export function useContacts(params?: { list_id?: string; search?: string; status?: string }) {
+export function useContacts(params?: { list_id?: string; search?: string; status?: string; company_id?: string }) {
   return useQuery({
     queryKey: queryKeys.contacts.list(params || {}),
     queryFn: async () => {

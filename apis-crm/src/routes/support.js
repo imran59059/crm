@@ -16,6 +16,7 @@ router.post('/tickets', validate(createTicketSchema), supportController.createTi
 router.get('/tickets', supportController.getAllTickets);
 router.get('/tickets/:id', supportController.getTicketById);
 router.patch('/tickets/:id', supportController.updateTicket);
+router.delete('/tickets/:id', supportController.deleteTicket);
 router.get('/tickets/:id/activities', supportController.getTicketActivities);
 
 module.exports = router;

@@ -79,7 +79,7 @@ export function ScheduleModal({ isOpen, onClose, leadId, onSuccess }: ScheduleMo
                         </div>
                     </DialogHeader>
 
-                    <div className="p-6 space-y-5 bg-white">
+                    <div className="p-6 space-y-5 bg-card">
                         <div className="space-y-2">
                             <Label className="text-xs font-bold uppercase text-slate-500 tracking-wider flex items-center gap-1">
                                 <Target size={12} className="text-indigo-600" />
@@ -148,23 +148,23 @@ export function ScheduleModal({ isOpen, onClose, leadId, onSuccess }: ScheduleMo
                                 value={formData.location}
                                 onChange={(e) => setFormData({ ...formData, location: e.target.value })}
                                 placeholder="e.g. Google Meet, Zoom, Office"
-                                className="border-slate-200 focus:ring-indigo-500/20"
+                                className="border-border focus:ring-primary/20"
                             />
                         </div>
 
                         <div className="space-y-2">
-                            <Label htmlFor="description" className="text-xs font-bold uppercase text-slate-500 tracking-wider">Meeting Agenda</Label>
+                            <Label htmlFor="description" className="text-xs font-bold uppercase text-muted-foreground tracking-wider">Meeting Agenda</Label>
                             <Textarea
                                 id="description"
                                 value={formData.description}
                                 onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                                 placeholder="What's the goal of this meeting?"
-                                className="min-h-[80px] border-slate-200 focus:ring-indigo-500/20"
+                                className="min-h-[80px] border-border focus:ring-primary/20"
                             />
                         </div>
                     </div>
 
-                    <DialogFooter className="p-6 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-3">
+                    <DialogFooter className="p-6 bg-muted/30 border-t border-border flex items-center justify-end gap-3">
                         <Button type="button" variant="outline" onClick={onClose} disabled={isLoading} className="border-slate-300">
                             Cancel
                         </Button>

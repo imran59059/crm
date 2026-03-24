@@ -182,7 +182,7 @@ exports.getContactStats = async (req, res, next) => {
 exports.getContacts = async (req, res, next) => {
   try {
     const { tenant_id } = req.user;
-    const { list_id, search, status } = req.query;
+    const { list_id, search, status, company_id } = req.query;
 
     let query = `
       SELECT 
@@ -210,6 +210,13 @@ exports.getContacts = async (req, res, next) => {
 
     const params = [tenant_id];
     let paramIndex = 2;
+
+    // Filter by company
+    if (company_id) {
+      query += ` AND c.company_id = $${paramIndex}`;
+      params.push(company_id);
+      paramIndex++;
+    }
 
     // Filter by list
     if (list_id) {

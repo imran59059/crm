@@ -1,6 +1,7 @@
 "use client"
 
 import { Search, Plus, Settings, PanelLeftClose, PanelLeftOpen, Menu } from "lucide-react"
+import { ModeToggle } from "@/components/mode-toggle"
 
 interface HeaderProps {
   currentView: string
@@ -57,7 +58,7 @@ export function Header({ currentView, isCollapsed, onToggle, isMobileMenuOpen, o
         {/* Mobile Menu Button */}
         <button
           onClick={onMobileMenuToggle}
-          className="md:hidden p-2 hover:bg-muted rounded-lg transition-colors"
+          className="p-2 hover:bg-muted rounded-lg transition-colors md:hidden"
           title="Menu"
         >
           <Menu size={20} className="text-muted-foreground" />
@@ -66,7 +67,7 @@ export function Header({ currentView, isCollapsed, onToggle, isMobileMenuOpen, o
         {/* Desktop Toggle Button */}
         <button
           onClick={onToggle}
-          className="hidden md:block p-2 hover:bg-muted rounded-lg transition-colors"
+          className="hidden p-2 hover:bg-muted rounded-lg transition-colors md:block"
           title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
         >
           {isCollapsed ? <PanelLeftOpen size={20} className="text-muted-foreground" /> : <PanelLeftClose size={20} className="text-muted-foreground" />}
@@ -85,11 +86,8 @@ export function Header({ currentView, isCollapsed, onToggle, isMobileMenuOpen, o
           />
         </div>
 
-        {/* Add Button */}
-        {/* <button className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg font-medium hover:opacity-90 transition-opacity">
-          <Plus size={18} />
-          <span className="hidden sm:inline">Add</span>
-        </button> */}
+        {/* Theme Toggle */}
+        <ModeToggle />
 
         {/* Settings */}
         <button className="p-2 hover:bg-muted rounded-lg transition-colors">

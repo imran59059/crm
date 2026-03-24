@@ -1,12 +1,15 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { Search, Plus, Mail, Phone, MoreVertical, Trash2, Edit2, Loader2, Users, Building2 } from "lucide-react"
+import { Search, Plus, Mail, Phone, MoreVertical, Trash2, Edit2, Loader2, Users, Building2, ArrowLeft, ArrowRight, UserCheck } from "lucide-react"
+import { useDrawerStore } from "@/hooks/use-drawer-store"
+import { Button } from "@/components/ui/button"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 import { ContactDetails } from "./contact-details"
-import { CreateContactDialog } from "./contacts/create-contact-dialog"
-import { EditContactDialog } from "./contacts/edit-contact-dialog"
+import { CreateContactForm } from "./contacts/create-contact-form"
+import { EditContactForm } from "./contacts/edit-contact-form"
+import { CreateContactFormData } from "@/lib/validations/contacts"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import {
   DropdownMenu,
@@ -26,7 +29,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { contactsApi, contactListsApi } from "@/lib/api/contacts"
-import { useContacts, useContactLists, useContactStats, useCreateContactList, useDeleteContactList, useUpdateContactList, useDeleteContact, useUpdateContact } from "@/hooks/queries/use-contacts"
+import { useContacts, useContactLists, useContactStats, useCreateContactList, useDeleteContactList, useUpdateContactList, useDeleteContact, useUpdateContact, useCreateContact } from "@/hooks/queries/use-contacts"
 import { useLoadingStore } from "@/lib/store/use-loading-store"
 import { useAuthStore } from "@/lib/store/auth-store"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -68,6 +71,7 @@ export function ContactsView() {
   const updateListMutation = useUpdateContactList()
   const deleteContactMutation = useDeleteContact()
   const updateContactMutation = useUpdateContact()
+  const createContactMutation = useCreateContact()
 
   const [showNewListInput, setShowNewListInput] = useState(false)
   const [editingListId, setEditingListId] = useState<string | null>(null)
@@ -85,6 +89,122 @@ export function ContactsView() {
   const [showEditDialog, setShowEditDialog] = useState(false)
   const [contactToDelete, setContactToDelete] = useState<Contact | null>(null)
   const [isDeleteContactOpen, setIsDeleteContactOpen] = useState(false)
+  const { openDrawer, closeDrawer } = useDrawerStore()
+
+  useEffect(() => {
+    if (selectedContact) {
+      setShowCreateDialog(false)
+      setShowEditDialog(false)
+      openDrawer({
+        title: getContactFullName(selectedContact),
+        description: selectedContact.position || "Contact Details",
+        badge: selectedContact.is_vip ? (
+          <span className="px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-widest border bg-yellow-500/10 text-yellow-600 dark:text-yellow-400 border-yellow-500/20">
+            ⭐ VIP
+          </span>
+        ) : null,
+        icon: (
+          <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-cyan-600 rounded-full flex items-center justify-center text-white font-bold text-xs flex-shrink-0 shadow-md border-2 border-background">
+            {getContactInitials(selectedContact)}
+          </div>
+        ),
+        headerExtras: (
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-1 bg-muted/30 px-2 py-1 rounded-md border border-border/50">
+              <span className="text-[10px] font-bold text-muted-foreground whitespace-nowrap">
+                {selectedContactIndex + 1} of {contacts.length}
+              </span>
+            </div>
+            <div className="flex items-center gap-0.5">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                onClick={() => handleNavigateContact(selectedContactIndex - 1)}
+                disabled={selectedContactIndex === 0}
+              >
+                <ArrowLeft className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                onClick={() => handleNavigateContact(selectedContactIndex + 1)}
+                disabled={selectedContactIndex === contacts.length - 1}
+              >
+                <ArrowRight className="h-4 w-4" />
+              </Button>
+            </div>
+            <div className="flex items-center gap-1 border-l border-border/50 pl-3 ml-1">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 text-muted-foreground hover:text-blue-600"
+                title="Send Email"
+              >
+                <Mail className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 text-muted-foreground hover:text-blue-600"
+                title="Call Details"
+              >
+                <Phone className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 text-muted-foreground"
+              >
+                <MoreVertical className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        ),
+        size: 'xl',
+        onClose: () => {
+          setSelectedContact(null)
+          closeDrawer()
+        },
+        footer: (
+          <div className="flex items-center justify-end gap-3 w-full">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setSelectedContact(null)
+                closeDrawer()
+              }}
+            >
+              Close
+            </Button>
+            <Button
+              size="sm"
+              className="bg-primary text-primary-foreground"
+              disabled={true} // Placeholder for now
+            >
+              <UserCheck className="h-4 w-4 mr-2" />
+              Actions
+            </Button>
+          </div>
+        ),
+        content: (
+          <ContactDetails
+            contact={selectedContact}
+            onClose={() => {
+              setSelectedContact(null)
+              closeDrawer()
+            }}
+            allContacts={contacts}
+            currentIndex={selectedContactIndex}
+            onNavigate={handleNavigateContact}
+            isEmbedded={true}
+          />
+        )
+      })
+    }
+  }, [selectedContact, selectedContactIndex, contacts])
 
   const isAnyMutationPending = 
     createListMutation.isPending || 
@@ -95,6 +215,87 @@ export function ContactsView() {
 
   // Permission checks
   const hasCreatePermission = useAuthStore((state) => state.hasPermission("create_contact"))
+
+  useEffect(() => {
+    if (showCreateDialog) {
+      setSelectedContact(null)
+      setShowEditDialog(false)
+      openDrawer({
+        title: "Add New Contact",
+        description: "Fill in the details to create a new contact in your CRM.",
+        icon: (
+          <div className="w-10 h-10 bg-gradient-to-br from-emerald-500 to-teal-600 rounded-full flex items-center justify-center text-white font-bold text-xs flex-shrink-0 shadow-md border-2 border-background">
+            <Plus className="h-5 w-5" />
+          </div>
+        ),
+        size: 'xl',
+        onClose: () => {
+          setShowCreateDialog(false)
+          closeDrawer()
+        },
+        footer: (
+          <div className="flex items-center justify-end gap-3 w-full">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setShowCreateDialog(false)
+                closeDrawer()
+              }}
+              disabled={createContactMutation.isPending}
+            >
+              Discard Changes
+            </Button>
+            <Button
+              size="sm"
+              type="submit"
+              form="create-contact-form"
+              className="bg-primary text-primary-foreground min-w-[120px]"
+              disabled={createContactMutation.isPending}
+            >
+              {createContactMutation.isPending ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Creating...
+                </>
+              ) : (
+                <>
+                  <UserCheck className="h-4 w-4 mr-2" />
+                  Create Contact
+                </>
+              )}
+            </Button>
+          </div>
+        ),
+        content: (
+          <CreateContactForm
+            onSubmit={(data: CreateContactFormData) => {
+              const cleanData = {
+                  ...data,
+                  phone: data.phone || undefined,
+                  position: data.position || undefined,
+                  company_id: data.company_id || undefined,
+                  list_ids: data.list_ids?.length ? data.list_ids : undefined,
+              }
+              createContactMutation.mutate(cleanData, {
+                  onSuccess: () => {
+                      setShowCreateDialog(false)
+                      closeDrawer()
+                  }
+              })
+            }}
+            onCancel={() => {
+              setShowCreateDialog(false)
+              closeDrawer()
+            }}
+            selectedListId={selectedListId}
+            availableLists={lists}
+            isPending={createContactMutation.isPending}
+          />
+        )
+      })
+    }
+  }, [showCreateDialog, lists, selectedListId, createContactMutation.isPending])
 
   const handleCreateList = async (name: string) => {
     if (name.trim()) {
@@ -151,8 +352,94 @@ export function ContactsView() {
     }
   }
 
+  useEffect(() => {
+    if (showEditDialog && contactToEdit) {
+      openDrawer({
+        title: "Edit Contact",
+        description: `Update information for ${contactToEdit.first_name} ${contactToEdit.last_name}.`,
+        icon: (
+          <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-full flex items-center justify-center text-white font-bold text-xs flex-shrink-0 shadow-md border-2 border-background">
+            <Edit2 className="h-5 w-5" />
+          </div>
+        ),
+        size: 'xl',
+        onClose: () => {
+          setShowEditDialog(false)
+          setContactToEdit(null)
+          closeDrawer()
+        },
+        footer: (
+          <div className="flex items-center justify-end gap-3 w-full">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setShowEditDialog(false)
+                setContactToEdit(null)
+                closeDrawer()
+              }}
+              disabled={updateContactMutation.isPending}
+            >
+              Discard Changes
+            </Button>
+            <Button
+              size="sm"
+              type="submit"
+              form="edit-contact-form"
+              className="bg-primary text-primary-foreground min-w-[120px]"
+              disabled={updateContactMutation.isPending}
+            >
+              {updateContactMutation.isPending ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Updating...
+                </>
+              ) : (
+                <>
+                  <UserCheck className="h-4 w-4 mr-2" />
+                  Update Contact
+                </>
+              )}
+            </Button>
+          </div>
+        ),
+        content: (
+          <EditContactForm
+            contact={contactToEdit}
+            onSubmit={(data: CreateContactFormData) => {
+              if (!contactToEdit) return;
+              const cleanData = {
+                  ...data,
+                  phone: data.phone || undefined,
+                  position: data.position || undefined,
+                  company_id: data.company_id || undefined,
+                  list_ids: data.list_ids?.length ? data.list_ids : undefined,
+              }
+              updateContactMutation.mutate({ id: contactToEdit.id, data: cleanData }, {
+                  onSuccess: () => {
+                      setShowEditDialog(false)
+                      setContactToEdit(null)
+                      closeDrawer()
+                  }
+              })
+            }}
+            onCancel={() => {
+              setShowEditDialog(false)
+              setContactToEdit(null)
+              closeDrawer()
+            }}
+            availableLists={lists}
+            isPending={updateContactMutation.isPending}
+          />
+        )
+      })
+    }
+  }, [showEditDialog, contactToEdit, lists, updateContactMutation.isPending])
+
   const handleEditContact = (e: React.MouseEvent, contact: Contact) => {
     e.stopPropagation()
+    setSelectedContact(null)
+    setShowCreateDialog(false)
     setContactToEdit(contact)
     setShowEditDialog(true)
   }
@@ -176,6 +463,7 @@ export function ContactsView() {
   const currentList = lists.find((list) => list.id === selectedListId)
 
   const handleSelectContact = (contact: Contact) => {
+    setShowCreateDialog(false)
     setSelectedContact(contact)
     const index = contacts.findIndex((c) => c.id === contact.id)
     setSelectedContactIndex(index)
@@ -335,13 +623,16 @@ export function ContactsView() {
               </p>
             </div>
             {hasCreatePermission && (
-              <button
-                onClick={() => setShowCreateDialog(true)}
-                className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-2 font-medium"
+              <Button
+                onClick={() => {
+                  setSelectedContact(null)
+                  setShowCreateDialog(true)
+                }}
+                className="gap-2"
               >
                 <Plus size={18} />
                 Add Contact
-              </button>
+              </Button>
             )}
           </div>
 
@@ -697,32 +988,8 @@ export function ContactsView() {
         </div>
       </div>
 
-      {/* Contact Details Modal */}
-      {selectedContact && (
-        <ContactDetails
-          contact={selectedContact}
-          onClose={() => setSelectedContact(null)}
-          allContacts={contacts}
-          currentIndex={selectedContactIndex}
-          onNavigate={handleNavigateContact}
-        />
-      )}
+      {/* Edit Contact Dialog Placeholder - Managed by Global Drawer */}
 
-      {/* Create Contact Dialog */}
-      <CreateContactDialog
-        open={showCreateDialog}
-        onClose={() => setShowCreateDialog(false)}
-        selectedListId={selectedListId}
-        availableLists={lists}
-      />
-
-      {/* Edit Contact Dialog */}
-      <EditContactDialog
-        open={showEditDialog}
-        onClose={() => setShowEditDialog(false)}
-        contact={contactToEdit}
-        availableLists={lists}
-      />
 
       {/* Delete Contact Confirmation Dialog */}
       <AlertDialog open={isDeleteContactOpen} onOpenChange={setIsDeleteContactOpen}>

@@ -230,11 +230,40 @@ const createPublicTicket = async (req, res, next) => {
   }
 };
 
+const deleteTicket = async (req, res, next) => {
+  const client = await pool.connect();
+  try {
+    const { id } = req.params;
+    const { tenant_id } = req.user;
+
+    await client.query('BEGIN');
+    await client.query('DELETE FROM activities WHERE ticket_id = $1 AND tenant_id = $2', [id, tenant_id]);
+    const result = await client.query(
+      'DELETE FROM tickets WHERE id = $1 AND tenant_id = $2 RETURNING id',
+      [id, tenant_id]
+    );
+
+    if (result.rowCount === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: 'Ticket not found' });
+    }
+
+    await client.query('COMMIT');
+    return res.json({ success: true, message: 'Ticket deleted successfully' });
+  } catch (error) {
+    await client.query('ROLLBACK');
+    next(error);
+  } finally {
+    client.release();
+  }
+};
+
 module.exports = {
   createTicket,
   updateTicket,
   getAllTickets,
   getTicketById,
   getTicketActivities,
-  createPublicTicket
+  createPublicTicket,
+  deleteTicket
 };

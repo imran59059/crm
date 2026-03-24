@@ -95,9 +95,9 @@ export function DealCard({
 
   const getPriorityColor = (priority: string) => {
     const colors = {
-      high: "bg-red-100 text-red-700",
-      medium: "bg-amber-100 text-amber-700",
-      low: "bg-green-100 text-green-700",
+      high: "bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20",
+      medium: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20",
+      low: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20",
     }
     return colors[priority as keyof typeof colors] || colors.low
   }
@@ -325,7 +325,7 @@ export function DealCard({
                     {deal.avatar && deal.avatar.startsWith('http') ? (
                       <AvatarImage src={deal.avatar} alt={deal.owner} />
                     ) : null}
-                    <AvatarFallback className="bg-gradient-to-br from-blue-400 to-cyan-400 text-[10px] font-bold text-white uppercase">
+                    <AvatarFallback className="bg-primary text-[10px] font-bold text-primary-foreground uppercase">
                       {deal.avatar?.substring(0, 2) || (deal.owner ? deal.owner.substring(0, 2) : 'U')}
                     </AvatarFallback>
                   </Avatar>

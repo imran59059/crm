@@ -1,13 +1,16 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { Search, Plus, Users, MapPin, MoreVertical, Loader2 } from "lucide-react"
+import { Search, Plus, Users, MapPin, MoreVertical, Loader2, Building2, Globe, TrendingUp, UserCheck, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { CompanyDetails } from "@/components/company-details"
-import { CreateCompanyDialog } from "./companies/create-company-dialog"
-import { EditCompanyDialog } from "./companies/edit-company-dialog"
-import { useCompanies, useDeleteCompany } from "@/hooks/queries/use-companies"
+import { CreateCompanyForm } from "./companies/create-company-form"
+import { EditCompanyForm } from "./companies/edit-company-form"
+import { useCompanies, useDeleteCompany, useCreateCompany, useUpdateCompany } from "@/hooks/queries/use-companies"
+import { useDrawerStore } from "@/hooks/use-drawer-store"
+import { CreateCompanyFormData } from "@/lib/validations/companies"
 import type { Company } from "@/lib/types/companies"
+import { Button } from "@/components/ui/button"
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -32,17 +35,15 @@ import { useDelayedLoading } from "@/lib/hooks/use-delayed-loading"
 
 export function CompaniesView() {
     const { data: companies = [], isLoading: isLoadingCompanies } = useCompanies()
+    const { openDrawer, closeDrawer } = useDrawerStore()
     const deleteCompanyMutation = useDeleteCompany()
+    const createCompanyMutation = useCreateCompany()
+    const updateCompanyMutation = useUpdateCompany()
     
     const { startLoading, stopLoading } = useLoadingStore()
     const showSkeleton = useDelayedLoading(isLoadingCompanies)
     const [searchTerm, setSearchTerm] = useState("")
     const [filterStatus, setFilterStatus] = useState<"all" | "prospect" | "customer" | "partner">("all")
-    const [selectedCompany, setSelectedCompany] = useState<any>(null)
-    const [selectedIndex, setSelectedIndex] = useState(0)
-    const [showCreateDialog, setShowCreateDialog] = useState(false)
-    const [companyToEdit, setCompanyToEdit] = useState<Company | null>(null)
-    const [showEditDialog, setShowEditDialog] = useState(false)
     const [companyToDelete, setCompanyToDelete] = useState<Company | null>(null)
     const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
 
@@ -59,10 +60,146 @@ export function CompaniesView() {
         return matchesSearch && matchesStatus
     })
 
+    const handleShowDetails = (company: Company, index: number) => {
+        openDrawer({
+            title: "Company Details",
+            description: "View and manage company information",
+            size: 'xl',
+            content: (
+                <CompanyDetails
+                    company={company}
+                    onClose={closeDrawer}
+                    companies={filteredCompanies}
+                    currentIndex={index}
+                    isEmbedded={true}
+                    onNavigate={(newIndex) => {
+                        handleShowDetails(filteredCompanies[newIndex], newIndex)
+                    }}
+                />
+            )
+        })
+    }
+
+    const handleAddCompany = () => {
+        openDrawer({
+            title: "Add New Company",
+            description: "Create a new company profile",
+            size: 'xl',
+            footer: (
+                <div className="flex items-center gap-3 w-full">
+                    <Button
+                        variant="outline"
+                        onClick={closeDrawer}
+                        className="flex-1 rounded-xl font-bold py-6"
+                    >
+                        Discard
+                    </Button>
+                    <Button
+                        form="create-company-form"
+                        type="submit"
+                        disabled={createCompanyMutation.isPending}
+                        className="flex-1 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold py-6 shadow-lg shadow-blue-500/20"
+                    >
+                        {createCompanyMutation.isPending ? (
+                            <>
+                                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                Creating...
+                            </>
+                        ) : (
+                            <>
+                                <Plus className="h-4 w-4 mr-2" />
+                                Create Company
+                            </>
+                        )}
+                    </Button>
+                </div>
+            ),
+            content: (
+                <CreateCompanyForm
+                    isPending={createCompanyMutation.isPending}
+                    onCancel={closeDrawer}
+                    onSubmit={(data: CreateCompanyFormData) => {
+                        const cleanData = {
+                            ...data,
+                            industry: data.industry || undefined,
+                            website: data.website || undefined,
+                            address: data.address || undefined,
+                            city: data.city || undefined,
+                            country: data.country || undefined,
+                            employees: (data.employees !== undefined && !isNaN(data.employees)) ? data.employees : undefined,
+                            revenue: (data.revenue !== undefined && !isNaN(data.revenue)) ? data.revenue : undefined,
+                        }
+                        createCompanyMutation.mutate(cleanData as any, {
+                            onSuccess: () => {
+                                closeDrawer()
+                            }
+                        })
+                    }}
+                />
+            )
+        })
+    }
+
     const handleEditCompanyAction = (e: React.MouseEvent, company: Company) => {
         e.stopPropagation()
-        setCompanyToEdit(company)
-        setShowEditDialog(true)
+        openDrawer({
+            title: "Edit Company",
+            description: `Update profile for ${company.name}`,
+            size: 'xl',
+            footer: (
+                <div className="flex items-center gap-3 w-full">
+                    <Button
+                        variant="outline"
+                        onClick={closeDrawer}
+                        className="flex-1 rounded-xl font-bold py-6"
+                    >
+                        Cancel
+                    </Button>
+                    <Button
+                        form="edit-company-form"
+                        type="submit"
+                        disabled={updateCompanyMutation.isPending}
+                        className="flex-1 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold py-6 shadow-lg shadow-blue-500/20"
+                    >
+                        {updateCompanyMutation.isPending ? (
+                            <>
+                                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                Updating...
+                            </>
+                        ) : (
+                            <>
+                                <UserCheck className="h-4 w-4 mr-2" />
+                                Update Company
+                            </>
+                        )}
+                    </Button>
+                </div>
+            ),
+            content: (
+                <EditCompanyForm
+                    company={company}
+                    isPending={updateCompanyMutation.isPending}
+                    onCancel={closeDrawer}
+                    onSubmit={(data: CreateCompanyFormData) => {
+                        const cleanData = {
+                            ...data,
+                            industry: data.industry || undefined,
+                            website: data.website || undefined,
+                            address: data.address || undefined,
+                            city: data.city || undefined,
+                            country: data.country || undefined,
+                            employees: (data.employees !== undefined && !isNaN(data.employees)) ? data.employees : undefined,
+                            revenue: (data.revenue !== undefined && !isNaN(data.revenue)) ? data.revenue : undefined,
+                        }
+                        updateCompanyMutation.mutate({ id: company.id, data: cleanData }, {
+                            onSuccess: () => {
+                                closeDrawer()
+                            }
+                        })
+                    }}
+                />
+            )
+        })
     }
 
     const handleDeleteCompanyAction = (e: React.MouseEvent, company: Company) => {
@@ -124,7 +261,7 @@ export function CompaniesView() {
                         <p className="text-sm text-muted-foreground mt-1">{companies.length} companies</p>
                     </div>
                     <button
-                        onClick={() => setShowCreateDialog(true)}
+                        onClick={handleAddCompany}
                         className="bg-blue-600 text-white px-5 py-2.5 rounded-xl hover:bg-blue-700 transition-all flex items-center gap-2 font-semibold shadow-lg shadow-blue-600/20 active:scale-95"
                     >
                         <Plus size={20} />
@@ -194,10 +331,7 @@ export function CompaniesView() {
                             {filteredCompanies.map((company, index) => (
                                 <tr
                                     key={company.id}
-                                    onClick={() => {
-                                        setSelectedCompany(company)
-                                        setSelectedIndex(index)
-                                    }}
+                                    onClick={() => handleShowDetails(company, index)}
                                     className="border-b border-border hover:bg-muted/50 transition-colors cursor-pointer"
                                 >
                                     <td className="px-6 py-4">
@@ -268,33 +402,6 @@ export function CompaniesView() {
                     </div>
                 )}
             </div>
-
-            {selectedCompany && (
-                <CompanyDetails
-                    company={selectedCompany}
-                    onClose={() => setSelectedCompany(null)}
-                    companies={filteredCompanies}
-                    currentIndex={selectedIndex}
-                    onNavigate={(index) => {
-                        setSelectedCompany(filteredCompanies[index])
-                        setSelectedIndex(index)
-                    }}
-                />
-            )}
-
-            <CreateCompanyDialog
-                open={showCreateDialog}
-                onClose={() => setShowCreateDialog(false)}
-            />
-
-            <EditCompanyDialog
-                open={showEditDialog}
-                onClose={() => {
-                    setShowEditDialog(false)
-                    setCompanyToEdit(null)
-                }}
-                company={companyToEdit}
-            />
 
             <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
                 <AlertDialogContent className="rounded-2xl border-none shadow-2xl animate-in zoom-in-95 duration-200">

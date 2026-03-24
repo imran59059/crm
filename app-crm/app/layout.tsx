@@ -3,6 +3,8 @@ import { Geist, Geist_Mono } from 'next/font/google'
 // import { Analytics } from '@vercel/analytics/next'
 import { Toaster } from 'sonner'
 import './globals.css'
+import { ThemeProvider } from "@/components/theme-provider"
+import { GlobalDrawer } from "@/components/shared/global-drawer"
 
 const _geist = Geist({ subsets: ["latin"] });
 const _geistMono = Geist_Mono({ subsets: ["latin"] });
@@ -40,11 +42,19 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <body className={`font-sans antialiased`}>
         <QueryProvider>
-          {children}
-          <Toaster position="bottom-right" richColors />
+          <ThemeProvider
+            attribute="class"
+            defaultTheme="system"
+            enableSystem
+            disableTransitionOnChange
+          >
+            {children}
+            <GlobalDrawer />
+            <Toaster position="bottom-right" richColors />
+          </ThemeProvider>
         </QueryProvider>
         {/* <Analytics /> */}
       </body>

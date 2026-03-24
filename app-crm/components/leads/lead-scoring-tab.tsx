@@ -271,13 +271,13 @@ export function LeadScoringTab({ leadId, onScoreUpdate }: LeadScoringTabProps) {
         return (
             <Card className={cn(
                 "border-l-4 shadow-sm",
-                avgScore >= 80 ? "border-l-red-500 bg-red-50/30" :
-                    avgScore >= 40 ? "border-l-yellow-500 bg-yellow-50/30" :
-                        "border-l-cyan-500 bg-cyan-50/30"
+                avgScore >= 80 ? "border-l-red-500 bg-red-500/5" :
+                    avgScore >= 40 ? "border-l-yellow-500 bg-yellow-500/5" :
+                        "border-l-cyan-500 bg-cyan-500/5"
             )}>
                 <CardContent className="py-6 flex flex-col md:flex-row items-center justify-between gap-6">
                     <div className="space-y-1 md:w-1/2">
-                        <p className="text-sm font-medium text-gray-500 uppercase tracking-wider">Current Status</p>
+                        <p className="text-sm font-medium text-muted-foreground uppercase tracking-wider">Current Status</p>
                         <h3 className={cn(
                             "text-2xl font-bold uppercase",
                             avgScore >= 80 ? "text-red-700" :
@@ -293,21 +293,21 @@ export function LeadScoringTab({ leadId, onScoreUpdate }: LeadScoringTabProps) {
                                 <div key={entry.name} className="flex items-center justify-between text-sm">
                                     <div className="flex items-center gap-2">
                                         <div className="w-3 h-3 rounded-full" style={{ backgroundColor: entry.fill }} />
-                                        <span className="text-gray-600">{entry.name}</span>
+                                        <span className="text-muted-foreground">{entry.name}</span>
                                     </div>
-                                    <span className="font-semibold text-gray-900">{entry.raw}/100</span>
+                                    <span className="font-semibold text-foreground">{entry.raw}/100</span>
                                 </div>
                             ))}
                             {pieData.length === 1 && pieData[0].name === 'None' && (
-                                <p className="text-xs text-gray-400 italic">No score data available.</p>
+                                <p className="text-xs text-muted-foreground italic">No score data available.</p>
                             )}
                         </div>
                     </div>
 
                     <div className="relative w-40 h-40 flex items-center justify-center">
                         <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-                            <span className="text-2xl font-bold text-gray-900">{avgScore}%</span>
-                            <span className="text-[10px] uppercase text-gray-500 font-medium">Avg Score</span>
+                            <span className="text-2xl font-bold text-foreground">{avgScore}%</span>
+                            <span className="text-[10px] uppercase text-muted-foreground font-medium">Avg Score</span>
                         </div>
                         <ResponsiveContainer width="100%" height="100%">
                             <PieChart>
@@ -345,7 +345,7 @@ export function LeadScoringTab({ leadId, onScoreUpdate }: LeadScoringTabProps) {
                                 <CardDescription>Select a system to qualify this lead.</CardDescription>
                             </div>
                             <Select value={framework} onValueChange={(val: any) => { setFramework(val); setData({}); }}>
-                                <SelectTrigger className="w-[140px] h-9 bg-white">
+                                <SelectTrigger className="w-[140px] h-9 bg-card">
                                     <SelectValue placeholder="Framework" />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -371,18 +371,18 @@ export function LeadScoringTab({ leadId, onScoreUpdate }: LeadScoringTabProps) {
             </div>
 
             <div className="space-y-6">
-                <Card className="h-full border border-gray-100 shadow-sm flex flex-col">
+                <Card className="h-full border border-border shadow-sm flex flex-col">
                     <CardHeader className="py-4 border-b">
                         <div className="flex items-center gap-2">
-                            <History className="h-5 w-5 text-gray-500" />
+                            <History className="h-5 w-5 text-muted-foreground" />
                             <CardTitle className="text-lg">Scoring History</CardTitle>
                         </div>
                     </CardHeader>
                     <CardContent className="p-0 flex-1 overflow-auto max-h-[500px]">
                         {isLoading ? (
-                            <div className="flex items-center justify-center py-20"><Loader2 className="animate-spin h-8 w-8 text-blue-600" /></div>
+                            <div className="flex items-center justify-center py-20"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div>
                         ) : history.length === 0 ? (
-                            <div className="flex flex-col items-center justify-center py-20 text-gray-400">
+                            <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
                                 <CheckCircle2 className="h-10 w-10 mb-2 opacity-20" />
                                 <p>No scoring history yet.</p>
                             </div>
@@ -405,7 +405,7 @@ function ScoringHistoryItem({ item }: { item: any }) {
     const hasNotes = item.data && Object.keys(item.data).some(key => key.endsWith('_note') && item.data[key])
 
     return (
-        <div className="p-4 hover:bg-gray-50 transition-colors">
+        <div className="p-4 hover:bg-muted/50 transition-colors">
             <div className="flex items-center justify-between mb-1">
                 <div className="flex items-center gap-2">
                     <span className="text-sm font-semibold">
@@ -414,7 +414,7 @@ function ScoringHistoryItem({ item }: { item: any }) {
                     {hasNotes && (
                         <button
                             onClick={() => setIsOpen(!isOpen)}
-                            className="text-gray-400 hover:text-gray-600 focus:outline-none"
+                            className="text-muted-foreground hover:text-foreground focus:outline-none"
                             title="Toggle Notes"
                         >
                             <ChevronDown className={cn("h-4 w-4 transition-transform", isOpen && "rotate-180")} />
@@ -422,9 +422,9 @@ function ScoringHistoryItem({ item }: { item: any }) {
                     )}
                 </div>
                 <Badge variant="secondary" className={cn(
-                    item.score >= 80 ? "bg-red-100 text-red-700" :
-                        item.score >= 40 ? "bg-yellow-100 text-yellow-700" :
-                            "bg-cyan-100 text-cyan-700"
+                    item.score >= 80 ? "bg-red-500/10 text-red-600 dark:text-red-400" :
+                        item.score >= 40 ? "bg-yellow-500/10 text-yellow-600 dark:text-yellow-400" :
+                            "bg-cyan-500/10 text-cyan-600 dark:text-cyan-400"
                 )}>
                     {item.score} pts
                 </Badge>
@@ -442,12 +442,12 @@ function ScoringHistoryItem({ item }: { item: any }) {
             )}
 
             {isOpen && item.framework_type !== 'AUTOMATED' && item.data && (
-                <div className="mt-2 mb-2 text-xs text-gray-500 space-y-1 animate-in slide-in-from-top-1 duration-200">
+                <div className="mt-2 mb-2 text-xs text-muted-foreground space-y-1 animate-in slide-in-from-top-1 duration-200">
                     {Object.entries(item.data)
                         .filter(([key, value]) => key.endsWith('_note') && value)
                         .map(([key, value]) => (
-                            <div key={key} className="bg-gray-50 p-2 rounded border border-gray-100">
-                                <span className="font-semibold text-gray-600 capitalize mr-1">
+                            <div key={key} className="bg-muted/50 p-2 rounded border border-border">
+                                <span className="font-semibold text-foreground capitalize mr-1">
                                     {key.replace('_note', '')}:
                                 </span>
                                 <span className="italic">{value as string}</span>
@@ -457,7 +457,7 @@ function ScoringHistoryItem({ item }: { item: any }) {
                 </div>
             )}
 
-            <div className="flex items-center justify-between text-xs text-gray-500">
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span>By {item.agent_name || "System"}</span>
                 <span>{new Date(item.created_at).toLocaleString()}</span>
             </div>
@@ -480,13 +480,13 @@ function CustomTooltip({ active, payload }: any) {
     if (active && payload && payload.length) {
         const data = payload[0].payload;
         return (
-            <div className="bg-white p-3 border border-gray-100 shadow-lg rounded-lg outline-none max-w-[200px]">
+            <div className="bg-card p-3 border border-border shadow-lg rounded-lg outline-none max-w-[200px]">
                 <div className="flex items-center gap-2 mb-1">
                     <div className="w-2 h-2 rounded-full" style={{ backgroundColor: data.fill }} />
-                    <p className="text-sm font-semibold text-gray-700">{data.name}</p>
+                    <p className="text-sm font-semibold text-foreground">{data.name}</p>
                 </div>
-                <p className="text-xs text-gray-500 font-medium whitespace-nowrap">
-                    Score: <span className="text-gray-900 font-bold">{data.value}/100</span>
+                <p className="text-xs text-muted-foreground font-medium whitespace-nowrap">
+                    Score: <span className="text-foreground font-bold">{data.value}/100</span>
                 </p>
             </div>
         );

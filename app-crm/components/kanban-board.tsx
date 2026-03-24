@@ -7,6 +7,16 @@ import { Plus, Shield, X, Loader2 } from "lucide-react"
 import { useDeals, useCreateDeal, useUpdateDealStage, useDeleteDeal, useUpdateDeal, useDealOwners } from "@/hooks/queries/use-deals"
 import { usePipelines, useCreateStage } from "@/hooks/queries/use-pipelines"
 import { useCompanies } from "@/hooks/queries/use-companies"
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import type { Deal, Pipeline } from "@/lib/api/deals"
 import { useAuthStore } from "@/lib/store/auth-store"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -24,6 +34,9 @@ import { useDelayedLoading } from "@/lib/hooks/use-delayed-loading"
 import { cn } from "@/lib/utils"
 import { useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
+import { useDrawerStore } from "@/hooks/use-drawer-store"
+import { CreateDealForm } from "./deals/create-deal-form"
+import { Button } from "@/components/ui/button"
 export interface Stage {
   id: string
   title: string
@@ -78,31 +91,13 @@ export function KanbanBoard() {
   const updateDealMutation = useUpdateDeal()
   const createStageMutation = useCreateStage()
 
+  const { openDrawer, closeDrawer } = useDrawerStore()
   const [draggedDeal, setDraggedDeal] = useState<{ deal: Deal; fromStage: string } | null>(null)
-  const [selectedDeal, setSelectedDeal] = useState<Deal | null>(null)
-  const [selectedDealIndex, setSelectedDealIndex] = useState(0)
-  const [showAddDealModal, setShowAddDealModal] = useState(false)
   const [selectedStageForDeal, setSelectedStageForDeal] = useState("")
 
   const [showAddStageModal, setShowAddStageModal] = useState(false)
   const [newStageName, setNewStageName] = useState("")
   const [newStageCategory, setNewStageCategory] = useState("Open")
-
-  const [newDealForm, setNewDealForm] = useState<{
-    title: string
-    company_id: string
-    amount: string
-    owner: string
-    dueDate: string
-    priority: "high" | "medium" | "low"
-  }>({
-    title: "",
-    company_id: "",
-    amount: "",
-    owner: user ? `${user.first_name} ${user.last_name}` : "",
-    dueDate: "",
-    priority: "medium",
-  })
 
   const currentPipeline = pipelines.find(p => p.id === selectedPipeline)
   const stages: Stage[] = currentPipeline?.stages.map((stage, index) => ({
@@ -193,33 +188,94 @@ export function KanbanBoard() {
     deleteDealMutation.mutate(deal.id)
   }
 
-  const handleAddDeal = async () => {
-    if (!newDealForm.title || !selectedStageForDeal || !selectedPipeline) {
-      toast.error("Please fill in required fields")
-      return
-    }
-
-    createDealMutation.mutate({
-      title: newDealForm.title,
-      company_id: newDealForm.company_id || undefined,
-      amount: Number.parseFloat(newDealForm.amount) || 0,
-      pipeline_id: selectedPipeline,
-      stage_id: selectedStageForDeal,
-      expected_close_date: newDealForm.dueDate || undefined,
-    }, {
-      onSuccess: () => {
-        setNewDealForm({
-          title: "",
-          company_id: "",
-          amount: "",
-          owner: user ? `${user.first_name} ${user.last_name}` : "",
-          dueDate: "",
-          priority: "medium",
-        })
-        setShowAddDealModal(false)
-        setSelectedStageForDeal("")
-      }
+  const handleShowDetails = (deal: Deal, index: number) => {
+    const allDeals = Object.values(deals).flat()
+    openDrawer({
+      title: "Deal Details",
+      description: "View and manage deal information",
+      size: "full",
+      content: (
+        <DealDetails
+          deal={deal}
+          dealIndex={index}
+          totalDeals={allDeals.length}
+          allDeals={allDeals}
+          onClose={closeDrawer}
+          isEmbedded={true}
+          onNavigatePrevious={() => {
+            const newIndex = Math.max(0, index - 1)
+            handleShowDetails(allDeals[newIndex], newIndex)
+          }}
+          onNavigateNext={() => {
+            const newIndex = Math.min(allDeals.length - 1, index + 1)
+            handleShowDetails(allDeals[newIndex], newIndex)
+          }}
+        />
+      )
     })
+  }
+
+  const handleOpenAddDeal = (stageId: string) => {
+    setSelectedStageForDeal(stageId)
+    openDrawer({
+      title: "Add New Deal",
+      description: "Create a new deal in the current stage",
+      size: "xl",
+      footer: (
+        <div className="flex items-center gap-3 w-full">
+          <Button
+            variant="outline"
+            onClick={closeDrawer}
+            className="flex-1 rounded-xl font-bold py-6"
+          >
+            Discard
+          </Button>
+          <Button
+            form="create-deal-form"
+            type="submit"
+            disabled={createDealMutation.isPending}
+            className="flex-1 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold py-6 shadow-lg shadow-blue-500/20"
+          >
+            {createDealMutation.isPending ? (
+              <>
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                Creating...
+              </>
+            ) : (
+              <>
+                <Plus className="h-4 w-4 mr-2" />
+                Create Deal
+              </>
+            )}
+          </Button>
+        </div>
+      ),
+      content: (
+        <CreateDealForm
+          availableCompanies={availableCompanies}
+          isPending={createDealMutation.isPending}
+          onSubmit={(data) => {
+            createDealMutation.mutate({
+              title: data.title,
+              company_id: data.company_id || undefined,
+              amount: Number.parseFloat(data.amount) || 0,
+              pipeline_id: selectedPipeline!,
+              stage_id: stageId,
+              expected_close_date: data.dueDate || undefined,
+            }, {
+              onSuccess: () => {
+                closeDrawer()
+                setSelectedStageForDeal("")
+              }
+            })
+          }}
+        />
+      )
+    })
+  }
+
+  const handleAddDeal = async () => {
+    // Legacy - keeping for compat if needed elsewhere
   }
 
   const getTotalValue = () => {
@@ -244,20 +300,20 @@ export function KanbanBoard() {
   // Empty state when no pipelines exist
   if (pipelines.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center h-full bg-gray-50 p-8">
+      <div className="flex flex-col items-center justify-center h-full bg-muted/30 p-8">
         <div className="text-center max-w-md">
-          <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
-            <svg className="w-8 h-8 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <div className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4">
+            <svg className="w-8 h-8 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
             </svg>
           </div>
-          <h2 className="text-2xl font-bold text-gray-900 mb-2">No Pipeline Found</h2>
-          <p className="text-gray-600 mb-6">
+          <h2 className="text-2xl font-bold text-foreground mb-2">No Pipeline Found</h2>
+          <p className="text-muted-foreground mb-6">
             You need to create a pipeline first to start managing your deals. A pipeline helps you organize and track your sales process.
           </p>
           <div className="space-y-3">
-            <p className="text-sm text-gray-500">
-              Go to <span className="font-semibold text-blue-600">Pipelines</span> menu to create your first pipeline and stages.
+            <p className="text-sm text-muted-foreground">
+              Go to <span className="font-semibold text-primary">Pipelines</span> menu to create your first pipeline and stages.
             </p>
           </div>
         </div>
@@ -324,7 +380,7 @@ export function KanbanBoard() {
                             {u.avatar ? <AvatarImage src={u.avatar} /> : null}
                             <AvatarFallback className={cn(
                               "text-xs font-bold text-white",
-                              isMe ? "bg-blue-600" : "bg-muted-foreground"
+                              isMe ? "bg-primary" : "bg-muted-foreground"
                             )}>
                               {initials}
                             </AvatarFallback>
@@ -459,20 +515,17 @@ export function KanbanBoard() {
               onDrop={handleDrop}
               onAssign={handleAssign}
               onEditDeal={(deal) => {
-                setSelectedDeal(deal)
                 const allDeals = Object.values(deals).flat()
-                setSelectedDealIndex(allDeals.findIndex(d => d.id === deal.id))
+                const index = allDeals.findIndex(d => d.id === deal.id)
+                handleShowDetails(deal, index)
               }}
               onDeleteDeal={handleDeleteDeal}
               onDealClick={(deal) => {
-                setSelectedDeal(deal)
                 const allDeals = Object.values(deals).flat()
-                setSelectedDealIndex(allDeals.findIndex(d => d.id === deal.id))
+                const index = allDeals.findIndex(d => d.id === deal.id)
+                handleShowDetails(deal, index)
               }}
-              onAddDeal={() => {
-                setSelectedStageForDeal(stage.id)
-                setShowAddDealModal(true)
-              }}
+              onAddDeal={() => handleOpenAddDeal(stage.id)}
               stageValue={getStageValue(stage.id)}
               onEditStage={() => { }}
               isEditingStage={false}
@@ -503,112 +556,9 @@ export function KanbanBoard() {
         </div>
       </div>
 
-      {/* Deal Details Sidebar */}
-      {selectedDeal && (
-        <DealDetails
-          deal={selectedDeal}
-          dealIndex={selectedDealIndex}
-          totalDeals={allDeals.length}
-          allDeals={allDeals}
-          onClose={() => setSelectedDeal(null)}
-          onNavigatePrevious={() => {
-            const newIndex = Math.max(0, selectedDealIndex - 1)
-            setSelectedDealIndex(newIndex)
-            setSelectedDeal(allDeals[newIndex])
-          }}
-          onNavigateNext={() => {
-            const newIndex = Math.min(allDeals.length - 1, selectedDealIndex + 1)
-            setSelectedDealIndex(newIndex)
-            setSelectedDeal(allDeals[newIndex])
-          }}
-        />
-      )}
-
-      {/* Add Deal Modal */}
-      {showAddDealModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-card rounded-lg border border-border p-6 w-full max-w-md">
-            <h2 className="text-xl font-bold mb-4 text-foreground">Add New Deal</h2>
-            <div className="space-y-4">
-              <div>
-                <label className="text-sm font-medium text-foreground">Deal Title *</label>
-                <input
-                  type="text"
-                  value={newDealForm.title}
-                  onChange={(e) => setNewDealForm({ ...newDealForm, title: e.target.value })}
-                  className="w-full px-3 py-2 border border-border rounded-lg mt-1 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  placeholder="Enter deal title"
-                />
-              </div>
-              <div>
-                <label className="text-sm font-medium text-foreground">Company</label>
-                <select
-                  value={newDealForm.company_id}
-                  onChange={(e) => setNewDealForm({ ...newDealForm, company_id: e.target.value })}
-                  className="w-full px-3 py-2 border border-border rounded-lg mt-1 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="">Select a company</option>
-                  {availableCompanies.map((company) => (
-                    <option key={company.id} value={company.id}>
-                      {company.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="text-sm font-medium text-foreground">Amount</label>
-                <input
-                  type="number"
-                  value={newDealForm.amount}
-                  onChange={(e) => setNewDealForm({ ...newDealForm, amount: e.target.value })}
-                  className="w-full px-3 py-2 border border-border rounded-lg mt-1 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  placeholder="Deal value"
-                />
-              </div>
-              <div>
-                <label className="text-sm font-medium text-foreground">Due Date</label>
-                <input
-                  type="date"
-                  value={newDealForm.dueDate}
-                  onChange={(e) => setNewDealForm({ ...newDealForm, dueDate: e.target.value })}
-                  className="w-full px-3 py-2 border border-border rounded-lg mt-1 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-              <div>
-                <label className="text-sm font-medium text-foreground">Priority</label>
-                <select
-                  value={newDealForm.priority}
-                  onChange={(e) => setNewDealForm({ ...newDealForm, priority: e.target.value as "high" | "medium" | "low" })}
-                  className="w-full px-3 py-2 border border-border rounded-lg mt-1 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="low">Low</option>
-                  <option value="medium">Medium</option>
-                  <option value="high">High</option>
-                </select>
-              </div>
-            </div>
-            <div className="flex gap-3 mt-6">
-              <button
-                onClick={() => {
-                  setShowAddDealModal(false)
-                  setSelectedStageForDeal("")
-                }}
-                className="flex-1 px-4 py-2 border border-border rounded-lg text-foreground hover:bg-muted transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleAddDeal}
-                disabled={createDealMutation.isPending}
-                className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium flex items-center justify-center gap-2"
-              >
-                {createDealMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-                Add Deal
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <AlertDialog open={false}>
+        {/* Placeholder for legacy modal removal */}
+      </AlertDialog>
 
       {/* Add Stage Modal */}
       {showAddStageModal && (

@@ -19,7 +19,9 @@ import {
   Copy,
   X,
   Plus,
+  Briefcase,
 } from "lucide-react"
+import { cn } from "@/lib/utils"
 
 interface DealDetailsProps {
   deal: Deal | null
@@ -30,6 +32,7 @@ interface DealDetailsProps {
   onNavigatePrevious: () => void
   onNavigateNext: () => void
   onDealChange?: (deal: Deal) => void
+  isEmbedded?: boolean
 }
 
 interface Task {
@@ -61,6 +64,7 @@ export function DealDetails({
   onNavigatePrevious,
   onNavigateNext,
   onDealChange,
+  isEmbedded = false
 }: DealDetailsProps) {
   const { data: fetchedDeal, isLoading } = useDeal(initialDeal?.id || "")
   const deal = fetchedDeal || initialDeal
@@ -152,53 +156,97 @@ export function DealDetails({
   const totalDays = 14
 
   return (
-    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-end">
-      <div className="bg-background w-full max-w-7xl h-full flex flex-col overflow-hidden">
-        {/* Header */}
-        <div className="border-b border-border px-8 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <button onClick={onClose} className="p-1 hover:bg-accent rounded transition-colors">
-              <ChevronLeft size={20} className="text-foreground" />
-            </button>
-              <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-400 to-cyan-400 flex items-center justify-center text-xs font-bold text-white">
-                {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : "$"}
-              </div>
-              <div>
-                <h1 className="text-xl font-bold text-foreground">{deal.title}</h1>
-                <p className="text-sm text-muted-foreground">Last activity: {deal.updated_at ? new Date(deal.updated_at).toLocaleDateString() : "3 days ago"}</p>
+    <div className={cn(
+      "bg-background flex flex-col overflow-hidden",
+      isEmbedded ? "w-full h-full" : "fixed inset-0 z-50 flex items-center justify-end bg-black/50"
+    )}>
+      <div className={cn(
+        "bg-background flex flex-col overflow-hidden",
+        isEmbedded ? "w-full" : "w-full max-w-7xl h-full shadow-2xl"
+      )}>
+        {/* Header - Only show if not embedded */}
+        {!isEmbedded && (
+          <div className="border-b border-border px-8 py-4 flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <button onClick={onClose} className="p-1 hover:bg-accent rounded transition-colors">
+                <ChevronLeft size={20} className="text-foreground" />
+              </button>
+                <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-400 to-cyan-400 flex items-center justify-center text-xs font-bold text-white">
+                  {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : "$"}
+                </div>
+                <div>
+                  <h1 className="text-xl font-bold text-foreground">{deal.title}</h1>
+                  <p className="text-sm text-muted-foreground">Last activity: {deal.updated_at ? new Date(deal.updated_at).toLocaleDateString() : "3 days ago"}</p>
+                </div>
               </div>
             </div>
-          </div>
 
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-muted-foreground">
-              {dealIndex + 1} of {totalDeals}
-            </span>
-            <button onClick={onNavigatePrevious} className="p-2 hover:bg-accent rounded transition-colors">
-              <ChevronLeft size={20} />
-            </button>
-            <button onClick={onNavigateNext} className="p-2 hover:bg-accent rounded transition-colors">
-              <ChevronRight size={20} />
-            </button>
-            <button
-              onClick={() => handleEmailClick(deal.title)}
-              className="p-2 hover:bg-accent rounded transition-colors"
-              title="Send email"
-            >
-              <Mail size={20} />
-            </button>
-            <button className="p-2 hover:bg-accent rounded transition-colors" title="Mark complete">
-              <CheckCircle size={20} />
-            </button>
-            <button className="p-2 hover:bg-accent rounded transition-colors" title="Make call">
-              <Phone size={20} />
-            </button>
-            <button className="p-2 hover:bg-accent rounded transition-colors">
-              <MoreHorizontal size={20} />
-            </button>
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-muted-foreground">
+                {dealIndex + 1} of {totalDeals}
+              </span>
+              <button onClick={onNavigatePrevious} className="p-2 hover:bg-accent rounded transition-colors">
+                <ChevronLeft size={20} />
+              </button>
+              <button onClick={onNavigateNext} className="p-2 hover:bg-accent rounded transition-colors">
+                <ChevronRight size={20} />
+              </button>
+              <button
+                onClick={() => handleEmailClick(deal.title)}
+                className="p-2 hover:bg-accent rounded transition-colors"
+                title="Send email"
+              >
+                <Mail size={20} />
+              </button>
+              <button className="p-2 hover:bg-accent rounded transition-colors" title="Mark complete">
+                <CheckCircle size={20} />
+              </button>
+              <button className="p-2 hover:bg-accent rounded transition-colors" title="Make call">
+                <Phone size={20} />
+              </button>
+              <button className="p-2 hover:bg-accent rounded transition-colors">
+                <MoreHorizontal size={20} />
+              </button>
+            </div>
           </div>
-        </div>
+        )}
+
+        {/* Navigation for embedded mode */}
+        {isEmbedded && (
+          <div className="flex items-center justify-between px-8 py-4 bg-muted/30 border-b border-border">
+            <div className="flex items-center gap-3">
+               <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white shadow-lg shadow-indigo-500/20">
+                  {isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Briefcase size={20} />}
+               </div>
+               <div>
+                  <h2 className="text-lg font-bold text-foreground leading-tight">{deal.title}</h2>
+                  <p className="text-xs text-muted-foreground font-medium">Pipeline: {deal.pipeline_name || "Sales pipeline"}</p>
+               </div>
+            </div>
+            <div className="flex items-center gap-1.5 p-1 bg-background rounded-xl border border-border shadow-sm">
+                <button 
+                  onClick={onNavigatePrevious}
+                  className="p-2 hover:bg-muted rounded-lg transition-all active:scale-95 disabled:opacity-30"
+                  disabled={dealIndex === 0}
+                >
+                  <ChevronLeft size={18} />
+                </button>
+                <div className="h-4 w-[1px] bg-border mx-1" />
+                <span className="text-xs font-bold px-2 text-muted-foreground min-w-[60px] text-center">
+                  {dealIndex + 1} / {totalDeals}
+                </span>
+                <div className="h-4 w-[1px] bg-border mx-1" />
+                <button 
+                   onClick={onNavigateNext}
+                   className="p-2 hover:bg-muted rounded-lg transition-all active:scale-95 disabled:opacity-30"
+                   disabled={dealIndex === totalDeals - 1}
+                >
+                  <ChevronRight size={18} />
+                </button>
+            </div>
+          </div>
+        )}
 
         {/* Tabs */}
         <div className="border-b border-border px-8 flex gap-8">

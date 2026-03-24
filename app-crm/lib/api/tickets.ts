@@ -21,4 +21,7 @@ export const ticketsApi = {
 
     getActivities: (id: string) =>
         apiClient.get<{ success: boolean; data: any[] }>(`/support/tickets/${id}/activities`),
+
+    delete: (id: string) =>
+        apiClient.delete<{ success: boolean; message: string }>(`/support/tickets/${id}`),
 }

@@ -22,9 +22,10 @@ interface LeadDetailsProps {
     onUpdate?: () => void
     onConvert?: () => void
     statuses?: any[]
+    isEmbedded?: boolean
 }
 
-export function LeadDetails({ lead, onClose, allLeads, currentIndex, onNavigate, onUpdate, onConvert, statuses = [] }: LeadDetailsProps) {
+export function LeadDetails({ lead, onClose, allLeads, currentIndex, onNavigate, onUpdate, onConvert, statuses = [], isEmbedded = false }: LeadDetailsProps) {
     const [activeTab, setActiveTab] = useState("overview")
     const [expandedSections, setExpandedSections] = useState<string[]>(["information"])
     const [activities, setActivities] = useState<Activity[]>([])
@@ -148,12 +149,183 @@ export function LeadDetails({ lead, onClose, allLeads, currentIndex, onNavigate,
 
     const getActivityIcon = (type: string) => {
         switch (type) {
-            case 'call': return <Phone size={14} className="text-blue-600" />
-            case 'email': return <Mail size={14} className="text-indigo-600" />
-            case 'meeting': return <Calendar size={14} className="text-emerald-600" />
-            case 'status_change': return <CheckCircle2 size={14} className="text-amber-600" />
-            default: return <MessageSquare size={14} className="text-slate-600" />
+            case 'call': return <Phone size={14} className="text-blue-600 dark:text-blue-400" />
+            case 'email': return <Mail size={14} className="text-indigo-600 dark:text-indigo-400" />
+            case 'meeting': return <Calendar size={14} className="text-emerald-600 dark:text-emerald-400" />
+            case 'status_change': return <CheckCircle2 size={14} className="text-amber-600 dark:text-amber-400" />
+            default: return <MessageSquare size={14} className="text-muted-foreground" />
         }
+    }
+
+    if (isEmbedded) {
+        return (
+            <div className="space-y-6">
+                {/* Tabs */}
+                <div className="flex gap-4 md:gap-6 border-b border-border overflow-x-auto">
+                    {[
+                        { id: "overview", label: "Overview", icon: Target },
+                        { id: "scoring", label: "Lead Scoring", icon: Zap },
+                        { id: "activity", label: "Activity", icon: MessageSquare }
+                    ].map((tab) => (
+                        <button
+                            key={tab.id}
+                            onClick={() => setActiveTab(tab.id)}
+                            className={cn(
+                                "py-3 px-1 text-sm font-semibold border-b-2 transition-all flex items-center gap-2 whitespace-nowrap",
+                                activeTab === tab.id
+                                    ? "border-blue-600 text-blue-600"
+                                    : "border-transparent text-muted-foreground hover:text-foreground",
+                            )}
+                        >
+                            <tab.icon className="h-4 w-4" />
+                            {tab.label}
+                        </button>
+                    ))}
+                </div>
+
+                {/* Body Content */}
+                <div className="pt-2">
+                    {activeTab === "overview" && (
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <div className="md:col-span-2 space-y-6">
+                                <div className="border border-border rounded-xl p-6 bg-primary/5">
+                                    <h3 className="font-bold text-foreground mb-4 text-sm flex items-center gap-2">
+                                        <Zap className="h-4 w-4 text-primary" />
+                                        Quick Actions
+                                    </h3>
+                                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                                        {[
+                                            { id: 'call', label: 'Log Call', icon: Phone },
+                                            { id: 'email', label: 'Send Email', icon: Mail },
+                                            { id: 'meeting', label: 'Schedule', icon: Calendar },
+                                            { id: 'note', label: 'Add Note', icon: MessageSquare }
+                                        ].map(action => (
+                                            <button
+                                                key={action.id}
+                                                onClick={() => handleQuickAction(action.id)}
+                                                disabled={isLogging !== null}
+                                                className="flex flex-col items-center gap-2 p-3 bg-card border border-border rounded-lg text-xs font-semibold hover:border-primary/50 hover:text-primary transition-all shadow-sm group"
+                                            >
+                                                {isLogging === action.id ? (
+                                                    <Loader2 size={16} className="animate-spin text-primary" />
+                                                ) : (
+                                                    <action.icon size={16} className="text-muted-foreground group-hover:text-primary transition-colors" />
+                                                )}
+                                                {action.label}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                                
+                                {/* Activity Card */}
+                                <Card className="overflow-hidden border-border">
+                                    <CardHeader className="bg-muted/30 pb-3 border-b border-border/50">
+                                        <CardTitle className="text-xs font-bold uppercase tracking-wider flex items-center justify-between">
+                                            <span>Contact Timeline</span>
+                                            {isLoadingActivities && <Loader2 size={12} className="animate-spin" />}
+                                        </CardTitle>
+                                    </CardHeader>
+                                    <CardContent className="p-0">
+                                        {activities.filter(a => a.type !== 'status_change').length > 0 ? (
+                                            <div className="divide-y divide-border/50">
+                                                {activities.filter(a => a.type !== 'status_change').slice(0, 5).map((activity) => (
+                                                    <div key={activity.id} className="p-4 hover:bg-muted/30 transition-colors">
+                                                        <div className="flex gap-3">
+                                                            <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
+                                                                {getActivityIcon(activity.type)}
+                                                            </div>
+                                                            <div className="flex-1 min-w-0">
+                                                                <div className="flex items-center justify-between mb-0.5">
+                                                                    <p className="text-sm font-bold text-foreground truncate">{activity.subject}</p>
+                                                                    <span className="text-[10px] font-medium text-slate-400 whitespace-nowrap">
+                                                                        {format(new Date(activity.occurred_at), "MMM d, HH:mm")}
+                                                                    </span>
+                                                                </div>
+                                                                <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed">{activity.description}</p>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        ) : (
+                                            <div className="text-center py-10 text-muted-foreground text-sm">No activity records.</div>
+                                        )}
+                                    </CardContent>
+                                </Card>
+                            </div>
+                            
+                            {/* Side Info */}
+                            <div className="space-y-6">
+                                <div className="border border-border rounded-xl overflow-hidden">
+                                     <div className="p-4 space-y-4 bg-card">
+                                        {[
+                                            { label: "Phone", value: lead.phone, icon: Phone, color: "text-blue-500" },
+                                            { label: "Email", value: lead.email, icon: Mail, color: "text-indigo-500" },
+                                            { label: "Job Title", value: lead.job_title, icon: Briefcase, color: "text-purple-500" },
+                                            { label: "Source", value: lead.source, icon: Globe, color: "text-blue-500" },
+                                            { label: "Status", value: lead.status, icon: Zap, color: "text-primary" }
+                                        ].map((item) => (
+                                            <div key={item.label}>
+                                                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-tight mb-1">{item.label}</p>
+                                                <p className="text-sm font-medium">{item.value || "—"}</p>
+                                            </div>
+                                        ))}
+                                     </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                    {activeTab === "scoring" && (
+                        <LeadScoringTab leadId={lead.id} onScoreUpdate={onUpdate} />
+                    )}
+                    {activeTab === "activity" && (
+                         <div className="max-w-3xl mx-auto">
+                            {/* Full Activity View Simplified */}
+                            <p className="text-sm text-muted-foreground mb-4">Full activity history for {getLeadFullName()}</p>
+                            {/* ... more simplified view ... */}
+                         </div>
+                    )}
+                </div>
+                
+                {/* Modals needed specifically for lead details */}
+                <LogCallModal
+                    isOpen={isLogCallModalOpen}
+                    onClose={() => setIsLogCallModalOpen(false)}
+                    leadId={lead.id}
+                    onSuccess={() => {
+                        fetchActivities()
+                        if (onUpdate) onUpdate()
+                    }}
+                />
+                <SendEmailModal
+                    isOpen={isSendEmailModalOpen}
+                    onClose={() => setIsSendEmailModalOpen(false)}
+                    lead={lead}
+                    onSuccess={() => {
+                        fetchActivities()
+                        if (onUpdate) onUpdate()
+                    }}
+                />
+                <ScheduleModal
+                    isOpen={isScheduleModalOpen}
+                    onClose={() => setIsScheduleModalOpen(false)}
+                    leadId={lead.id}
+                    onSuccess={() => {
+                        fetchActivities()
+                        if (onUpdate) onUpdate()
+                    }}
+                />
+                <AddNoteModal
+                    isOpen={isAddNoteModalOpen}
+                    onClose={() => setIsAddNoteModalOpen(false)}
+                    leadId={lead.id}
+                    onSuccess={() => {
+                        fetchActivities()
+                        if (onUpdate) onUpdate()
+                    }}
+                />
+            </div>
+        )
     }
 
     return (
@@ -183,10 +355,10 @@ export function LeadDetails({ lead, onClose, allLeads, currentIndex, onNavigate,
                                 <h1 className="text-base md:text-xl font-bold text-foreground truncate">{getLeadFullName()}</h1>
                                 <div className="flex items-center gap-2">
                                     <span className={cn(
-                                        "px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider",
-                                        lead.lead_quality === 'hot' ? "bg-red-100 text-red-700" :
-                                            lead.lead_quality === 'warm' ? "bg-yellow-100 text-yellow-700" :
-                                                "bg-cyan-100 text-cyan-700"
+                                        "px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border",
+                                        lead.lead_quality === 'hot' ? "bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20" :
+                                            lead.lead_quality === 'warm' ? "bg-yellow-500/10 text-yellow-600 dark:text-yellow-400 border-yellow-500/20" :
+                                                "bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border-cyan-500/20"
                                     )}>
                                         {lead.lead_quality || 'cold'}
                                     </span>
@@ -260,9 +432,9 @@ export function LeadDetails({ lead, onClose, allLeads, currentIndex, onNavigate,
                         {activeTab === "overview" && (
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 p-4 md:p-6">
                                 <div className="md:col-span-2 space-y-6">
-                                    <div className="border border-border rounded-xl p-6 bg-blue-50/20">
+                                    <div className="border border-border rounded-xl p-6 bg-primary/5">
                                         <h3 className="font-bold text-foreground mb-4 text-sm flex items-center gap-2">
-                                            <Zap className="h-4 w-4 text-blue-600" />
+                                            <Zap className="h-4 w-4 text-primary" />
                                             Quick Actions
                                         </h3>
                                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -276,12 +448,12 @@ export function LeadDetails({ lead, onClose, allLeads, currentIndex, onNavigate,
                                                     key={action.id}
                                                     onClick={() => handleQuickAction(action.id)}
                                                     disabled={isLogging !== null}
-                                                    className="flex flex-col items-center gap-2 p-3 bg-white border border-border rounded-lg text-xs font-semibold hover:border-blue-400 hover:text-blue-600 transition-all shadow-sm group"
+                                                    className="flex flex-col items-center gap-2 p-3 bg-card border border-border rounded-lg text-xs font-semibold hover:border-primary/50 hover:text-primary transition-all shadow-sm group"
                                                 >
                                                     {isLogging === action.id ? (
-                                                        <Loader2 size={16} className="animate-spin text-blue-600" />
+                                                        <Loader2 size={16} className="animate-spin text-primary" />
                                                     ) : (
-                                                        <action.icon size={16} className="text-slate-500 group-hover:text-blue-600 transition-colors" />
+                                                        <action.icon size={16} className="text-muted-foreground group-hover:text-primary transition-colors" />
                                                     )}
                                                     {action.label}
                                                 </button>
@@ -302,7 +474,7 @@ export function LeadDetails({ lead, onClose, allLeads, currentIndex, onNavigate,
                                                     {activities.filter(a => a.type !== 'status_change').slice(0, 5).map((activity) => (
                                                         <div key={activity.id} className="p-4 hover:bg-muted/30 transition-colors">
                                                             <div className="flex gap-3">
-                                                                <div className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center flex-shrink-0">
+                                                                <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
                                                                     {getActivityIcon(activity.type)}
                                                                 </div>
                                                                 <div className="flex-1 min-w-0">
@@ -342,11 +514,11 @@ export function LeadDetails({ lead, onClose, allLeads, currentIndex, onNavigate,
 
                                                                                 return (
                                                                                     <div className="space-y-2">
-                                                                                        <div className="flex items-center gap-2 py-1 px-2 bg-slate-50 border border-slate-100 w-fit rounded-md">
-                                                                                            <Badge variant="outline" className="capitalize bg-white text-slate-500 border-slate-200 px-1.5 py-0 text-[9px] font-medium">
+                                                                                        <div className="flex items-center gap-2 py-1 px-2 bg-muted/50 border border-border w-fit rounded-md">
+                                                                                            <Badge variant="outline" className="capitalize bg-card text-muted-foreground border-border px-1.5 py-0 text-[9px] font-medium">
                                                                                                 {fromStatus.label}
                                                                                             </Badge>
-                                                                                            <ArrowRight size={10} className="text-slate-300" />
+                                                                                            <ArrowRight size={10} className="text-muted-foreground/30" />
                                                                                             <Badge
                                                                                                 className="capitalize text-white border-transparent px-1.5 py-0 text-[10px] font-bold shadow-sm"
                                                                                                 style={{ backgroundColor: toStatus.color }}
@@ -355,7 +527,7 @@ export function LeadDetails({ lead, onClose, allLeads, currentIndex, onNavigate,
                                                                                             </Badge>
                                                                                         </div>
                                                                                         {reason && (
-                                                                                            <p className="text-[10px] text-slate-500 italic border-l border-indigo-200 pl-2">
+                                                                                            <p className="text-[10px] text-muted-foreground italic border-l border-primary/30 pl-2">
                                                                                                 "{reason}"
                                                                                             </p>
                                                                                         )}
@@ -371,8 +543,8 @@ export function LeadDetails({ lead, onClose, allLeads, currentIndex, onNavigate,
                                                                         <div className="flex flex-wrap gap-2 mt-2">
                                                                             {activity.call_direction && (
                                                                                 <span className={cn(
-                                                                                    "px-1.5 py-0.5 rounded-md text-[10px] font-bold flex items-center gap-1",
-                                                                                    activity.call_direction === 'Inbound' ? "bg-emerald-50 text-emerald-700 border border-emerald-100" : "bg-blue-50 text-blue-700 border border-blue-100"
+                                                                                    "px-1.5 py-0.5 rounded-md text-[10px] font-bold flex items-center gap-1 border",
+                                                                                    activity.call_direction === 'Inbound' ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20" : "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20"
                                                                                 )}>
                                                                                     {activity.call_direction === 'Inbound' ? <PhoneIncoming size={10} /> : <PhoneOutgoing size={10} />}
                                                                                     {activity.call_direction}
@@ -399,10 +571,10 @@ export function LeadDetails({ lead, onClose, allLeads, currentIndex, onNavigate,
                                                                     )}
 
                                                                     <div className="flex items-center gap-1.5 mt-2.5">
-                                                                        <div className="w-4 h-4 rounded-full bg-blue-100 flex items-center justify-center">
-                                                                            <UserCheck size={10} className="text-blue-600" />
+                                                                        <div className="w-4 h-4 rounded-full bg-primary/10 flex items-center justify-center">
+                                                                            <UserCheck size={10} className="text-primary" />
                                                                         </div>
-                                                                        <span className="text-[10px] font-medium text-blue-600/80 uppercase tracking-tight">
+                                                                        <span className="text-[10px] font-medium text-primary/80 uppercase tracking-tight">
                                                                             {activity.creator_name || "System"}
                                                                         </span>
                                                                     </div>
@@ -444,32 +616,32 @@ export function LeadDetails({ lead, onClose, allLeads, currentIndex, onNavigate,
                                             />
                                         </button>
                                         {expandedSections.includes("information") && (
-                                            <div className="p-4 space-y-5 bg-white">
+                                            <div className="p-4 space-y-5 bg-card">
                                                 <div className="grid grid-cols-1 gap-4">
                                                     {[
-                                                        { label: "Phone", value: lead.phone, icon: Phone },
-                                                        { label: "Email", value: lead.email, icon: Mail },
-                                                        { label: "Job Title", value: lead.job_title, icon: Briefcase },
-                                                        { label: "Industry", value: lead.industry, icon: Building2 },
-                                                        { label: "Source", value: lead.source, icon: Globe },
-                                                        { label: "Company Size", value: lead.company_size, icon: User },
-                                                        { label: "Annual Revenue", value: lead.annual_revenue, icon: DollarSign },
-                                                        { label: "Website", value: lead.website, icon: Globe, isLink: true },
-                                                        { label: "Country", value: lead.country, icon: Globe },
-                                                        { label: "Status", value: lead.status, icon: Zap },
-                                                        { label: "Lead Owner", value: lead.owner_name, icon: UserCheck }
+                                                        { label: "Phone", value: lead.phone, icon: Phone, color: "text-blue-500" },
+                                                        { label: "Email", value: lead.email, icon: Mail, color: "text-indigo-500" },
+                                                        { label: "Job Title", value: lead.job_title, icon: Briefcase, color: "text-purple-500" },
+                                                        { label: "Industry", value: lead.industry, icon: Building2, color: "text-emerald-500" },
+                                                        { label: "Source", value: lead.source, icon: Globe, color: "text-blue-500" },
+                                                        { label: "Company Size", value: lead.company_size, icon: User, color: "text-slate-500" },
+                                                        { label: "Annual Revenue", value: lead.annual_revenue, icon: DollarSign, color: "text-amber-500" },
+                                                        { label: "Website", value: lead.website, icon: Globe, isLink: true, color: "text-blue-500" },
+                                                        { label: "Country", value: lead.country, icon: Globe, color: "text-emerald-500" },
+                                                        { label: "Status", value: lead.status, icon: Zap, color: "text-primary" },
+                                                        { label: "Lead Owner", value: lead.owner_name, icon: UserCheck, color: "text-primary" }
                                                     ].map((item) => (
                                                         <div key={item.label} className="group">
                                                             <div className="flex items-center gap-2 mb-1">
-                                                                <item.icon size={12} className="text-blue-600/60" />
-                                                                <p className="text-[10px] font-bold text-blue-600/70 uppercase tracking-tight">{item.label}</p>
+                                                                <item.icon size={12} className={cn(item.color, "opacity-70")} />
+                                                                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-tight">{item.label}</p>
                                                             </div>
                                                             {item.isLink && item.value ? (
                                                                 <a
                                                                     href={item.value.startsWith('http') ? item.value : `https://${item.value}`}
                                                                     target="_blank"
                                                                     rel="noopener noreferrer"
-                                                                    className="text-sm font-medium text-blue-600 hover:underline flex items-center gap-1"
+                                                                    className="text-sm font-medium text-primary hover:underline flex items-center gap-1"
                                                                 >
                                                                     {item.value}
                                                                 </a>
@@ -497,13 +669,13 @@ export function LeadDetails({ lead, onClose, allLeads, currentIndex, onNavigate,
                                     Activity History
                                 </h2>
                                 {activities.length > 0 ? (
-                                    <div className="space-y-8 relative before:absolute before:inset-0 before:ml-[1.125rem] before:-translate-x-px before:h-full before:w-0.5 before:bg-gradient-to-b before:from-blue-100 before:via-slate-100 before:to-transparent">
+                                    <div className="space-y-8 relative before:absolute before:inset-0 before:ml-[1.125rem] before:-translate-x-px before:h-full before:w-0.5 before:bg-gradient-to-b before:from-primary/20 before:via-muted before:to-transparent">
                                         {activities.map((activity) => (
                                             <div key={activity.id} className="relative flex items-start gap-4">
-                                                <div className="relative z-10 w-9 h-9 rounded-full bg-white border-2 border-slate-100 shadow-sm flex items-center justify-center flex-shrink-0">
+                                                <div className="relative z-10 w-9 h-9 rounded-full bg-card border-2 border-border shadow-sm flex items-center justify-center flex-shrink-0">
                                                     {getActivityIcon(activity.type)}
                                                 </div>
-                                                <div className="flex-1 min-w-0 bg-white border border-border rounded-xl p-4 shadow-sm hover:shadow-md transition-all">
+                                                <div className="flex-1 min-w-0 bg-card border border-border rounded-xl p-4 shadow-sm hover:shadow-md transition-all">
                                                     <div className="flex items-center justify-between mb-2">
                                                         <h3 className="text-sm font-bold text-foreground">{activity.subject}</h3>
                                                         <span className="text-[10px] font-bold text-slate-400 uppercase tracking-tighter">
@@ -542,18 +714,18 @@ export function LeadDetails({ lead, onClose, allLeads, currentIndex, onNavigate,
 
                                                                 return (
                                                                     <>
-                                                                        <div className="flex items-center gap-3 py-2 px-3 bg-slate-50 border border-slate-100 w-fit rounded-lg">
+                                                                        <div className="flex items-center gap-3 py-2 px-3 bg-muted/50 border border-border w-fit rounded-lg">
                                                                             <div className="flex flex-col items-center">
-                                                                                <span className="text-[8px] font-bold text-slate-400 uppercase mb-1">From</span>
-                                                                                <Badge variant="outline" className="capitalize bg-white text-slate-600 border-slate-200 px-2 py-0 text-[10px]">
+                                                                                <span className="text-[8px] font-bold text-muted-foreground uppercase mb-1">From</span>
+                                                                                <Badge variant="outline" className="capitalize bg-card text-muted-foreground border-border px-2 py-0 text-[10px]">
                                                                                     {fromStatus.label}
                                                                                 </Badge>
                                                                             </div>
 
-                                                                            <ArrowRight size={14} className="text-slate-300 mt-4" />
+                                                                            <ArrowRight size={14} className="text-muted-foreground/30 mt-4" />
 
                                                                             <div className="flex flex-col items-center">
-                                                                                <span className="text-[8px] font-bold text-slate-400 uppercase mb-1">To</span>
+                                                                                <span className="text-[8px] font-bold text-muted-foreground uppercase mb-1">To</span>
                                                                                 <Badge
                                                                                     className="capitalize text-white border-transparent px-2 py-0 text-[10px] font-bold shadow-sm"
                                                                                     style={{ backgroundColor: toStatus.color }}
@@ -563,9 +735,9 @@ export function LeadDetails({ lead, onClose, allLeads, currentIndex, onNavigate,
                                                                             </div>
                                                                         </div>
                                                                         {reason && (
-                                                                            <div className="flex flex-col gap-1.5 pl-3 border-l-2 border-indigo-100">
-                                                                                <span className="text-[9px] font-bold text-indigo-400 uppercase tracking-wider">Remarks</span>
-                                                                                <p className="text-xs text-slate-600 italic leading-relaxed">
+                                                                            <div className="flex flex-col gap-1.5 pl-3 border-l-2 border-primary/30">
+                                                                                <span className="text-[9px] font-bold text-primary opacity-60 uppercase tracking-wider">Remarks</span>
+                                                                                <p className="text-xs text-muted-foreground italic leading-relaxed">
                                                                                     "{reason}"
                                                                                 </p>
                                                                             </div>
@@ -575,17 +747,17 @@ export function LeadDetails({ lead, onClose, allLeads, currentIndex, onNavigate,
                                                             })()}
                                                         </div>
                                                     ) : (
-                                                        <p className="text-xs text-slate-600 leading-relaxed mb-4">{activity.description}</p>
+                                                        <p className="text-xs text-muted-foreground leading-relaxed mb-4">{activity.description}</p>
                                                     )}
 
                                                     {activity.type === 'call' && (
-                                                        <div className="flex flex-wrap gap-2 mb-4 bg-slate-50/50 p-3 rounded-lg border border-slate-100">
+                                                        <div className="flex flex-wrap gap-2 mb-4 bg-muted/30 p-3 rounded-lg border border-border">
                                                             {activity.call_direction && (
                                                                 <div className="flex flex-col gap-1">
-                                                                    <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Type</span>
+                                                                    <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider">Type</span>
                                                                     <span className={cn(
                                                                         "px-2 py-1 rounded-md text-[10px] font-bold flex items-center gap-1 w-fit",
-                                                                        activity.call_direction === 'Inbound' ? "bg-emerald-100 text-emerald-700" : "bg-blue-100 text-blue-700"
+                                                                        activity.call_direction === 'Inbound' ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "bg-blue-500/10 text-blue-600 dark:text-blue-400"
                                                                     )}>
                                                                         {activity.call_direction}
                                                                     </span>
@@ -593,16 +765,16 @@ export function LeadDetails({ lead, onClose, allLeads, currentIndex, onNavigate,
                                                             )}
                                                             {activity.call_outcome && (
                                                                 <div className="flex flex-col gap-1">
-                                                                    <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Outcome</span>
-                                                                    <span className="px-2 py-1 rounded-md bg-slate-200 text-slate-700 text-[10px] font-bold w-fit">
+                                                                    <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider">Outcome</span>
+                                                                    <span className="px-2 py-1 rounded-md bg-muted text-foreground text-[10px] font-bold w-fit border border-border">
                                                                         {activity.call_outcome}
                                                                     </span>
                                                                 </div>
                                                             )}
                                                             {activity.duration_minutes && (
                                                                 <div className="flex flex-col gap-1">
-                                                                    <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Duration</span>
-                                                                    <span className="px-2 py-1 rounded-md bg-slate-100 text-slate-600 text-[10px] font-bold w-fit flex items-center gap-1">
+                                                                    <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider">Duration</span>
+                                                                    <span className="px-2 py-1 rounded-md bg-muted/50 text-muted-foreground text-[10px] font-bold w-fit flex items-center gap-1 border border-border">
                                                                         <Clock size={10} />
                                                                         {activity.duration_minutes} mins
                                                                     </span>
@@ -610,10 +782,10 @@ export function LeadDetails({ lead, onClose, allLeads, currentIndex, onNavigate,
                                                             )}
                                                             {activity.next_follow_up && (
                                                                 <div className="flex flex-col gap-1">
-                                                                    <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Follow-up</span>
-                                                                    <span className="px-2 py-1 rounded-md bg-indigo-100 text-indigo-700 text-[10px] font-bold w-fit flex items-center gap-1">
+                                                                    <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider">Follow-up</span>
+                                                                    <span className="px-2 py-1 rounded-md bg-primary/10 text-primary text-[10px] font-bold w-fit flex items-center gap-1 border border-primary/20">
                                                                         <Calendar size={10} />
-                                                                        {format(new Date(activity.next_follow_up), "MMM d, yyyy · HH:mm")}
+                                                                        {format(new Date(activity.next_follow_up), "MMM d")}
                                                                     </span>
                                                                 </div>
                                                             )}

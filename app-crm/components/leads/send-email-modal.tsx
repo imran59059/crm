@@ -111,7 +111,7 @@ export function SendEmailModal({ isOpen, onClose, lead, onSuccess }: SendEmailMo
                         </div>
                     </DialogHeader>
 
-                    <div className="p-6 space-y-4 bg-white">
+                    <div className="p-6 space-y-4 bg-card">
                         <div className="flex flex-col sm:flex-row gap-4">
                             <div className="flex-1 space-y-2">
                                 <Label className="text-[10px] font-bold uppercase text-slate-500 tracking-wider flex items-center gap-1">
@@ -161,21 +161,21 @@ export function SendEmailModal({ isOpen, onClose, lead, onSuccess }: SendEmailMo
                             <Label className="text-[10px] font-bold uppercase text-slate-500 tracking-wider">Message Content</Label>
                             <div className="border border-slate-200 rounded-xl overflow-hidden focus-within:ring-2 focus-within:ring-emerald-500/20 transition-all">
                                 {/* Toolbar Placeholder */}
-                                <div className="bg-slate-50 border-b border-slate-200 p-2 flex items-center gap-1">
-                                    <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-slate-600 hover:bg-white hover:text-emerald-600 transition-colors">
+                                <div className="bg-muted border-b border-border p-2 flex items-center gap-1">
+                                    <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:bg-card hover:text-primary transition-colors">
                                         <Bold size={16} />
                                     </Button>
-                                    <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-slate-600 hover:bg-white hover:text-emerald-600 transition-colors">
+                                    <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:bg-card hover:text-primary transition-colors">
                                         <Italic size={16} />
                                     </Button>
-                                    <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-slate-600 hover:bg-white hover:text-emerald-600 transition-colors">
+                                    <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:bg-card hover:text-primary transition-colors">
                                         <List size={16} />
                                     </Button>
-                                    <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-slate-600 hover:bg-white hover:text-emerald-600 transition-colors">
+                                    <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:bg-card hover:text-primary transition-colors">
                                         <LinkIcon size={16} />
                                     </Button>
-                                    <div className="w-px h-4 bg-slate-300 mx-1" />
-                                    <Button type="button" variant="ghost" size="sm" className="h-8 text-[11px] font-bold text-slate-500 uppercase tracking-tight">
+                                    <div className="w-px h-4 bg-border mx-1" />
+                                    <Button type="button" variant="ghost" size="sm" className="h-8 text-[11px] font-bold text-muted-foreground uppercase tracking-tight">
                                         Variable: [Lead Name]
                                     </Button>
                                 </div>
@@ -190,8 +190,8 @@ export function SendEmailModal({ isOpen, onClose, lead, onSuccess }: SendEmailMo
                         </div>
                     </div>
 
-                    <DialogFooter className="p-6 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-3">
-                        <Button type="button" variant="ghost" className="text-slate-500 hover:text-slate-700 hover:bg-slate-200/50">
+                    <DialogFooter className="p-6 bg-muted/30 border-t border-border flex items-center justify-between gap-3">
+                        <Button type="button" variant="ghost" className="text-muted-foreground hover:text-foreground hover:bg-muted">
                             <Paperclip size={18} className="mr-2" />
                             Attach File
                         </Button>
