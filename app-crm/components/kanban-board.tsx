@@ -234,7 +234,7 @@ export function KanbanBoard() {
             form="create-deal-form"
             type="submit"
             disabled={createDealMutation.isPending}
-            className="flex-1 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold py-6 shadow-lg shadow-blue-500/20"
+            className="flex-1 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold py-6 shadow-lg shadow-primary/20"
           >
             {createDealMutation.isPending ? (
               <>
@@ -369,13 +369,13 @@ export function KanbanBoard() {
                           }}
                           className={cn(
                             "relative inline-block transition-all focus:outline-none z-10 hover:z-20",
-                            isSelected ? "scale-110 z-30 ring-2 ring-blue-500 rounded-full" : "opacity-60 grayscale hover:opacity-100 hover:grayscale-0"
+                            isSelected ? "scale-110 z-30 ring-2 ring-primary rounded-full shadow-lg" : "opacity-60 grayscale hover:opacity-100 hover:grayscale-0 shadow-sm"
                           )}
                           title={`${u.first_name} ${u.last_name}${isMe ? " (You)" : ""}`}
                         >
                           <Avatar className={cn(
-                            "h-10 w-10 border-2 border-primary-foreground shadow-sm transition-transform duration-200",
-                            isMe && "ring-1 ring-blue-400"
+                            "h-10 w-10 border-2 border-background shadow-sm transition-all duration-200",
+                            isMe && "ring-1 ring-primary/40"
                           )}>
                             {u.avatar ? <AvatarImage src={u.avatar} /> : null}
                             <AvatarFallback className={cn(
@@ -386,8 +386,8 @@ export function KanbanBoard() {
                             </AvatarFallback>
                           </Avatar>
                           {isMe && (
-                            <div className="absolute -top-1 -right-1 bg-blue-500 rounded-full p-0.5 border border-primary-foreground shadow-sm z-40">
-                              <Shield size={10} className="text-white" />
+                            <div className="absolute -top-1 -right-1 bg-primary rounded-full p-0.5 border border-background shadow-sm z-40">
+                              <Shield size={10} className="text-primary-foreground" />
                             </div>
                           )}
                         </button>
@@ -446,7 +446,7 @@ export function KanbanBoard() {
                     const allIds = availableUsers.map(u => String(u.id))
                     setSelectedOwners(allIds)
                   }}
-                  className="group flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-blue-600 hover:bg-blue-50 rounded-lg transition-all active:scale-95 whitespace-nowrap"
+                  className="group flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-primary hover:bg-primary/10 rounded-lg transition-all active:scale-95 whitespace-nowrap"
                 >
                   <Plus size={14} className="group-hover:rotate-90 transition-transform" />
                   Select all
@@ -470,7 +470,7 @@ export function KanbanBoard() {
             <select
               value={selectedPipeline || ""}
               onChange={(e) => handlePipelineChange(e.target.value)}
-              className="px-3 py-2 border border-border rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500 min-w-[200px] text-sm"
+              className="px-3 py-2 border border-border rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 min-w-[200px] text-sm"
             >
               {pipelines.map((pipeline) => (
                 <option key={pipeline.id} value={pipeline.id}>
@@ -576,7 +576,7 @@ export function KanbanBoard() {
                   type="text"
                   value={newStageName}
                   onChange={(e) => setNewStageName(e.target.value)}
-                  className="w-full px-4 py-2.5 border border-border rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all"
+                  className="w-full px-4 py-2.5 border border-border rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all"
                   placeholder="e.g. Negotiation"
                   autoFocus
                 />
@@ -587,7 +587,7 @@ export function KanbanBoard() {
                 <select
                   value={newStageCategory}
                   onChange={(e) => setNewStageCategory(e.target.value)}
-                  className="w-full px-4 py-2.5 border border-border rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all"
+                  className="w-full px-4 py-2.5 border border-border rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all"
                 >
                   <option value="Open">Open (Active Deal)</option>
                   <option value="Closed Won">Won (Successful Deal)</option>
@@ -612,7 +612,7 @@ export function KanbanBoard() {
               <button
                 onClick={handleAddStage}
                 disabled={createStageMutation.isPending}
-                className="flex-1 px-4 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-all font-semibold text-sm shadow-md active:scale-95 flex items-center justify-center gap-2"
+                className="flex-1 px-4 py-2.5 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-all font-semibold text-sm shadow-md active:scale-95 flex items-center justify-center gap-2"
               >
                 {createStageMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
                 Add Stage

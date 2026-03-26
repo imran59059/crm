@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { Loader2, Zap, Target, DollarSign, UserCheck, Clock, AlertTriangle, History, CheckCircle2, ChevronDown } from "lucide-react"
+import { Loader2, Zap, Target, DollarSign, UserCheck, Clock, AlertTriangle, History, CheckCircle2, ChevronDown, Award } from "lucide-react"
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts'
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -10,8 +10,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Label } from "@/components/ui/label"
 import { scoringApi, type ScoringData } from "@/lib/api/scoring"
 import { cn } from "@/lib/utils"
-import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
+import { Slider } from "@/components/ui/slider"
+import { Badge } from "@/components/ui/badge"
+import { Separator } from "@/components/ui/separator"
+import { TooltipProvider, Tooltip as UITooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip"
 
 interface LeadScoringTabProps {
     leadId: string
@@ -44,9 +47,25 @@ export function LeadScoringTab({ leadId, onScoreUpdate }: LeadScoringTabProps) {
     const handleScoreSubmit = async () => {
         try {
             setIsSubmitting(true)
+            // Normalize 1-10 scores to 10-100 for backend consistency
+            const normalizedData = { ...data };
+            const frameworks = {
+                'BANT': ['budget', 'authority', 'need', 'timeline'],
+                'CHAMP': ['challenges', 'authority', 'money', 'priority']
+            };
+
+            const fieldsToNormalize = frameworks[framework as 'BANT' | 'CHAMP'];
+            if (fieldsToNormalize) {
+                fieldsToNormalize.forEach(field => {
+                    if (normalizedData[field]) {
+                        normalizedData[field] = Number(normalizedData[field]) * 2.5;
+                    }
+                });
+            }
+
             await scoringApi.addScore(leadId, {
                 framework_type: framework,
-                data: data
+                data: normalizedData
             })
             toast.success("Lead score updated successfully!")
             fetchHistory()
@@ -61,420 +80,358 @@ export function LeadScoringTab({ leadId, onScoreUpdate }: LeadScoringTabProps) {
 
 
 
+    const getSliderLabel = (val: number) => {
+        if (val === 0) return { text: "Not Set", color: "text-muted-foreground" };
+        if (val <= 3) return { text: "Low / Generic", color: "text-red-500" };
+        if (val <= 7) return { text: "Medium / Solid", color: "text-blue-500" };
+        return { text: "High / Critical", color: "text-green-500" };
+    }
+
     const renderBANTForm = () => (
-        <div className="grid gap-6 py-2">
-            <div className="space-y-2">
-                <Label className="flex items-center gap-2"><DollarSign className="h-4 w-4 text-green-500" /> Budget</Label>
-                <div className="space-y-2">
-                    <Input
-                        type="number"
-                        min="0"
-                        max="100"
-                        value={data.budget || ""}
-                        onChange={(e) => setData({ ...data, budget: e.target.value })}
-                        placeholder="Score (e.g. 25)"
-                    />
-                    <Textarea
-                        value={data.budget_note || ""}
-                        onChange={(e) => setData({ ...data, budget_note: e.target.value })}
-                        placeholder="Add a note about budget..."
-                        className="h-20 min-h-[80px]"
-                    />
-                </div>
-            </div>
-            <div className="space-y-2">
-                <Label className="flex items-center gap-2"><UserCheck className="h-4 w-4 text-blue-500" /> Authority</Label>
-                <div className="space-y-2">
-                    <Input
-                        type="number"
-                        min="0"
-                        max="100"
-                        value={data.authority || ""}
-                        onChange={(e) => setData({ ...data, authority: e.target.value })}
-                        placeholder="Score (e.g. 25)"
-                    />
-                    <Textarea
-                        value={data.authority_note || ""}
-                        onChange={(e) => setData({ ...data, authority_note: e.target.value })}
-                        placeholder="Add a note about authority..."
-                        className="h-20 min-h-[80px]"
-                    />
-                </div>
-            </div>
-            <div className="space-y-2">
-                <Label className="flex items-center gap-2"><Target className="h-4 w-4 text-red-500" /> Need</Label>
-                <div className="space-y-2">
-                    <Input
-                        type="number"
-                        min="0"
-                        max="100"
-                        value={data.need || ""}
-                        onChange={(e) => setData({ ...data, need: e.target.value })}
-                        placeholder="Score (e.g. 25)"
-                    />
-                    <Textarea
-                        value={data.need_note || ""}
-                        onChange={(e) => setData({ ...data, need_note: e.target.value })}
-                        placeholder="Add a note about need..."
-                        className="h-20 min-h-[80px]"
-                    />
-                </div>
-            </div>
-            <div className="space-y-2">
-                <Label className="flex items-center gap-2"><Clock className="h-4 w-4 text-purple-500" /> Timeline</Label>
-                <div className="space-y-2">
-                    <Input
-                        type="number"
-                        min="0"
-                        max="100"
-                        value={data.timeline || ""}
-                        onChange={(e) => setData({ ...data, timeline: e.target.value })}
-                        placeholder="Score (e.g. 25)"
-                    />
-                    <Textarea
-                        value={data.timeline_note || ""}
-                        onChange={(e) => setData({ ...data, timeline_note: e.target.value })}
-                        placeholder="Add a note about timeline..."
-                        className="h-20 min-h-[80px]"
-                    />
-                </div>
-            </div>
+        <div className="grid grid-cols-2 gap-3 py-1">
+            {[
+                { field: 'budget', label: 'Budget', icon: <DollarSign className="h-3 w-3" />, color: "text-green-500", bg: "bg-green-50" },
+                { field: 'authority', label: 'Authority', icon: <UserCheck className="h-3 w-3" />, color: "text-blue-500", bg: "bg-blue-50" },
+                { field: 'need', label: 'Need', icon: <Target className="h-3 w-3" />, color: "text-red-500", bg: "bg-red-50" },
+                { field: 'timeline', label: 'Timeline', icon: <Clock className="h-3 w-3" />, color: "text-purple-500", bg: "bg-purple-50" }
+            ].map((item) => {
+                const labelInfo = getSliderLabel(Number(data[item.field]) || 0);
+                return (
+                    <div key={item.field} className="space-y-1.5 p-2 rounded-md border bg-muted/20">
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-1.5 overflow-hidden">
+                                <div className={cn("p-1 rounded", item.bg, item.color)}>
+                                    {item.icon}
+                                </div>
+                                <Label className="text-[10px] font-black truncate">{item.label}</Label>
+                            </div>
+                            <span className="text-[10px] font-black text-foreground">
+                                {data[item.field] || 0}/10
+                            </span>
+                        </div>
+                        <Slider
+                            min={0}
+                            max={10}
+                            step={1}
+                            value={[Number(data[item.field]) || 0]}
+                            onValueChange={(val) => setData({ ...data, [item.field]: val[0] })}
+                            className="py-0.5"
+                        />
+                         <input 
+                            value={data[`${item.field}_note`] || ""}
+                            onChange={(e) => setData({ ...data, [`${item.field}_note`]: e.target.value })}
+                            placeholder="Note..."
+                            className="w-full text-[9px] bg-transparent border-b border-muted hover:border-primary/30 focus:border-primary outline-none py-0.5"
+                        />
+                    </div>
+                )
+            })}
         </div>
     )
 
     const renderCHAMPForm = () => (
-        <div className="grid gap-6 py-2">
-            <div className="space-y-2">
-                <Label className="flex items-center gap-2"><AlertTriangle className="h-4 w-4 text-orange-500" /> Challenges</Label>
-                <div className="space-y-2">
-                    <Input
-                        type="number"
-                        min="0"
-                        max="100"
-                        value={data.challenges || ""}
-                        onChange={(e) => setData({ ...data, challenges: e.target.value })}
-                        placeholder="Score (e.g. 30)"
-                    />
-                    <Textarea
-                        value={data.challenges_note || ""}
-                        onChange={(e) => setData({ ...data, challenges_note: e.target.value })}
-                        placeholder="Add a note about challenges..."
-                        className="h-20 min-h-[80px]"
-                    />
-                </div>
-            </div>
-            <div className="space-y-2">
-                <Label className="flex items-center gap-2"><UserCheck className="h-4 w-4 text-blue-500" /> Authority</Label>
-                <div className="space-y-2">
-                    <Input
-                        type="number"
-                        min="0"
-                        max="100"
-                        value={data.authority || ""}
-                        onChange={(e) => setData({ ...data, authority: e.target.value })}
-                        placeholder="Score (e.g. 20)"
-                    />
-                    <Textarea
-                        value={data.authority_note || ""}
-                        onChange={(e) => setData({ ...data, authority_note: e.target.value })}
-                        placeholder="Add a note about authority..."
-                        className="h-20 min-h-[80px]"
-                    />
-                </div>
-            </div>
-            <div className="space-y-2">
-                <Label className="flex items-center gap-2"><DollarSign className="h-4 w-4 text-green-500" /> Money</Label>
-                <div className="space-y-2">
-                    <Input
-                        type="number"
-                        min="0"
-                        max="100"
-                        value={data.money || ""}
-                        onChange={(e) => setData({ ...data, money: e.target.value })}
-                        placeholder="Score (e.g. 30)"
-                    />
-                    <Textarea
-                        value={data.money_note || ""}
-                        onChange={(e) => setData({ ...data, money_note: e.target.value })}
-                        placeholder="Add a note about money..."
-                        className="h-20 min-h-[80px]"
-                    />
-                </div>
-            </div>
-            <div className="space-y-2">
-                <Label className="flex items-center gap-2"><Zap className="h-4 w-4 text-yellow-500" /> Priority</Label>
-                <div className="space-y-2">
-                    <Input
-                        type="number"
-                        min="0"
-                        max="100"
-                        value={data.priority || ""}
-                        onChange={(e) => setData({ ...data, priority: e.target.value })}
-                        placeholder="Score (e.g. 20)"
-                    />
-                    <Textarea
-                        value={data.priority_note || ""}
-                        onChange={(e) => setData({ ...data, priority_note: e.target.value })}
-                        placeholder="Add a note about priority..."
-                        className="h-20 min-h-[80px]"
-                    />
-                </div>
-            </div>
+        <div className="grid grid-cols-2 gap-3 py-1">
+            {[
+                { field: 'challenges', label: 'Challenges', icon: <AlertTriangle className="h-3 w-3" />, color: "text-orange-500", bg: "bg-orange-50" },
+                { field: 'authority', label: 'Authority', icon: <UserCheck className="h-3 w-3" />, color: "text-blue-500", bg: "bg-blue-50" },
+                { field: 'money', label: 'Money', icon: <DollarSign className="h-3 w-3" />, color: "text-green-500", bg: "bg-green-50" },
+                { field: 'priority', label: 'Priority', icon: <Zap className="h-3 w-3" />, color: "text-yellow-500", bg: "bg-yellow-50" }
+            ].map((item) => {
+                const labelInfo = getSliderLabel(Number(data[item.field]) || 0);
+                return (
+                    <div key={item.field} className="space-y-1.5 p-2 rounded-md border bg-muted/20">
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-1.5 overflow-hidden">
+                                <div className={cn("p-1 rounded", item.bg, item.color)}>
+                                    {item.icon}
+                                </div>
+                                <Label className="text-[10px] font-black truncate">{item.label}</Label>
+                            </div>
+                            <span className="text-[10px] font-black text-foreground">
+                                {data[item.field] || 0}/10
+                            </span>
+                        </div>
+                        <Slider
+                            min={0}
+                            max={10}
+                            step={1}
+                            value={[Number(data[item.field]) || 0]}
+                            onValueChange={(val) => setData({ ...data, [item.field]: val[0] })}
+                            className="py-0.5"
+                        />
+                         <input 
+                            value={data[`${item.field}_note`] || ""}
+                            onChange={(e) => setData({ ...data, [`${item.field}_note`]: e.target.value })}
+                            placeholder="Note..."
+                            className="w-full text-[9px] bg-transparent border-b border-muted hover:border-primary/30 focus:border-primary outline-none py-0.5"
+                        />
+                    </div>
+                )
+            })}
         </div>
     )
 
     const latestScore = history[0]
 
-    const renderPieChart = () => {
-        // Extract latest scores
+    const renderStatusSummary = () => {
+        // Calculation logic preserved
         let automated = 0;
         let bant = 0;
         let champ = 0;
-
-        // Group by framework to find latest
         const latestByFramework: any = {};
         history.forEach(item => {
             if (!latestByFramework[item.framework_type]) {
                 latestByFramework[item.framework_type] = item.score;
             }
         });
-
         if (latestByFramework['AUTOMATED']) automated = latestByFramework['AUTOMATED'];
         if (latestByFramework['BANT']) bant = latestByFramework['BANT'];
         if (latestByFramework['CHAMP']) champ = latestByFramework['CHAMP'];
-
         const totalSum = automated + bant + champ;
-
-        // Dynamic Denominator: Divide by number of frameworks that have a score
         const activeFrameworkCount = [automated, bant, champ].filter(s => s > 0).length;
         const avgScore = activeFrameworkCount > 0 ? Math.round(totalSum / activeFrameworkCount) : 0;
 
-        // Calculate raw points display
-        const getData = (name: string, value: number, color: string) => ({
-            name,
-            value, // Absolute value for chart sizing
-            raw: value.toString(),
-            fill: color
-        });
-
+        const getData = (name: string, value: number, color: string) => ({ name, value, raw: value.toString(), fill: color });
         const pieData = [
-            getData('Automated', automated, '#06b6d4'), // Cyan
-            getData('BANT', bant, '#eab308'),      // Yellow
-            getData('CHAMP', champ, '#ef4444')     // Red
+            getData('Automated', automated, '#06b6d4'),
+            getData('BANT', bant, '#eab308'),
+            getData('CHAMP', champ, '#ef4444')
         ].filter(d => d.value > 0);
-
-        // Fallback for empty chart
-        if (pieData.length === 0) {
-            pieData.push({ name: 'None', value: 1, raw: "0", fill: '#e5e7eb' });
-        }
+        if (pieData.length === 0) pieData.push({ name: 'None', value: 1, raw: "0", fill: '#e5e7eb' });
 
         return (
-            <Card className={cn(
-                "border-l-4 shadow-sm",
-                avgScore >= 80 ? "border-l-red-500 bg-red-500/5" :
-                    avgScore >= 40 ? "border-l-yellow-500 bg-yellow-500/5" :
-                        "border-l-cyan-500 bg-cyan-500/5"
-            )}>
-                <CardContent className="py-6 flex flex-col md:flex-row items-center justify-between gap-6">
-                    <div className="space-y-1 md:w-1/2">
-                        <p className="text-sm font-medium text-muted-foreground uppercase tracking-wider">Current Status</p>
-                        <h3 className={cn(
-                            "text-2xl font-bold uppercase",
-                            avgScore >= 80 ? "text-red-700" :
-                                avgScore >= 40 ? "text-yellow-700" :
-                                    "text-cyan-700"
-                        )}>
-                            {avgScore >= 80 ? "Hot Lead" :
-                                avgScore >= 40 ? "Warm Lead" :
-                                    "Cold Lead"}
-                        </h3>
-                        <div className="mt-4 space-y-2">
-                            {pieData.filter(d => d.name !== 'None').map((entry) => (
-                                <div key={entry.name} className="flex items-center justify-between text-sm">
-                                    <div className="flex items-center gap-2">
-                                        <div className="w-3 h-3 rounded-full" style={{ backgroundColor: entry.fill }} />
-                                        <span className="text-muted-foreground">{entry.name}</span>
+            <div className="space-y-4">
+                <Card className="overflow-hidden border-none shadow-sm bg-gradient-to-br from-background to-muted/20">
+                    <CardContent className="p-0">
+                        <div className={cn(
+                            "h-1 w-full",
+                            avgScore >= 80 ? "bg-red-500" : avgScore >= 40 ? "bg-yellow-500" : "bg-cyan-500"
+                        )} />
+                        <div className="p-4">
+                            <div className="flex flex-col items-center text-center space-y-3">
+                                <div className="relative w-36 h-36 flex items-center justify-center">
+                                    <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                                        <span className="text-3xl font-black text-foreground">{avgScore}%</span>
+                                        <span className="text-[8px] uppercase text-muted-foreground font-bold tracking-widest leading-tight">Avg<br/>Score</span>
                                     </div>
-                                    <span className="font-semibold text-foreground">{entry.raw}/100</span>
+                                    <ResponsiveContainer width="100%" height="100%">
+                                        <PieChart>
+                                            <Pie data={pieData} innerRadius={55} outerRadius={68} paddingAngle={4} dataKey="value" stroke="none">
+                                                {pieData.map((entry, index) => <Cell key={`cell-${index}`} fill={entry.fill} />)}
+                                            </Pie>
+                                            <Tooltip content={<CustomTooltip />} />
+                                        </PieChart>
+                                    </ResponsiveContainer>
                                 </div>
-                            ))}
-                            {pieData.length === 1 && pieData[0].name === 'None' && (
-                                <p className="text-xs text-muted-foreground italic">No score data available.</p>
-                            )}
-                        </div>
-                    </div>
 
-                    <div className="relative w-40 h-40 flex items-center justify-center">
-                        <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-                            <span className="text-2xl font-bold text-foreground">{avgScore}%</span>
-                            <span className="text-[10px] uppercase text-muted-foreground font-medium">Avg Score</span>
+                                <div className="space-y-0.5">
+                                    <h3 className={cn(
+                                        "text-xl font-black uppercase tracking-tight",
+                                        avgScore >= 80 ? "text-red-600" : avgScore >= 40 ? "text-yellow-600" : "text-cyan-600"
+                                    )}>
+                                        {avgScore >= 80 ? "Hot" : avgScore >= 40 ? "Warm" : "Cold"} Lead
+                                    </h3>
+                                    <p className="text-[10px] text-muted-foreground font-medium uppercase tracking-tight">Last Score: {latestScore ? new Date(latestScore.created_at).toLocaleDateString() : 'N/A'}</p>
+                                </div>
+                            </div>
+
+                            <Separator className="my-4" />
+
+                            <div className="grid grid-cols-1 gap-2">
+                                {[
+                                    { name: 'System Rules', value: automated, color: '#06b6d4', icon: <Zap className="h-3 w-3" /> },
+                                    { name: 'BANT Method', value: bant, color: '#eab308', icon: <Target className="h-3 w-3" /> },
+                                    { name: 'CHAMP Method', value: champ, color: '#ef4444', icon: <Award className="h-3 w-3" /> }
+                                ].map((item) => (
+                                    <div key={item.name} className="flex items-center justify-between px-3 py-2 rounded-lg bg-background/40 border border-border/50">
+                                        <div className="flex items-center gap-2">
+                                            <div className="p-1 rounded bg-muted text-muted-foreground" style={{ color: item.value > 0 ? item.color : undefined }}>
+                                                {item.icon}
+                                            </div>
+                                            <span className="text-[11px] font-medium text-muted-foreground">{item.name}</span>
+                                        </div>
+                                        <span className="text-xs font-bold tabular-nums">{item.value === 0 ? '--' : `${item.value}/100`}</span>
+                                    </div>
+                                ))}
+                            </div>
                         </div>
-                        <ResponsiveContainer width="100%" height="100%">
-                            <PieChart>
-                                <Pie
-                                    data={pieData}
-                                    innerRadius={60}
-                                    outerRadius={80}
-                                    paddingAngle={2}
-                                    dataKey="value"
-                                    stroke="none"
-                                >
-                                    {pieData.map((entry, index) => (
-                                        <Cell key={`cell-${index}`} fill={entry.fill} />
-                                    ))}
-                                </Pie>
-                                <Tooltip content={<CustomTooltip />} />
-                            </PieChart>
-                        </ResponsiveContainer>
-                    </div>
-                </CardContent>
-            </Card>
+                    </CardContent>
+                </Card>
+            </div>
         )
     }
 
     return (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 p-4">
-            <div className="space-y-6">
-                {latestScore && renderPieChart()}
+        <TooltipProvider>
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 p-4 h-[calc(100vh-220px)] overflow-hidden">
+                {/* Left Column: Summary */}
+                <div className="xl:col-span-3 h-full overflow-y-auto pr-1 custom-scrollbar">
+                    <h4 className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-3 px-1">Overview</h4>
+                    {renderStatusSummary()}
+                </div>
 
-                <Card className="border-2 border-blue-50 shadow-sm overflow-hidden">
-                    <CardHeader className="bg-blue-50/50 py-4">
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <CardTitle className="text-lg">Apply Scoring Framework</CardTitle>
-                                <CardDescription>Select a system to qualify this lead.</CardDescription>
+                {/* Center Column: Active Framework Form */}
+                <div className="xl:col-span-5 h-full overflow-y-auto pr-1 custom-scrollbar">
+                    <h4 className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-3 px-1">Framework</h4>
+                    <Card className="border-none shadow-sm overflow-hidden bg-card/40 backdrop-blur-sm">
+                        <CardHeader className="bg-primary/[0.03] border-b border-primary/5 py-3 px-4">
+                            <div className="flex items-center justify-between">
+                                <div className="space-y-0.5">
+                                    <CardTitle className="text-base font-bold flex items-center gap-2">
+                                        {framework} Qualification
+                                    </CardTitle>
+                                    <CardDescription className="text-[10px]">Assess lead criteria</CardDescription>
+                                </div>
+                                <Select value={framework} onValueChange={(val: any) => { setFramework(val); setData({}); }}>
+                                    <SelectTrigger className="w-[100px] h-8 text-[11px] font-semibold bg-background">
+                                        <SelectValue placeholder="System" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="BANT" className="text-xs">BANT</SelectItem>
+                                        <SelectItem value="CHAMP" className="text-xs">CHAMP</SelectItem>
+                                    </SelectContent>
+                                </Select>
                             </div>
-                            <Select value={framework} onValueChange={(val: any) => { setFramework(val); setData({}); }}>
-                                <SelectTrigger className="w-[140px] h-9 bg-card">
-                                    <SelectValue placeholder="Framework" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="BANT">BANT</SelectItem>
-                                    <SelectItem value="CHAMP">CHAMP</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
-                    </CardHeader>
-                    <CardContent className="pt-6">
-                        {framework === 'BANT' && renderBANTForm()}
-                        {framework === 'CHAMP' && renderCHAMPForm()}
-                        <Button
-                            onClick={handleScoreSubmit}
-                            className="w-full mt-6 bg-blue-600 hover:bg-blue-700 font-semibold"
-                            disabled={isSubmitting}
-                        >
-                            {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Zap className="mr-2 h-4 w-4" />}
-                            {latestScore ? "Update Score" : "Calculate & Save Score"}
-                        </Button>
-                    </CardContent>
-                </Card>
-            </div>
+                        </CardHeader>
+                        <CardContent className="p-4">
+                            {framework === 'BANT' && renderBANTForm()}
+                            {framework === 'CHAMP' && renderCHAMPForm()}
+                            
+                            <Button
+                                onClick={handleScoreSubmit}
+                                className="w-full h-10 mt-6 text-sm font-bold bg-blue-600 hover:bg-blue-700 shadow-md"
+                                disabled={isSubmitting}
+                            >
+                                {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Zap className="mr-2 h-4 w-4" />}
+                                Apply Scoring
+                            </Button>
+                        </CardContent>
+                    </Card>
+                </div>
 
-            <div className="space-y-6">
-                <Card className="h-full border border-border shadow-sm flex flex-col">
-                    <CardHeader className="py-4 border-b">
-                        <div className="flex items-center gap-2">
-                            <History className="h-5 w-5 text-muted-foreground" />
-                            <CardTitle className="text-lg">Scoring History</CardTitle>
-                        </div>
-                    </CardHeader>
-                    <CardContent className="p-0 flex-1 overflow-auto max-h-[500px]">
-                        {isLoading ? (
-                            <div className="flex items-center justify-center py-20"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div>
-                        ) : history.length === 0 ? (
-                            <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
-                                <CheckCircle2 className="h-10 w-10 mb-2 opacity-20" />
-                                <p>No scoring history yet.</p>
-                            </div>
-                        ) : (
-                            <div className="divide-y">
-                                {history.map((item, idx) => (
-                                    <ScoringHistoryItem key={item.id} item={item} />
-                                ))}
-                            </div>
-                        )}
-                    </CardContent>
-                </Card>
+                {/* Right Column: History Timeline */}
+                <div className="xl:col-span-4 h-full overflow-y-auto pr-1 custom-scrollbar">
+                    <h4 className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-3 px-1 flex items-center gap-2">
+                         <History className="h-3 w-3" /> History
+                    </h4>
+                    <Card className="border-none shadow-sm bg-card/30 overflow-hidden flex flex-col">
+                        <CardContent className="p-0 flex-1">
+                            {isLoading ? (
+                                <div className="flex flex-col items-center justify-center py-20 space-y-3">
+                                    <Loader2 className="animate-spin h-8 w-8 text-primary/30" />
+                                    <p className="text-[10px] text-muted-foreground font-medium">Loading...</p>
+                                </div>
+                            ) : history.length === 0 ? (
+                                <div className="flex flex-col items-center justify-center py-20 text-muted-foreground opacity-50 px-6 text-center">
+                                    <CheckCircle2 className="h-8 w-8 mb-3" />
+                                    <p className="text-xs font-semibold">No History</p>
+                                </div>
+                            ) : (
+                                <div className="divide-y divide-border/40">
+                                    {history.map((item, idx) => (
+                                        <ScoringHistoryItem key={item.id} item={item} isLatest={idx === 0} />
+                                    ))}
+                                </div>
+                            )}
+                        </CardContent>
+                    </Card>
+                </div>
             </div>
-        </div>
+        </TooltipProvider>
     )
 }
 
-function ScoringHistoryItem({ item }: { item: any }) {
+function ScoringHistoryItem({ item, isLatest }: { item: any, isLatest?: boolean }) {
     const [isOpen, setIsOpen] = useState(false)
     const hasNotes = item.data && Object.keys(item.data).some(key => key.endsWith('_note') && item.data[key])
 
     return (
-        <div className="p-4 hover:bg-muted/50 transition-colors">
-            <div className="flex items-center justify-between mb-1">
-                <div className="flex items-center gap-2">
-                    <span className="text-sm font-semibold">
-                        {item.framework_type === 'AUTOMATED' ? 'Automated Rules' : `${item.framework_type} Qualification`}
-                    </span>
+        <div className={cn(
+            "p-3 transition-all border-l-2",
+            isLatest ? "bg-primary/[0.02] border-l-primary shadow-[inset_1px_0_0_0_var(--primary)]" : "hover:bg-muted/30 border-l-transparent"
+        )}>
+            <div className="flex items-start justify-between">
+                <div className="flex gap-2">
+                    <div className={cn(
+                        "mt-1 p-2 rounded-lg",
+                        item.framework_type === 'AUTOMATED' ? "bg-cyan-50 text-cyan-600" :
+                        item.framework_type === 'BANT' ? "bg-blue-50 text-blue-600" : "bg-red-50 text-red-600"
+                    )}>
+                        {item.framework_type === 'AUTOMATED' ? <Zap className="h-4 w-4" /> : 
+                         item.framework_type === 'BANT' ? <Target className="h-4 w-4" /> : <Award className="h-4 w-4" />}
+                    </div>
+                    <div>
+                        <div className="flex items-center gap-2">
+                             <span className="text-sm font-bold text-foreground">
+                                {item.framework_type === 'AUTOMATED' ? 'Automated Rules' : `${item.framework_type} Qualification`}
+                            </span>
+                            {isLatest && <Badge className="h-4 px-1.5 text-[8px] bg-primary/10 text-primary border-none">Latest</Badge>}
+                        </div>
+                        <p className="text-[10px] text-muted-foreground font-medium mt-0.5">
+                            By {item.agent_name || "System Intelligence"} • {new Date(item.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </p>
+                    </div>
+                </div>
+                <div className="text-right">
+                    <div className={cn(
+                        "text-sm font-black",
+                        item.score >= 80 ? "text-red-600" : item.score >= 40 ? "text-yellow-600" : "text-cyan-600"
+                    )}>
+                        {item.score}<span className="text-[10px] ml-1 opacity-70">pts</span>
+                    </div>
                     {hasNotes && (
                         <button
                             onClick={() => setIsOpen(!isOpen)}
-                            className="text-muted-foreground hover:text-foreground focus:outline-none"
-                            title="Toggle Notes"
+                            className="text-[10px] font-bold text-muted-foreground hover:text-foreground flex items-center gap-1 ml-auto mt-1 transition-colors"
                         >
-                            <ChevronDown className={cn("h-4 w-4 transition-transform", isOpen && "rotate-180")} />
+                            {isOpen ? 'Hide Details' : 'View Details'}
+                            <ChevronDown className={cn("h-3 w-3 transition-transform duration-300", isOpen && "rotate-180")} />
                         </button>
                     )}
                 </div>
-                <Badge variant="secondary" className={cn(
-                    item.score >= 80 ? "bg-red-500/10 text-red-600 dark:text-red-400" :
-                        item.score >= 40 ? "bg-yellow-500/10 text-yellow-600 dark:text-yellow-400" :
-                            "bg-cyan-500/10 text-cyan-600 dark:text-cyan-400"
-                )}>
-                    {item.score} pts
-                </Badge>
             </div>
 
             {item.framework_type === 'AUTOMATED' && item.data?.rules && (
-                <div className="text-[10px] text-gray-400 mb-2 space-y-0.5 border-l-2 border-gray-100 pl-2 ml-1">
+                <div className="mt-3 ml-11 space-y-1.5">
                     {item.data.rules.map((rule: any, rIdx: number) => (
-                        <div key={rIdx} className="flex items-center justify-between">
-                            <span>• {rule.rule_name}</span>
-                            <span className="font-medium text-gray-500">+{rule.points}</span>
+                        <div key={rIdx} className="flex items-center justify-between text-[10px] bg-muted/40 px-2 py-1 rounded">
+                            <span className="text-muted-foreground font-medium">• {rule.rule_name}</span>
+                            <span className="font-bold text-foreground">+{rule.points}</span>
                         </div>
                     ))}
                 </div>
             )}
 
             {isOpen && item.framework_type !== 'AUTOMATED' && item.data && (
-                <div className="mt-2 mb-2 text-xs text-muted-foreground space-y-1 animate-in slide-in-from-top-1 duration-200">
+                <div className="mt-4 ml-11 space-y-2 animate-in slide-in-from-top-2 duration-300">
                     {Object.entries(item.data)
                         .filter(([key, value]) => key.endsWith('_note') && value)
                         .map(([key, value]) => (
-                            <div key={key} className="bg-muted/50 p-2 rounded border border-border">
-                                <span className="font-semibold text-foreground capitalize mr-1">
-                                    {key.replace('_note', '')}:
-                                </span>
-                                <span className="italic">{value as string}</span>
+                            <div key={key} className="bg-background/80 p-3 rounded-lg border border-border/50 shadow-sm">
+                                <div className="flex items-center justify-between mb-2">
+                                    <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                                        {key.replace('_note', '')}
+                                    </span>
+                                    <Badge variant="outline" className="h-4 px-1.5 text-[9px] font-bold bg-muted/30 border-none">
+                                        {(item.data[key.replace('_note', '')] || 0) / 2.5}/10
+                                    </Badge>
+                                </div>
+                                <p className="text-xs text-foreground/80 leading-relaxed italic border-l-2 border-primary/20 pl-3">
+                                    "{value as string}"
+                                </p>
                             </div>
                         ))
                     }
                 </div>
             )}
-
-            <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span>By {item.agent_name || "System"}</span>
-                <span>{new Date(item.created_at).toLocaleString()}</span>
-            </div>
+            
+            <p className="ml-11 text-[9px] text-muted-foreground/60 mt-3">
+                {new Date(item.created_at).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
+            </p>
         </div>
     )
 }
 
-function Badge({ children, className, variant = "default" }: any) {
-    return (
-        <span className={cn(
-            "px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider",
-            className
-        )}>
-            {children}
-        </span>
-    )
-}
 
 function CustomTooltip({ active, payload }: any) {
     if (active && payload && payload.length) {

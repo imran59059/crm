@@ -329,28 +329,28 @@ export function LeadSourceReport() {
 
   const getInsightIcon = (type: string) => {
     switch (type) {
-      case 'success': return <TrendingUp size={12} className="text-emerald-600" />
-      case 'warning': return <AlertTriangle size={12} className="text-amber-600" />
-      case 'info': return <Info size={12} className="text-blue-600" />
-      default: return <Info size={12} className="text-slate-600" />
+      case 'success': return <TrendingUp size={12} className="text-emerald-500" />
+      case 'warning': return <AlertTriangle size={12} className="text-amber-500" />
+      case 'info': return <Info size={12} className="text-primary" />
+      default: return <Info size={12} className="text-muted-foreground" />
     }
   }
 
   const getInsightStyles = (type: string) => {
     switch (type) {
-      case 'success': return "bg-emerald-50 border-emerald-100 text-emerald-800"
-      case 'warning': return "bg-amber-50 border-amber-100 text-amber-800"
-      case 'info': return "bg-blue-50 border-blue-100 text-blue-800"
-      default: return "bg-slate-50 border-slate-200 text-slate-800"
+      case 'success': return "bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400"
+      case 'warning': return "bg-amber-500/10 border-amber-500/20 text-amber-600 dark:text-amber-400"
+      case 'info': return "bg-primary/10 border-primary/20 text-primary"
+      default: return "bg-muted border-border text-muted-foreground"
     }
   }
 
   const getInsightBg = (type: string) => {
     switch (type) {
-      case 'success': return "bg-emerald-100"
-      case 'warning': return "bg-amber-100"
-      case 'info': return "bg-blue-100"
-      default: return "bg-slate-200"
+      case 'success': return "bg-emerald-500/20"
+      case 'warning': return "bg-amber-500/20"
+      case 'info': return "bg-primary/20"
+      default: return "bg-muted"
     }
   }
 
@@ -386,14 +386,14 @@ export function LeadSourceReport() {
   }
 
   return (
-    <div className="flex flex-col h-full bg-slate-50">
+    <div className="flex flex-col h-full bg-background">
       {/* ============================================ */}
 
 
       {/* ============================================ */}
       {/* STICKY FILTER BAR - Desktop */}
       {/* ============================================ */}
-      <div className="hidden md:block sticky top-0 z-30 bg-white border-b border-slate-200 px-6 py-3">
+      <div className="hidden md:block sticky top-0 z-30 bg-card border-b border-border px-6 py-3">
         <div className="flex flex-wrap items-center gap-2">
           {/* Date Range */}
           <DropdownMenu>
@@ -504,7 +504,7 @@ export function LeadSourceReport() {
               variant="ghost"
               size="sm"
               onClick={clearFilters}
-              className="gap-1 text-slate-500 hover:text-slate-700"
+              className="gap-1 text-muted-foreground hover:text-foreground"
             >
               <X size={14} />
               Clear
@@ -516,7 +516,7 @@ export function LeadSourceReport() {
       {/* ============================================ */}
       {/* MOBILE FILTER BUTTON */}
       {/* ============================================ */}
-      <div className="md:hidden sticky top-0 z-30 bg-white border-b border-slate-200 px-4 py-3">
+      <div className="md:hidden sticky top-0 z-30 bg-card border-b border-border px-4 py-3">
         <Button
           variant="outline"
           size="sm"
@@ -537,9 +537,9 @@ export function LeadSourceReport() {
             className="absolute inset-0 bg-black/50"
             onClick={() => setMobileFiltersOpen(false)}
           />
-          <div className="absolute bottom-0 left-0 right-0 bg-white rounded-t-xl p-4 space-y-4 max-h-[70vh] overflow-y-auto">
+          <div className="absolute bottom-0 left-0 right-0 bg-card rounded-t-xl p-4 space-y-4 max-h-[70vh] overflow-y-auto">
             <div className="flex items-center justify-between">
-              <h3 className="font-semibold text-slate-900">Filters</h3>
+              <h3 className="font-semibold text-foreground">Filters</h3>
               <Button variant="ghost" size="sm" onClick={() => setMobileFiltersOpen(false)}>
                 <X size={18} />
               </Button>
@@ -547,7 +547,7 @@ export function LeadSourceReport() {
 
             <div className="space-y-3">
               <div>
-                <label className="text-sm font-medium text-slate-700 mb-1.5 block">Lead Source</label>
+                <label className="text-sm font-medium text-muted-foreground mb-1.5 block">Lead Source</label>
                 <div className="grid grid-cols-2 gap-2">
                   {sourceOptions.map((option) => (
                     <button
@@ -569,8 +569,8 @@ export function LeadSourceReport() {
                       className={cn(
                         "text-left px-3 py-2 text-xs rounded-lg border transition-colors",
                         (selectedSources.includes(option) || (option === "All Sources" && selectedSources.includes("All Sources")))
-                          ? "bg-blue-50 border-blue-200 text-blue-700 font-medium"
-                          : "bg-white border-slate-200 text-slate-600"
+                          ? "bg-primary/10 border-primary/20 text-primary font-medium"
+                          : "bg-background border-border text-muted-foreground"
                       )}
                     >
                       {option}
@@ -579,31 +579,31 @@ export function LeadSourceReport() {
                 </div>
               </div>
               <div>
-                <label className="text-sm font-medium text-slate-700 mb-1.5 block">Date Range</label>
+                <label className="text-sm font-medium text-muted-foreground mb-1.5 block">Date Range</label>
                 <select
                   value={dateRange}
                   onChange={(e) => setDateRange(e.target.value)}
-                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full border border-input rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 bg-background text-foreground"
                 >
                   {dateOptions.map(opt => <option key={opt} value={opt}>{opt}</option>)}
                 </select>
               </div>
               <div>
-                <label className="text-sm font-medium text-slate-700 mb-1.5 block">Campaign</label>
+                <label className="text-sm font-medium text-muted-foreground mb-1.5 block">Campaign</label>
                 <select
                   value={campaign}
                   onChange={(e) => setCampaign(e.target.value)}
-                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+                  className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background text-foreground"
                 >
                   {campaignOptions.map(opt => <option key={opt} value={opt}>{opt}</option>)}
                 </select>
               </div>
               <div>
-                <label className="text-sm font-medium text-slate-700 mb-1.5 block">Owner</label>
+                <label className="text-sm font-medium text-muted-foreground mb-1.5 block">Owner</label>
                 <select
                   value={owner}
                   onChange={(e) => setOwner(e.target.value)}
-                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full border border-input rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 bg-background text-foreground"
                 >
                   {ownerOptions.map(opt => <option key={opt.id} value={opt.id}>{opt.name}</option>)}
                 </select>
@@ -628,8 +628,8 @@ export function LeadSourceReport() {
       <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-6">
         {loading ? (
           <div className="flex flex-col items-center justify-center h-64 gap-3">
-            <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
-            <p className="text-slate-500 text-sm font-medium">Fetching report data...</p>
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            <p className="text-muted-foreground text-sm font-medium">Fetching report data...</p>
           </div>
         ) : (
           <>
@@ -638,75 +638,75 @@ export function LeadSourceReport() {
             {/* ============================================ */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {/* Total Leads */}
-              <div className="bg-white rounded-xl border border-slate-200 p-4">
+              <div className="bg-card rounded-xl border border-border p-4 shadow-sm">
                 <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium text-slate-500">Total Leads</span>
-                  <div className="w-9 h-9 rounded-lg bg-blue-50 flex items-center justify-center">
-                    <Users size={18} className="text-blue-600" />
+                  <span className="text-sm font-medium text-muted-foreground">Total Leads</span>
+                  <div className="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center">
+                    <Users size={18} className="text-primary" />
                   </div>
                 </div>
                 <div className="mt-2">
-                  <span className="text-2xl font-bold text-slate-900">{totalLeads.toLocaleString()}</span>
+                  <span className="text-2xl font-bold text-foreground">{totalLeads.toLocaleString()}</span>
                   <div className="flex items-center gap-1 mt-1">
                     <TrendingUp size={14} className="text-emerald-500" />
                     <span className="text-xs font-medium text-emerald-600">+12.5%</span>
-                    <span className="text-xs text-slate-400">vs last period</span>
+                    <span className="text-xs text-muted-foreground/60">vs last period</span>
                   </div>
                 </div>
               </div>
 
               {/* Dynamic Status Count % */}
-              <div className="bg-white rounded-xl border border-slate-200 p-4">
+              <div className="bg-card rounded-xl border border-border p-4 shadow-sm">
                 <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium text-slate-500">
+                  <span className="text-sm font-medium text-muted-foreground">
                     Qualified Leads
                   </span>
-                  <div className="w-9 h-9 rounded-lg bg-emerald-50 flex items-center justify-center">
-                    <Target size={18} className="text-emerald-600" />
+                  <div className="w-9 h-9 rounded-lg bg-emerald-500/10 flex items-center justify-center">
+                    <Target size={18} className="text-emerald-500" />
                   </div>
                 </div>
                 <div className="mt-2">
-                  <span className="text-2xl font-bold text-slate-900">
+                  <span className="text-2xl font-bold text-foreground">
                     {totalLeads > 0 ? ((totalQualified / totalLeads) * 100).toFixed(1) : "0.0"}%
                   </span>
                   <div className="flex items-center gap-1 mt-1">
                     <TrendingUp size={14} className="text-emerald-500" />
                     <span className="text-xs font-medium text-emerald-600">+3.2%</span>
-                    <span className="text-xs text-slate-400">vs last period</span>
+                    <span className="text-xs text-muted-foreground/60">vs last period</span>
                   </div>
                 </div>
               </div>
 
               {/* Conversion Rate */}
-              <div className="bg-white rounded-xl border border-slate-200 p-4">
+              <div className="bg-card rounded-xl border border-border p-4 shadow-sm">
                 <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium text-slate-500">Lead to Opportunity</span>
-                  <div className="w-9 h-9 rounded-lg bg-violet-50 flex items-center justify-center">
-                    <TrendingUp size={18} className="text-violet-600" />
+                  <span className="text-sm font-medium text-muted-foreground">Lead to Opportunity</span>
+                  <div className="w-9 h-9 rounded-lg bg-violet-500/10 flex items-center justify-center">
+                    <TrendingUp size={18} className="text-violet-500" />
                   </div>
                 </div>
                 <div className="mt-2">
-                  <span className="text-2xl font-bold text-slate-900">{conversionRate}%</span>
+                  <span className="text-2xl font-bold text-foreground">{conversionRate}%</span>
                   <div className="flex items-center gap-1 mt-1">
                     <TrendingUp size={14} className="text-emerald-500" />
                     <span className="text-xs font-medium text-emerald-600">+1.8%</span>
-                    <span className="text-xs text-slate-400">vs last period</span>
+                    <span className="text-xs text-muted-foreground/60">vs last period</span>
                   </div>
                 </div>
               </div>
 
               {/* Best Performing Source */}
-              <div className="bg-white rounded-xl border border-slate-200 p-4">
+              <div className="bg-card rounded-xl border border-border p-4 shadow-sm">
                 <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium text-slate-500">Best Source</span>
-                  <div className="w-9 h-9 rounded-lg bg-amber-50 flex items-center justify-center">
-                    <Award size={18} className="text-amber-600" />
+                  <span className="text-sm font-medium text-muted-foreground">Best Source</span>
+                  <div className="w-9 h-9 rounded-lg bg-amber-500/10 flex items-center justify-center">
+                    <Award size={18} className="text-amber-500" />
                   </div>
                 </div>
                 <div className="mt-2">
-                  <span className="text-2xl font-bold text-slate-900">{bestSource.source}</span>
+                  <span className="text-2xl font-bold text-foreground">{bestSource.source}</span>
                   <div className="flex items-center gap-1 mt-1">
-                    <span className="text-xs text-slate-500">
+                    <span className="text-xs text-muted-foreground/60">
                       {bestSource.leads > 0 ? ((bestSource.converted / bestSource.leads) * 100).toFixed(1) : "0.0"}% conversion rate
                     </span>
                   </div>
@@ -721,17 +721,17 @@ export function LeadSourceReport() {
               {/* Primary: Bar Chart - 2 cols on XL */}
               <div className="xl:col-span-2 space-y-6">
                 {/* Grouped Bar Chart */}
-                <div className="bg-white rounded-xl border border-slate-200 p-5">
+                <div className="bg-card rounded-xl border border-border p-5 shadow-sm">
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
-                    <h3 className="text-base font-semibold text-slate-900">Lead Source Comparison</h3>
-                    <div className="flex items-center gap-1 bg-slate-100 rounded-lg p-1">
+                    <h3 className="text-base font-semibold text-foreground">Lead Source Comparison</h3>
+                    <div className="flex items-center gap-1 bg-muted rounded-lg p-1">
                       <button
                         onClick={() => setChartMode("total")}
                         className={cn(
                           "px-3 py-1.5 text-xs font-medium rounded-md transition-colors",
                           chartMode === "total"
-                            ? "bg-white text-slate-900 shadow-sm"
-                            : "text-slate-600 hover:text-slate-900"
+                            ? "bg-card text-foreground shadow-sm"
+                            : "text-muted-foreground hover:text-foreground"
                         )}
                       >
                         Total Leads
@@ -741,8 +741,8 @@ export function LeadSourceReport() {
                         className={cn(
                           "px-3 py-1.5 text-xs font-medium rounded-md transition-colors",
                           chartMode === "qualified"
-                            ? "bg-white text-slate-900 shadow-sm"
-                            : "text-slate-600 hover:text-slate-900"
+                            ? "bg-card text-foreground shadow-sm"
+                            : "text-muted-foreground hover:text-foreground"
                         )}
                       >
                         Qualified
@@ -752,8 +752,8 @@ export function LeadSourceReport() {
                         className={cn(
                           "px-3 py-1.5 text-xs font-medium rounded-md transition-colors",
                           chartMode === "converted"
-                            ? "bg-white text-slate-900 shadow-sm"
-                            : "text-slate-600 hover:text-slate-900"
+                            ? "bg-card text-foreground shadow-sm"
+                            : "text-muted-foreground hover:text-foreground"
                         )}
                       >
                         Converted
@@ -774,11 +774,11 @@ export function LeadSourceReport() {
                                 className="w-3 h-3 rounded-sm"
                                 style={{ backgroundColor: sourceColors[item.source] }}
                               />
-                              <span className="font-medium text-slate-700">{item.source}</span>
+                              <span className="font-medium text-foreground">{item.source}</span>
                             </div>
-                            <span className="text-slate-600 font-medium">{value.toLocaleString()}</span>
+                            <span className="text-muted-foreground font-medium">{value.toLocaleString()}</span>
                           </div>
-                          <div className="h-8 bg-slate-100 rounded-lg overflow-hidden">
+                          <div className="h-8 bg-muted rounded-lg overflow-hidden">
                             <div
                               className="h-full rounded-lg transition-all duration-500 ease-out"
                               style={{
@@ -797,10 +797,10 @@ export function LeadSourceReport() {
               </div>
 
               {/* Insight Panel - 1 col on XL */}
-              <div className="bg-white rounded-xl border border-slate-200 p-5 h-fit">
+              <div className="bg-card rounded-xl border border-border p-5 h-fit shadow-sm">
                 <div className="flex items-center gap-2 mb-4">
                   <Lightbulb size={18} className="text-amber-500" />
-                  <h3 className="text-base font-semibold text-slate-900">Key Insights</h3>
+                  <h3 className="text-base font-semibold text-foreground">Key Insights</h3>
                 </div>
                 <div className="space-y-4">
                   {insights.length === 0 ? (
@@ -833,8 +833,8 @@ export function LeadSourceReport() {
             {/* Secondary Charts Row */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {/* Pie Chart - Lead Distribution */}
-              <div className="bg-white rounded-xl border border-slate-200 p-5">
-                <h3 className="text-base font-semibold text-slate-900 mb-4">Lead Distribution by Source</h3>
+              <div className="bg-card rounded-xl border border-border p-5">
+                <h3 className="text-base font-semibold text-foreground mb-4">Lead Distribution by Source</h3>
                 <div className="flex flex-col items-center">
                   {/* Simple Donut Chart */}
                   {/* Simple Donut Chart */}
@@ -869,8 +869,8 @@ export function LeadSourceReport() {
                     </svg>
                     <div className="absolute inset-0 flex items-center justify-center">
                       <div className="text-center">
-                        <div className="text-2xl font-bold text-slate-900">{Math.round(pieTotal === 1 && sourceData.length === 0 ? 0 : pieTotal).toLocaleString()}</div>
-                        <div className="text-xs text-slate-500">Total</div>
+                        <div className="text-2xl font-bold text-foreground">{Math.round(pieTotal === 1 && sourceData.length === 0 ? 0 : pieTotal).toLocaleString()}</div>
+                        <div className="text-xs text-muted-foreground">Total Leads</div>
                       </div>
                     </div>
                   </div>
@@ -885,8 +885,8 @@ export function LeadSourceReport() {
                             className="w-2.5 h-2.5 rounded-sm flex-shrink-0"
                             style={{ backgroundColor: sourceColors[item.source] || "#94a3b8" }}
                           />
-                          <span className="text-slate-600 truncate max-w-[80px]">{item.source}</span>
-                          <span className="text-slate-400 ml-auto">{percent}%</span>
+                          <span className="text-muted-foreground truncate max-w-[80px]">{item.source}</span>
+                          <span className="text-muted-foreground/60 ml-auto">{percent}%</span>
                         </div>
                       )
                     })}
@@ -895,11 +895,11 @@ export function LeadSourceReport() {
               </div>
 
               {/* Line Chart - Trend Over Time */}
-              <div className="bg-white rounded-xl border border-slate-200 p-5">
-                <h3 className="text-base font-semibold text-slate-900 mb-4">Lead Trend Over Time</h3>
+              <div className="bg-card rounded-xl border border-border p-5">
+                <h3 className="text-base font-semibold text-foreground mb-4">Lead Trend Over Time</h3>
                 <div className="relative h-48">
                   {/* Y-axis labels */}
-                  <div className="absolute left-0 top-0 bottom-6 w-8 flex flex-col justify-between text-xs text-slate-400">
+                  <div className="absolute left-0 top-0 bottom-6 w-8 flex flex-col justify-between text-[10px] text-muted-foreground/60">
                     <span>80</span>
                     <span>60</span>
                     <span>40</span>
@@ -911,7 +911,7 @@ export function LeadSourceReport() {
                     <svg viewBox="0 0 500 160" className="w-full h-full" preserveAspectRatio="none">
                       {/* Grid lines */}
                       {[0, 40, 80, 120, 160].map((y) => (
-                        <line key={y} x1="0" y1={y} x2="500" y2={y} stroke="#e2e8f0" strokeWidth="1" />
+                        <line key={y} x1="0" y1={y} x2="500" y2={y} stroke="currentColor" className="text-border/50" strokeWidth="1" />
                       ))}
                       {/* Lines for each source */}
                       {Object.keys(sourceColors).map((source) => {
@@ -936,7 +936,7 @@ export function LeadSourceReport() {
                       })}
                     </svg>
                     {/* X-axis labels */}
-                    <div className="flex justify-between text-xs text-slate-400 mt-1">
+                    <div className="flex justify-between text-[10px] text-muted-foreground/60 mt-1">
                       {trendData.map((d) => (
                         <span key={d.month}>{d.month}</span>
                       ))}
@@ -944,11 +944,11 @@ export function LeadSourceReport() {
                   </div>
                 </div>
                 {/* Compact legend */}
-                <div className="flex flex-wrap gap-3 mt-2">
+                <div className="flex flex-wrap gap-3 mt-2 px-1">
                   {Object.entries(sourceColors).map(([source, color]) => (
-                    <div key={source} className="flex items-center gap-1.5 text-xs">
+                    <div key={source} className="flex items-center gap-1.5 text-[10px]">
                       <div className="w-2 h-2 rounded-full" style={{ backgroundColor: color }} />
-                      <span className="text-slate-500">{source}</span>
+                      <span className="text-muted-foreground/80">{source}</span>
                     </div>
                   ))}
                 </div>
@@ -957,70 +957,70 @@ export function LeadSourceReport() {
             {/* ============================================ */}
             {/* COLLAPSIBLE DATA TABLE */}
             {/* ============================================ */}
-            <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+            <div className="bg-card rounded-xl border border-border overflow-hidden shadow-sm">
               <button
                 onClick={() => setTableExpanded(!tableExpanded)}
-                className="w-full flex items-center justify-between p-4 hover:bg-slate-50 transition-colors"
+                className="w-full flex items-center justify-between p-4 hover:bg-muted/50 transition-colors"
               >
                 <div className="flex items-center gap-2">
-                  <h3 className="text-base font-semibold text-slate-900">Detailed Breakdown by Source</h3>
-                  <span className="text-xs text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
+                  <h3 className="text-base font-semibold text-foreground">Detailed Breakdown by Source</h3>
+                  <span className="text-xs text-muted-foreground bg-muted/50 border border-border px-2 py-0.5 rounded-full">
                     {sourceData.length} sources
                   </span>
                 </div>
                 {tableExpanded ? (
-                  <ChevronUp size={18} className="text-slate-500" />
+                  <ChevronUp size={18} className="text-muted-foreground" />
                 ) : (
-                  <ChevronDown size={18} className="text-slate-500" />
+                  <ChevronDown size={18} className="text-muted-foreground" />
                 )}
               </button>
 
               {tableExpanded && (
-                <div className="border-t border-slate-200 overflow-x-auto">
+                <div className="border-t border-border overflow-x-auto">
                   <table className="w-full min-w-[600px]">
-                    <thead className="bg-slate-50">
+                    <thead className="bg-muted/30">
                       <tr>
-                        <th className="text-left text-xs font-semibold text-slate-600 px-4 py-3">Lead Source</th>
-                        <th className="text-right text-xs font-semibold text-slate-600 px-4 py-3">Total Leads</th>
-                        <th className="text-right text-xs font-semibold text-slate-600 px-4 py-3">Qualified</th>
-                        <th className="text-right text-xs font-semibold text-slate-600 px-4 py-3">Conversion Rate</th>
-                        <th className="text-right text-xs font-semibold text-slate-600 px-4 py-3">Opportunities</th>
+                        <th className="text-left text-xs font-semibold text-muted-foreground px-4 py-3 uppercase tracking-wider">Lead Source</th>
+                        <th className="text-right text-xs font-semibold text-muted-foreground px-4 py-3 uppercase tracking-wider">Total Leads</th>
+                        <th className="text-right text-xs font-semibold text-muted-foreground px-4 py-3 uppercase tracking-wider">Qualified</th>
+                        <th className="text-right text-xs font-semibold text-muted-foreground px-4 py-3 uppercase tracking-wider">Conversion Rate</th>
+                        <th className="text-right text-xs font-semibold text-muted-foreground px-4 py-3 uppercase tracking-wider">Opportunities</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-border">
                       {sourceData.map((item) => (
-                        <tr key={item.source} className="hover:bg-slate-50 transition-colors">
+                        <tr key={item.source} className="hover:bg-muted/20 transition-colors">
                           <td className="px-4 py-3">
                             <div className="flex items-center gap-2">
                               <div
                                 className="w-2.5 h-2.5 rounded-sm"
                                 style={{ backgroundColor: sourceColors[item.source] }}
                               />
-                              <span className="text-sm font-medium text-slate-900">{item.source}</span>
+                              <span className="text-sm font-medium text-foreground">{item.source}</span>
                             </div>
                           </td>
-                          <td className="text-right text-sm text-slate-600 px-4 py-3">{item.leads.toLocaleString()}</td>
-                          <td className="text-right text-sm text-slate-600 px-4 py-3">{item.qualified.toLocaleString()}</td>
+                          <td className="text-right text-sm text-muted-foreground px-4 py-3">{item.leads.toLocaleString()}</td>
+                          <td className="text-right text-sm text-muted-foreground px-4 py-3">{item.qualified.toLocaleString()}</td>
                           <td className="text-right text-sm px-4 py-3">
                             <span className={cn(
                               "font-medium",
-                              (item.converted / item.leads) * 100 > 25 ? "text-emerald-600" :
-                                (item.converted / item.leads) * 100 > 15 ? "text-amber-600" : "text-slate-600"
+                              (item.converted / item.leads) * 100 > 25 ? "text-emerald-500" :
+                                (item.converted / item.leads) * 100 > 15 ? "text-amber-500" : "text-muted-foreground"
                             )}>
                               {((item.converted / item.leads) * 100).toFixed(1)}%
                             </span>
                           </td>
-                          <td className="text-right text-sm text-slate-600 px-4 py-3">{item.opportunities}</td>
+                          <td className="text-right text-sm text-muted-foreground px-4 py-3">{item.opportunities}</td>
                         </tr>
                       ))}
                     </tbody>
-                    <tfoot className="bg-slate-50 border-t border-slate-200">
+                    <tfoot className="bg-muted/50 border-t border-border font-bold">
                       <tr>
-                        <td className="px-4 py-3 text-sm font-semibold text-slate-900">Total</td>
-                        <td className="text-right px-4 py-3 text-sm font-semibold text-slate-900">{totalLeads.toLocaleString()}</td>
-                        <td className="text-right px-4 py-3 text-sm font-semibold text-slate-900">{totalQualified.toLocaleString()}</td>
-                        <td className="text-right px-4 py-3 text-sm font-semibold text-slate-900">{conversionRate}%</td>
-                        <td className="text-right px-4 py-3 text-sm font-semibold text-slate-900">
+                        <td className="px-4 py-3 text-sm text-foreground">Total</td>
+                        <td className="text-right px-4 py-3 text-sm text-foreground">{totalLeads.toLocaleString()}</td>
+                        <td className="text-right px-4 py-3 text-sm text-foreground">{totalQualified.toLocaleString()}</td>
+                        <td className="text-right px-4 py-3 text-sm text-foreground">{conversionRate}%</td>
+                        <td className="text-right px-4 py-3 text-sm text-foreground">
                           {sourceData.reduce((sum, d) => sum + d.opportunities, 0)}
                         </td>
                       </tr>

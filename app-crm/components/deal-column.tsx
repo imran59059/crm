@@ -76,10 +76,10 @@ export function DealColumn({
                 autoFocus
               />
               <button onClick={onSaveEditStage} className="p-1 hover:bg-muted rounded">
-                <Check size={16} className="text-green-600" />
+                <Check size={16} className="text-primary" />
               </button>
               <button onClick={onCancelEditStage} className="p-1 hover:bg-muted rounded">
-                <X size={16} className="text-red-600" />
+                <X size={16} className="text-destructive" />
               </button>
             </div>
           ) : (

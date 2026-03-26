@@ -558,7 +558,7 @@ export function LeadsView() {
                         </div>
                     </div>
                 ),
-                size: 'xl',
+                size: 'full',
                 onClose: () => {
                     setSelectedLead(null)
                     closeDrawer()
@@ -618,7 +618,7 @@ export function LeadsView() {
                                 setSelectedLead(null)
                                 setShowCreateDialog(true)
                             }}
-                            className="gap-2"
+                            className="gap-2 bg-primary text-primary-foreground"
                         >
                             <Plus className="h-4 w-4" />
                             <span className="hidden sm:inline">Add New Lead</span>

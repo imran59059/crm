@@ -80,7 +80,7 @@ export function CreateTicketModal({ isOpen, onClose, onSuccess }: CreateTicketMo
                             <TicketIcon size={20} className="text-white" />
                         </div>
                         <div>
-                            <SheetTitle className="text-xl font-bold text-white">Create New Ticket</SheetTitle>
+                            <SheetTitle className="text-xl font-bold text-foreground">Create New Ticket</SheetTitle>
                             <SheetDescription className="text-blue-100 text-xs mt-1">
                                 Record details for support requested by customer
                             </SheetDescription>
@@ -191,8 +191,8 @@ export function CreateTicketModal({ isOpen, onClose, onSuccess }: CreateTicketMo
                                         control={control}
                                         render={({ field }) => (
                                             <Select onValueChange={field.onChange} value={field.value}>
-                                                <SelectTrigger className="w-full bg-white border-slate-200 focus:ring-blue-500/20">
-                                                    <SelectValue placeholder="Priority" />
+                                                <SelectTrigger className="w-full min-w-0 bg-card border-slate-200 focus:ring-blue-500/20">
+                                                    <SelectValue className="w-full" placeholder="Priority" />
                                                 </SelectTrigger>
                                                 <SelectContent>
                                                     <SelectItem value="low">Low</SelectItem>

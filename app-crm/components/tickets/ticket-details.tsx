@@ -120,18 +120,18 @@ export function TicketDetails({ ticketId, onClose, isEmbedded = false }: TicketD
       case "open": return <AlertCircle size={16} className="text-blue-500" />
       case "in_progress": return <Clock size={16} className="text-amber-500" />
       case "resolved": return <CheckCircle2 size={16} className="text-emerald-500" />
-      case "closed": return <X size={16} className="text-slate-500" />
+      case "closed": return <X size={16} className="text-muted-foreground" />
       default: return <AlertCircle size={16} />
     }
   }
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case "open": return "bg-blue-100 text-blue-700 hover:bg-blue-100"
-      case "in_progress": return "bg-amber-100 text-amber-700 hover:bg-amber-100"
-      case "resolved": return "bg-emerald-100 text-emerald-700 hover:bg-emerald-100"
-      case "closed": return "bg-slate-100 text-slate-700 hover:bg-slate-100"
-      default: return "bg-gray-100 text-gray-700 hover:bg-gray-100"
+      case "open": return "bg-blue-500/10 text-blue-600 dark:text-blue-400 hover:bg-blue-500/20"
+      case "in_progress": return "bg-amber-500/10 text-amber-600 dark:text-amber-400 hover:bg-amber-500/20"
+      case "resolved": return "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20"
+      case "closed": return "bg-muted text-muted-foreground hover:bg-muted/80"
+      default: return "bg-muted text-muted-foreground hover:bg-muted/80"
     }
   }
 
@@ -156,15 +156,15 @@ export function TicketDetails({ ticketId, onClose, isEmbedded = false }: TicketD
       >
         {isLoading ? (
           <div className="flex-1 flex items-center justify-center">
-            <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
+            <Loader2 className="w-8 h-8 animate-spin text-primary" />
           </div>
         ) : isError || !ticket ? (
           <div className="flex-1 flex flex-col items-center justify-center p-6 text-center">
-            <div className="bg-red-50 p-4 rounded-full mb-4">
-              <AlertCircle className="w-8 h-8 text-red-500" />
+            <div className="bg-destructive/10 p-4 rounded-full mb-4">
+              <AlertCircle className="w-8 h-8 text-destructive" />
             </div>
-            <h3 className="text-lg font-bold text-slate-900">Failed to load ticket</h3>
-            <p className="text-slate-500 mt-1 max-w-xs">There was an error fetching the ticket details. Please try again later.</p>
+            <h3 className="text-lg font-bold text-foreground">Failed to load ticket</h3>
+            <p className="text-muted-foreground mt-1 max-w-xs">There was an error fetching the ticket details. Please try again later.</p>
             <Button variant="outline" className="mt-6" onClick={onClose}>Close</Button>
           </div>
         ) : (
@@ -185,7 +185,7 @@ export function TicketDetails({ ticketId, onClose, isEmbedded = false }: TicketD
                           value={editedCategory}
                           onChange={(e) => setEditedCategory(e.target.value)}
                           onKeyDown={(e) => e.key === 'Enter' && handleUpdateCategory()}
-                          className="text-[10px] text-foreground uppercase font-black tracking-widest bg-muted border-b border-blue-500 focus:outline-none py-0.5"
+                          className="text-[10px] text-foreground uppercase font-black tracking-widest bg-muted border-b border-primary focus:outline-none py-0.5"
                         />
                         <button onClick={handleUpdateCategory} className="text-emerald-500 hover:text-emerald-600 transition-colors">
                           <Check size={12} strokeWidth={3} />
@@ -235,7 +235,7 @@ export function TicketDetails({ ticketId, onClose, isEmbedded = false }: TicketD
                           value={editedSubject}
                           onChange={(e) => setEditedSubject(e.target.value)}
                           onKeyDown={(e) => e.key === 'Enter' && handleUpdateSubject()}
-                          className="text-2xl md:text-3xl font-black text-foreground leading-tight bg-muted border-b-2 border-blue-500 focus:outline-none w-full pb-1"
+                          className="text-2xl md:text-3xl font-black text-foreground leading-tight bg-muted border-b-2 border-primary focus:outline-none w-full pb-1"
                         />
                         <Button 
                           size="icon" 
@@ -285,7 +285,7 @@ export function TicketDetails({ ticketId, onClose, isEmbedded = false }: TicketD
                           <Button variant="ghost" size="sm" onClick={() => setIsEditingDescription(false)} className="rounded-lg h-9">
                             Cancel
                           </Button>
-                          <Button size="sm" onClick={handleUpdateDescription} className="bg-blue-600 hover:bg-blue-700 text-white rounded-lg h-9 px-6 shadow-sm">
+                          <Button size="sm" onClick={handleUpdateDescription} className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg h-9 px-6 shadow-sm">
                             <Check size={14} className="mr-2" />
                             Save
                           </Button>
@@ -310,13 +310,13 @@ export function TicketDetails({ ticketId, onClose, isEmbedded = false }: TicketD
                   </div>
                 </section>
 
-                <Separator className="bg-slate-100" />
+                <Separator className="bg-border/50" />
 
                 {/* Info Grid */}
                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                   <div className="flex items-start gap-4 p-4 rounded-2xl bg-muted/20 hover:bg-muted/40 transition-colors group/agent relative">
                     <div className="p-3 bg-background rounded-xl shadow-sm group-hover/agent:shadow-md transition-shadow">
-                      <User size={20} className="text-blue-600" />
+                      <User size={20} className="text-primary" />
                     </div>
                     <div className="flex-1 text-left">
                       <div className="flex items-center justify-between mb-1.5">
@@ -337,7 +337,7 @@ export function TicketDetails({ ticketId, onClose, isEmbedded = false }: TicketD
                             value={ticket.assigned_to || "unassigned"} 
                             onValueChange={(val) => handleAssignment(val === "unassigned" ? "" : val)}
                           >
-                            <SelectTrigger className="h-8 w-full bg-background border-border rounded-lg text-xs font-bold text-foreground shadow-sm hover:border-blue-300 transition-all">
+                            <SelectTrigger className="h-8 w-full bg-background border-border rounded-lg text-xs font-bold text-foreground shadow-sm hover:border-primary/50 transition-all">
                               <SelectValue placeholder="Select Agent" />
                             </SelectTrigger>
                             <SelectContent className="rounded-xl shadow-xl border-border">
@@ -436,12 +436,12 @@ export function TicketDetails({ ticketId, onClose, isEmbedded = false }: TicketD
                 {/* Customer Section */}
                 <section>
                   <h3 className="text-[11px] font-black text-muted-foreground uppercase tracking-[0.25em] mb-6 pl-1">Customer Profile</h3>
-                  <div className="bg-gradient-to-br from-muted to-muted/50 rounded-[2rem] p-8 text-foreground shadow-md relative overflow-hidden group">
-                    <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-full -mr-16 -mt-16 group-hover:scale-125 transition-transform duration-700"></div>
+                  <div className="bg-gradient-to-br from-muted/50 to-muted rounded-[2rem] p-8 text-foreground shadow-md relative overflow-hidden group">
+                    <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full -mr-16 -mt-16 group-hover:scale-125 transition-transform duration-700"></div>
                     {ticket.contact_first_name ? (
                       <div className="flex flex-col md:flex-row items-center md:items-start justify-between gap-6">
                         <div className="flex flex-col md:flex-row items-center md:items-start gap-6">
-                          <div className="h-20 w-20 rounded-2xl bg-blue-500 flex items-center justify-center text-3xl font-black shadow-lg ring-4 ring-white/10 group-hover:rotate-6 transition-all text-white">
+                          <div className="h-20 w-20 rounded-2xl bg-primary flex items-center justify-center text-3xl font-black shadow-lg ring-4 ring-primary/10 group-hover:rotate-6 transition-all text-primary-foreground">
                             {ticket.contact_first_name[0]}{ticket.contact_last_name?.[0] || ''}
                           </div>
                           <div className="text-center md:text-left">
@@ -485,15 +485,15 @@ export function TicketDetails({ ticketId, onClose, isEmbedded = false }: TicketD
                             <div key={activity.id} className="relative group">
                               {/* Timeline Connector Line */}
                               {idx !== activities.length - 1 && (
-                                <div className="absolute left-[19px] top-10 bottom-[-24px] w-[2px] bg-border group-hover:bg-blue-100 dark:group-hover:bg-blue-900 transition-colors"></div>
+                                <div className="absolute left-[19px] top-10 bottom-[-24px] w-[2px] bg-border group-hover:bg-primary/20 transition-colors"></div>
                               )}
                               
                               <div className="flex gap-4 items-start">
                                 {/* Icon Indicator */}
                                 <div className={cn(
                                   "relative z-10 w-10 h-10 rounded-full flex items-center justify-center shrink-0 shadow-sm border-4 border-background transition-all transform group-hover:scale-110",
-                                  isNote ? "bg-blue-50 dark:bg-blue-900/30 text-blue-600 border-blue-100/50" : 
-                                  isCall ? "bg-amber-50 dark:bg-amber-900/30 text-amber-600 border-amber-100/50" : 
+                                  isNote ? "bg-primary/10 text-primary border-primary/20" : 
+                                  isCall ? "bg-amber-500/10 text-amber-500 border-amber-500/20" : 
                                   "bg-muted text-muted-foreground border-border"
                                 )}>
                                   {isNote && <MessageSquare size={16} />}
@@ -504,14 +504,14 @@ export function TicketDetails({ ticketId, onClose, isEmbedded = false }: TicketD
                                 {/* Content Card */}
                                 <div className={cn(
                                   "flex-1 p-5 rounded-3xl transition-all border shadow-sm group-hover:shadow-md bg-background",
-                                  idx === 0 ? "border-blue-100 dark:border-blue-900 shadow-blue-50/50 dark:shadow-none" : "border-border"
+                                  idx === 0 ? "border-primary/20 shadow-primary/5" : "border-border"
                                 )}>
                                   <div className="flex items-center justify-between mb-3">
                                     <div className="flex items-center gap-2">
                                       <span className={cn(
                                         "text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-widest",
-                                        isNote ? "bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300" : 
-                                        isCall ? "bg-amber-100 dark:bg-amber-900 text-amber-700 dark:text-amber-300" : 
+                                        isNote ? "bg-primary/20 text-primary" : 
+                                        isCall ? "bg-amber-500/20 text-amber-500" : 
                                         "bg-muted text-muted-foreground"
                                       )}>
                                         {activity.type}
@@ -574,7 +574,7 @@ export function TicketDetails({ ticketId, onClose, isEmbedded = false }: TicketD
                         placeholder="Log your progress or final resolution notes here..."
                         value={updateNote}
                         onChange={(e) => setUpdateNote(e.target.value)}
-                        className="bg-background rounded-2xl p-5 border-none shadow-sm focus-visible:ring-blue-500/20 min-h-[120px] resize-none"
+                        className="bg-background rounded-2xl p-5 border-none shadow-sm focus-visible:ring-primary/20 min-h-[120px] resize-none"
                       />
                     </div>
                     <div className="flex flex-wrap items-center gap-4">

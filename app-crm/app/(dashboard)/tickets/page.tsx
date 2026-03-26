@@ -47,7 +47,7 @@ export default function TicketsPage() {
                         form="create-ticket-form"
                         type="submit"
                         disabled={createTicket.isPending}
-                        className="flex-1 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold py-6 shadow-lg shadow-blue-500/20"
+                        className="flex-1 rounded-xl bg-primary hover:bg-primary/80 text-primary-foreground font-bold py-6 shadow-lg shadow-primary/20"
                     >
                         {createTicket.isPending ? (
                             <>
@@ -87,7 +87,7 @@ export default function TicketsPage() {
                 </div>
                 <Button 
                     onClick={handleOpenCreateForm} 
-                    className="bg-blue-600 hover:bg-blue-700 h-11 px-8 rounded-2xl font-bold shadow-lg transition-all active:scale-95"
+                    className="bg-primary hover:bg-primary/80 h-11 px-8 rounded-2xl font-bold shadow-lg transition-all active:scale-95"
                 >
                     Create New Ticket
                 </Button>

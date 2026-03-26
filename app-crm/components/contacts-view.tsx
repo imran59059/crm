@@ -104,7 +104,7 @@ export function ContactsView() {
           </span>
         ) : null,
         icon: (
-          <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-cyan-600 rounded-full flex items-center justify-center text-white font-bold text-xs flex-shrink-0 shadow-md border-2 border-background">
+          <div className="w-10 h-10 bg-gradient-to-br from-primary/80 to-primary rounded-full flex items-center justify-center text-primary-foreground font-bold text-xs flex-shrink-0 shadow-md border-2 border-background">
             {getContactInitials(selectedContact)}
           </div>
         ),
@@ -139,7 +139,7 @@ export function ContactsView() {
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-8 w-8 text-muted-foreground hover:text-blue-600"
+                className="h-8 w-8 text-muted-foreground hover:text-primary hover:bg-primary/10"
                 title="Send Email"
               >
                 <Mail className="h-4 w-4" />
@@ -147,7 +147,7 @@ export function ContactsView() {
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-8 w-8 text-muted-foreground hover:text-blue-600"
+                className="h-8 w-8 text-muted-foreground hover:text-primary hover:bg-primary/10"
                 title="Call Details"
               >
                 <Phone className="h-4 w-4" />
@@ -224,7 +224,7 @@ export function ContactsView() {
         title: "Add New Contact",
         description: "Fill in the details to create a new contact in your CRM.",
         icon: (
-          <div className="w-10 h-10 bg-gradient-to-br from-emerald-500 to-teal-600 rounded-full flex items-center justify-center text-white font-bold text-xs flex-shrink-0 shadow-md border-2 border-background">
+          <div className="w-10 h-10 bg-gradient-to-br from-emerald-500/80 to-teal-600 rounded-full flex items-center justify-center text-white font-bold text-xs flex-shrink-0 shadow-md border-2 border-background">
             <Plus className="h-5 w-5" />
           </div>
         ),
@@ -358,7 +358,7 @@ export function ContactsView() {
         title: "Edit Contact",
         description: `Update information for ${contactToEdit.first_name} ${contactToEdit.last_name}.`,
         icon: (
-          <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-full flex items-center justify-center text-white font-bold text-xs flex-shrink-0 shadow-md border-2 border-background">
+          <div className="w-10 h-10 bg-gradient-to-br from-primary/80 to-primary/60 rounded-full flex items-center justify-center text-primary-foreground font-bold text-xs flex-shrink-0 shadow-md border-2 border-background">
             <Edit2 className="h-5 w-5" />
           </div>
         ),
@@ -528,9 +528,9 @@ export function ContactsView() {
             ) : (
               <button
                 onClick={() => setShowNewListInput(true)}
-                className="w-full px-4 py-2.5 text-sm border border-border border-dashed rounded-xl text-muted-foreground hover:bg-white hover:text-blue-600 hover:border-blue-500/50 hover:shadow-md hover:shadow-blue-500/5 transition-all duration-300 flex items-center justify-center gap-2 group font-medium"
+                className="w-full px-4 py-2.5 text-sm border border-border border-dashed rounded-xl text-muted-foreground hover:bg-card hover:text-primary hover:border-primary/50 hover:shadow-md hover:shadow-primary/5 transition-all duration-300 flex items-center justify-center gap-2 group font-medium"
               >
-                <div className="p-1 rounded-md bg-muted group-hover:bg-blue-50 group-hover:text-blue-600 transition-colors">
+                <div className="p-1 rounded-md bg-muted group-hover:bg-primary/10 group-hover:text-primary transition-colors">
                   <Plus size={14} />
                 </div>
                 New List
@@ -548,7 +548,7 @@ export function ContactsView() {
                 key={list.id}
                 className={cn(
                   "p-3 mx-2 my-1 rounded-lg cursor-pointer transition-all group flex items-center justify-between",
-                  selectedListId === list.id ? "bg-blue-600 text-white" : "hover:bg-muted text-foreground",
+                  selectedListId === list.id ? "bg-primary text-primary-foreground" : "hover:bg-muted text-foreground",
                 )}
               >
                 <div onClick={() => setSelectedListId(list.id)} className="flex-1 flex items-center gap-2 min-w-0">
@@ -579,7 +579,7 @@ export function ContactsView() {
                         setEditingListId(list.id)
                         setEditingListName(list.name)
                       }}
-                      className={cn("p-1 rounded hover:bg-opacity-20 hover:bg-white transition-colors")}
+                      className={cn("p-1 rounded hover:bg-opacity-20 hover:bg-muted transition-colors")}
                     >
                       <Edit2 size={14} />
                     </button>
@@ -665,7 +665,7 @@ export function ContactsView() {
               {hasCreatePermission && (
                 <button
                   onClick={() => setShowCreateDialog(true)}
-                  className="bg-blue-600 text-white px-3 py-2 rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-1.5 font-medium flex-shrink-0"
+                  className="bg-primary text-primary-foreground px-3 py-2 rounded-lg hover:bg-primary/90 transition-colors flex items-center gap-1.5 font-medium flex-shrink-0"
                 >
                   <Plus size={16} />
                   <span>Add</span>
@@ -681,7 +681,7 @@ export function ContactsView() {
                 placeholder="Search contacts..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-9 pr-4 py-2 border border-border rounded-lg bg-background text-foreground placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+                className="w-full pl-9 pr-4 py-2 border border-border rounded-lg bg-background text-foreground placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 text-sm"
               />
             </div>
           </div>
@@ -695,7 +695,7 @@ export function ContactsView() {
                 placeholder="Search by name, email, or company..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 border border-border rounded-lg bg-background text-foreground placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full pl-10 pr-4 py-2 border border-border rounded-lg bg-background text-foreground placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
               />
             </div>
           </div>
@@ -741,20 +741,20 @@ export function ContactsView() {
                   >
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 bg-gradient-to-br from-blue-500 to-cyan-500 rounded-full flex items-center justify-center text-white text-xs font-semibold">
+                        <div className="w-8 h-8 bg-gradient-to-br from-primary/80 to-primary rounded-full flex items-center justify-center text-primary-foreground text-xs font-semibold">
                           {getContactInitials(contact)}
                         </div>
                         <span className="font-medium text-foreground">{getContactFullName(contact)}</span>
                       </div>
                     </td>
                     <td className="px-6 py-4">
-                      <div className="flex items-center gap-2 text-sm text-muted-foreground hover:text-blue-600 cursor-pointer">
+                      <div className="flex items-center gap-2 text-sm text-muted-foreground hover:text-primary cursor-pointer">
                         <Mail size={16} />
                         {contact.email}
                       </div>
                     </td>
                     <td className="px-6 py-4">
-                      <div className="flex items-center gap-2 text-sm text-muted-foreground hover:text-blue-600 cursor-pointer">
+                      <div className="flex items-center gap-2 text-sm text-muted-foreground hover:text-primary cursor-pointer">
                         <Phone size={16} />
                         {contact.phone || "-"}
                       </div>
@@ -818,13 +818,13 @@ export function ContactsView() {
                             onClick={(e) => contact && handleEditContact(e as any, contact)}
                             className="flex items-center gap-2 py-2 cursor-pointer"
                           >
-                            <Edit2 size={14} className="text-blue-500" />
+                            <Edit2 size={14} className="text-primary" />
                             <span>Edit Contact</span>
                           </DropdownMenuItem>
                           <DropdownMenuSeparator />
                           <DropdownMenuItem
                             onClick={(e) => contact && handleDeleteContactAction(e as any, contact)}
-                            className="flex items-center gap-2 py-2 cursor-pointer text-red-600 focus:text-red-600 focus:bg-red-50"
+                            className="flex items-center gap-2 py-2 cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/10"
                           >
                             <Trash2 size={14} />
                             <span>Delete Contact</span>
@@ -860,7 +860,7 @@ export function ContactsView() {
                   >
                     {/* Header */}
                     <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-cyan-500 rounded-full flex items-center justify-center text-white text-sm font-semibold flex-shrink-0">
+                      <div className="w-12 h-12 bg-gradient-to-br from-primary/80 to-primary rounded-full flex items-center justify-center text-primary-foreground text-sm font-semibold flex-shrink-0">
                         {getContactInitials(contact)}
                       </div>
                       <div className="flex-1 min-w-0">
@@ -883,13 +883,13 @@ export function ContactsView() {
                             onClick={(e) => handleEditContact(e as any, contact)}
                             className="flex items-center gap-2 py-3 cursor-pointer"
                           >
-                            <Edit2 size={16} className="text-blue-500" />
+                            <Edit2 size={16} className="text-primary" />
                             <span className="font-medium">Edit Details</span>
                           </DropdownMenuItem>
                           <DropdownMenuSeparator />
                           <DropdownMenuItem
                             onClick={(e) => handleDeleteContactAction(e as any, contact)}
-                            className="flex items-center gap-2 py-3 cursor-pointer text-red-600 focus:text-red-600 focus:bg-red-50"
+                            className="flex items-center gap-2 py-3 cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/10"
                           >
                             <Trash2 size={16} />
                             <span className="font-medium">Delete Contact</span>
@@ -995,25 +995,25 @@ export function ContactsView() {
       <AlertDialog open={isDeleteContactOpen} onOpenChange={setIsDeleteContactOpen}>
         <AlertDialogContent className="rounded-2xl border-none shadow-2xl animate-in zoom-in-95 duration-200">
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-xl font-bold text-slate-900 flex items-center gap-2">
-              <div className="p-2 rounded-full bg-red-50 text-red-500">
+            <AlertDialogTitle className="text-xl font-bold text-foreground flex items-center gap-2">
+              <div className="p-2 rounded-full bg-destructive/10 text-destructive">
                 <Trash2 size={20} />
               </div>
               Delete Contact?
             </AlertDialogTitle>
-            <AlertDialogDescription className="text-slate-500 text-sm py-2">
-              Are you sure you want to delete <span className="font-semibold text-slate-900">"{getContactFullName(contactToDelete || ({} as any))}"</span>?
+            <AlertDialogDescription className="text-muted-foreground text-sm py-2">
+              Are you sure you want to delete <span className="font-semibold text-foreground">"{getContactFullName(contactToDelete || ({} as any))}"</span>?
               <br />
               This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="gap-2 sm:gap-0">
-            <AlertDialogCancel className="rounded-xl border-slate-200 hover:bg-slate-50 transition-colors font-medium">
+            <AlertDialogCancel className="rounded-xl border-border hover:bg-muted transition-colors font-medium text-foreground">
               Cancel
             </AlertDialogCancel>
             <AlertDialogAction
               onClick={confirmDeleteContact}
-              className="rounded-xl bg-red-500 hover:bg-red-600 text-white font-semibold transition-all hover:scale-[1.02] active:scale-[0.98] shadow-lg shadow-red-500/20 border-none"
+              className="rounded-xl bg-destructive hover:bg-destructive/90 text-destructive-foreground font-semibold transition-all hover:scale-[1.02] active:scale-[0.98] shadow-lg shadow-destructive/20 border-none"
             >
               Confirm Delete
             </AlertDialogAction>
@@ -1025,25 +1025,25 @@ export function ContactsView() {
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <AlertDialogContent className="rounded-2xl border-none shadow-2xl animate-in zoom-in-95 duration-200">
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-xl font-bold text-slate-900 flex items-center gap-2">
-              <div className="p-2 rounded-full bg-red-50 text-red-500">
+            <AlertDialogTitle className="text-xl font-bold text-foreground flex items-center gap-2">
+              <div className="p-2 rounded-full bg-destructive/10 text-destructive">
                 <Trash2 size={20} />
               </div>
               Delete List?
             </AlertDialogTitle>
-            <AlertDialogDescription className="text-slate-500 text-sm py-2">
-              Are you sure you want to delete <span className="font-semibold text-slate-900">"{listToDelete?.name}"</span>?
+            <AlertDialogDescription className="text-muted-foreground text-sm py-2">
+              Are you sure you want to delete <span className="font-semibold text-foreground">"{listToDelete?.name}"</span>?
               <br />
               All contacts in this list will remain, only the collection will be removed.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="gap-2 sm:gap-0">
-            <AlertDialogCancel className="rounded-xl border-slate-200 hover:bg-slate-50 transition-colors font-medium">
+            <AlertDialogCancel className="rounded-xl border-border hover:bg-muted transition-colors font-medium text-foreground">
               Cancel
             </AlertDialogCancel>
             <AlertDialogAction
               onClick={confirmDeleteList}
-              className="rounded-xl bg-red-500 hover:bg-red-600 text-white font-semibold transition-all hover:scale-[1.02] active:scale-[0.98] shadow-lg shadow-red-500/20 border-none"
+              className="rounded-xl bg-destructive hover:bg-destructive/90 text-destructive-foreground font-semibold transition-all hover:scale-[1.02] active:scale-[0.98] shadow-lg shadow-destructive/20 border-none"
             >
               Confirm Delete
             </AlertDialogAction>
@@ -1081,11 +1081,11 @@ function ListInputItem({
         }}
         onBlur={() => onSave(value)}
         placeholder={placeholder}
-        className="w-full pl-9 pr-3 py-2 text-sm border-2 border-blue-500/50 rounded-xl bg-background text-foreground shadow-sm focus:outline-none focus:ring-4 focus:ring-blue-500/10 transition-all placeholder:text-muted-foreground/30"
+        className="w-full pl-9 pr-3 py-2 text-sm border-2 border-primary/50 rounded-xl bg-background text-foreground shadow-sm focus:outline-none focus:ring-4 focus:ring-primary/10 transition-all placeholder:text-muted-foreground/30"
         autoFocus
         onClick={(e) => e.stopPropagation()}
       />
-      <div className="absolute left-3 top-1/2 -translate-y-1/2 text-blue-500 pointer-events-none">
+      <div className="absolute left-3 top-1/2 -translate-y-1/2 text-primary pointer-events-none">
         <Edit2 size={14} className="stroke-[2.5px]" />
       </div>
     </div>

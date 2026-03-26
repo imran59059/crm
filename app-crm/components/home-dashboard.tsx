@@ -57,10 +57,10 @@ export function HomeDashboard() {
 
   const getPriorityColor = (priority: string) => {
     switch (priority) {
-      case "High": return "bg-red-100 text-red-700"
-      case "Medium": return "bg-yellow-100 text-yellow-700"
-      case "Low": return "bg-blue-100 text-blue-700"
-      default: return "bg-gray-100 text-gray-700"
+      case "High": return "bg-destructive/10 text-destructive font-bold border border-destructive/20"
+      case "Medium": return "bg-amber-500/10 text-amber-600 dark:text-amber-400 font-bold border border-amber-500/20"
+      case "Low": return "bg-primary/10 text-primary font-bold border border-primary/20"
+      default: return "bg-muted text-muted-foreground border border-border"
     }
   }
 
@@ -104,10 +104,13 @@ export function HomeDashboard() {
               {calendarDays.map((dayObj, index) => (
                 <button
                   key={index}
-                  className={`h-8 text-sm font-medium rounded flex items-center justify-center transition-colors
-                    ${!dayObj.isCurrentMonth ? "text-muted-foreground/40" : "text-foreground"}
-                    ${dayObj.isCurrentMonth && dayObj.day === today ? "bg-primary text-primary-foreground" : "hover:bg-muted"}
-                  `}
+                  className={cn(
+                    "h-8 text-sm font-medium rounded flex items-center justify-center transition-all",
+                    !dayObj.isCurrentMonth ? "text-muted-foreground/30" : "text-foreground",
+                    dayObj.isCurrentMonth && dayObj.day === today 
+                      ? "bg-primary text-primary-foreground shadow-sm scale-110 z-10" 
+                      : "hover:bg-muted"
+                  )}
                 >
                   {dayObj.day}
                 </button>
@@ -154,7 +157,7 @@ export function HomeDashboard() {
                               <span>{task.date ? new Date(task.date).toLocaleDateString() : 'No date'}</span>
                             </div>
                             {task.company && (
-                              <span className="bg-muted px-2 py-0.5 rounded text-foreground font-medium">
+                              <span className="bg-primary/5 text-primary px-2 py-0.5 rounded border border-primary/10 font-medium">
                                 {task.company}
                               </span>
                             )}
@@ -213,7 +216,7 @@ export function HomeDashboard() {
               <div>
                 <p className="text-3xl font-bold text-foreground">{contactStats.new_contacts}</p>
                 <p className="text-muted-foreground mt-1">New contacts over the last 30 days</p>
-                <div className="w-12 h-12 rounded-full bg-primary/20 flex items-center justify-center mt-4 text-primary text-xl">
+                <div className="w-12 h-12 rounded-full bg-emerald-500/10 flex items-center justify-center mt-4 text-emerald-600 dark:text-emerald-400 text-xl">
                   👥
                 </div>
               </div>

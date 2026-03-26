@@ -341,7 +341,7 @@ export function MobileSidebar({ activeView, setActiveView, isOpen, onClose }: Mo
                             <DropdownMenuTrigger asChild>
                                 <Button variant="ghost" className="w-full justify-start gap-3 px-4 py-6">
                                     <Avatar className="h-8 w-8">
-                                        <AvatarFallback className="bg-gradient-to-br from-blue-500 to-cyan-500 text-white">
+                                        <AvatarFallback className="bg-gradient-to-br from-primary/80 to-primary text-primary-foreground">
                                             {getUserInitials()}
                                         </AvatarFallback>
                                     </Avatar>

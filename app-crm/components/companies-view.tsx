@@ -98,7 +98,7 @@ export function CompaniesView() {
                         form="create-company-form"
                         type="submit"
                         disabled={createCompanyMutation.isPending}
-                        className="flex-1 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold py-6 shadow-lg shadow-blue-500/20"
+                        className="flex-1 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold py-6 shadow-lg shadow-primary/20"
                     >
                         {createCompanyMutation.isPending ? (
                             <>
@@ -159,7 +159,7 @@ export function CompaniesView() {
                         form="edit-company-form"
                         type="submit"
                         disabled={updateCompanyMutation.isPending}
-                        className="flex-1 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold py-6 shadow-lg shadow-blue-500/20"
+                        className="flex-1 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold py-6 shadow-lg shadow-primary/20"
                     >
                         {updateCompanyMutation.isPending ? (
                             <>
@@ -222,13 +222,13 @@ export function CompaniesView() {
     const getStatusColor = (status: string) => {
         switch (status) {
             case "customer":
-                return "bg-green-100 text-green-800"
+                return "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
             case "prospect":
-                return "bg-yellow-100 text-yellow-800"
+                return "bg-amber-500/10 text-amber-600 dark:text-amber-400"
             case "partner":
-                return "bg-blue-100 text-blue-800"
+                return "bg-blue-500/10 text-blue-600 dark:text-blue-400"
             default:
-                return "bg-gray-100 text-gray-800"
+                return "bg-muted text-muted-foreground"
         }
     }
 
@@ -262,7 +262,7 @@ export function CompaniesView() {
                     </div>
                     <button
                         onClick={handleAddCompany}
-                        className="bg-blue-600 text-white px-5 py-2.5 rounded-xl hover:bg-blue-700 transition-all flex items-center gap-2 font-semibold shadow-lg shadow-blue-600/20 active:scale-95"
+                        className="bg-primary text-primary-foreground px-5 py-2.5 rounded-xl hover:bg-primary/90 transition-all flex items-center gap-2 font-semibold shadow-lg shadow-primary/20 active:scale-95"
                     >
                         <Plus size={20} />
                         Add Company
@@ -278,14 +278,14 @@ export function CompaniesView() {
                             placeholder="Search by company name, industry, or location..."
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
-                            className="w-full pl-10 pr-4 py-2 border border-border rounded-lg bg-background text-foreground placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            className="w-full pl-10 pr-4 py-2 border border-border rounded-lg bg-background text-foreground placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
                         />
                     </div>
                     <div className="flex gap-2">
                         <select
                             value={filterStatus}
                             onChange={(e) => setFilterStatus(e.target.value as "all" | "prospect" | "customer" | "partner")}
-                            className="px-4 py-2 border border-border rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            className="px-4 py-2 border border-border rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
                         >
                             <option value="all">All Status</option>
                             <option value="customer">Customer</option>
@@ -336,7 +336,7 @@ export function CompaniesView() {
                                 >
                                     <td className="px-6 py-4">
                                         <div className="flex items-center gap-3">
-                                            <div className="w-8 h-8 bg-gradient-to-br from-blue-500 to-pink-500 rounded-full flex items-center justify-center text-white text-xs font-semibold">
+                                            <div className="w-8 h-8 bg-gradient-to-br from-primary/80 to-primary rounded-full flex items-center justify-center text-primary-foreground text-xs font-semibold">
                                                 {getCompanyInitials(company.name)}
                                             </div>
                                             <div>
@@ -359,7 +359,7 @@ export function CompaniesView() {
                                         </div>
                                     </td>
                                     <td className="px-6 py-4">
-                                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary/10 text-primary">
                                             {company.contact_count || 0} contacts
                                         </span>
                                     </td>
@@ -376,13 +376,13 @@ export function CompaniesView() {
                                                     onClick={(e) => handleEditCompanyAction(e as any, company)}
                                                     className="flex items-center gap-2 py-3 cursor-pointer"
                                                 >
-                                                    <Edit2 size={16} className="text-blue-500" />
+                                                    <Edit2 size={16} className="text-primary" />
                                                     <span className="font-medium">Edit Details</span>
                                                 </DropdownMenuItem>
                                                 <DropdownMenuSeparator />
                                                 <DropdownMenuItem
                                                     onClick={(e) => handleDeleteCompanyAction(e as any, company)}
-                                                    className="flex items-center gap-2 py-3 cursor-pointer text-red-600 focus:text-red-600 focus:bg-red-50"
+                                                    className="flex items-center gap-2 py-3 cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/10"
                                                 >
                                                     <Trash2 size={16} />
                                                     <span className="font-medium">Delete Company</span>
@@ -406,25 +406,25 @@ export function CompaniesView() {
             <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
                 <AlertDialogContent className="rounded-2xl border-none shadow-2xl animate-in zoom-in-95 duration-200">
                     <AlertDialogHeader>
-                        <AlertDialogTitle className="text-xl font-bold text-slate-900 flex items-center gap-2">
-                            <div className="p-2 rounded-full bg-red-50 text-red-500">
+                        <AlertDialogTitle className="text-xl font-bold text-foreground flex items-center gap-2">
+                            <div className="p-2 rounded-full bg-destructive/10 text-destructive">
                                 <Trash2 size={20} />
                             </div>
                             Delete Company?
                         </AlertDialogTitle>
-                        <AlertDialogDescription className="text-slate-500 text-sm py-2">
-                            Are you sure you want to delete <span className="font-semibold text-slate-900">"{companyToDelete?.name}"</span>?
+                        <AlertDialogDescription className="text-muted-foreground text-sm py-2">
+                            Are you sure you want to delete <span className="font-semibold text-foreground">"{companyToDelete?.name}"</span>?
                             <br />
                             This action cannot be undone if there are no contacts attached.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter className="gap-2 sm:gap-0">
-                        <AlertDialogCancel className="rounded-xl border-slate-200 hover:bg-slate-50 transition-colors font-medium">
+                        <AlertDialogCancel className="rounded-xl border-border hover:bg-muted transition-colors font-medium text-foreground">
                             Cancel
                         </AlertDialogCancel>
                         <AlertDialogAction
                             onClick={confirmDeleteCompany}
-                            className="rounded-xl bg-red-500 hover:bg-red-600 text-white font-semibold transition-all hover:scale-[1.02] active:scale-[0.98] shadow-lg shadow-red-500/20 border-none"
+                            className="rounded-xl bg-destructive hover:bg-destructive/90 text-destructive-foreground font-semibold transition-all hover:scale-[1.02] active:scale-[0.98] shadow-lg shadow-destructive/20 border-none"
                         >
                             Confirm Delete
                         </AlertDialogAction>
