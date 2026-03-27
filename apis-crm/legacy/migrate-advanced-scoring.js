@@ -36,7 +36,7 @@ async function migrate() {
         const resRules = await client.query(`
             SELECT table_name FROM information_schema.tables WHERE table_name = 'scoring_rules';
         `);
-        console.log('Scoring rules table exists:', resRules.rows.length > 0);
+        console.log('ICP rules table exists:', resRules.rows.length > 0);
 
     } catch (err) {
         await client.query('ROLLBACK');

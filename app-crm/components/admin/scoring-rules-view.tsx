@@ -63,7 +63,7 @@ export function ScoringRulesView() {
             setRules(response.data)
         } catch (error) {
             console.error("Failed to fetch rules:", error)
-            toast.error("Failed to load scoring rules")
+            toast.error("Failed to load ICP rules")
         } finally {
             setIsLoading(false)
         }
@@ -169,7 +169,7 @@ export function ScoringRulesView() {
         <div className="space-y-6 m-10">
             <div className="flex items-center justify-between">
                 <div className="flex flex-col gap-2">
-                    <h1 className="text-3xl font-bold tracking-tight">Scoring Rules</h1>
+                    <h1 className="text-3xl font-bold tracking-tight">ICP Rules</h1>
                     <p className="text-muted-foreground text-lg">
                         Define automated rules to score leads based on their attributes.
                     </p>

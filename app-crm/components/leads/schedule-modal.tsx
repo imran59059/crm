@@ -118,7 +118,12 @@ export function ScheduleModal({ isOpen, onClose, leadId, onSuccess }: ScheduleMo
                                     id="startTime"
                                     type="datetime-local"
                                     value={formData.startTime}
-                                    onChange={(e) => setFormData({ ...formData, startTime: e.target.value })}
+                                    onChange={(e) => {
+                                        setFormData({ ...formData, startTime: e.target.value })
+                                        if (e.target.value) {
+                                            e.target.blur();
+                                        }
+                                    }}
                                     className="border-slate-200 focus:ring-indigo-500/20"
                                     required
                                 />

@@ -353,7 +353,7 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
                 )}
                 {canManageUsers && (
                   <MenuItemSub
-                    label="Scoring Rules"
+                    label="ICP Rules"
                     active={activeView === "scoring-rules"}
                     onClick={() => handleNavClick("scoring-rules")}
                   />

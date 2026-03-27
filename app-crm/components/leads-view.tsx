@@ -824,7 +824,7 @@ export function LeadsView() {
                                     Company
                                 </th>
                                 <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase">
-                                    Score
+                                    ICP Score
                                 </th>
                                 <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase">
                                     Source
@@ -958,7 +958,7 @@ export function LeadsView() {
                                                     (lead.current_score || 0) >= 80 ? "bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20" :
                                                         (lead.current_score || 0) >= 40 ? "bg-yellow-500/10 text-yellow-600 dark:text-yellow-400 border-yellow-500/20" :
                                                             "bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border-cyan-500/20"
-                                                )}>
+                                                )}>                                                    
                                                     {lead.current_score || 0} %
                                                 </div>
                                             </div>

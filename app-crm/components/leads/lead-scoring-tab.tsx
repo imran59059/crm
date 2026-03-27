@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { Loader2, Zap, Target, DollarSign, UserCheck, Clock, AlertTriangle, History, CheckCircle2, ChevronDown, Award } from "lucide-react"
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts'
+import { PieChart, Pie, BarChart, Bar, XAxis, YAxis, Cell, ResponsiveContainer, Tooltip } from 'recharts'
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -181,7 +181,8 @@ export function LeadScoringTab({ leadId, onScoreUpdate }: LeadScoringTabProps) {
         const latestByFramework: any = {};
         history.forEach(item => {
             if (!latestByFramework[item.framework_type]) {
-                latestByFramework[item.framework_type] = item.score;
+                const scoreValue = parseFloat(item.score as any) || 0;
+                latestByFramework[item.framework_type] = scoreValue;
             }
         });
         if (latestByFramework['AUTOMATED']) automated = latestByFramework['AUTOMATED'];
@@ -198,7 +199,6 @@ export function LeadScoringTab({ leadId, onScoreUpdate }: LeadScoringTabProps) {
             getData('CHAMP', champ, '#ef4444')
         ].filter(d => d.value > 0);
         if (pieData.length === 0) pieData.push({ name: 'None', value: 1, raw: "0", fill: '#e5e7eb' });
-
         return (
             <div className="space-y-4">
                 <Card className="overflow-hidden border-none shadow-sm bg-gradient-to-br from-background to-muted/20">
@@ -239,20 +239,98 @@ export function LeadScoringTab({ leadId, onScoreUpdate }: LeadScoringTabProps) {
 
                             <div className="grid grid-cols-1 gap-2">
                                 {[
-                                    { name: 'System Rules', value: automated, color: '#06b6d4', icon: <Zap className="h-3 w-3" /> },
+                                    { name: 'ICP Rules', value: automated, color: '#06b6d4', icon: <Zap className="h-3 w-3" /> },
                                     { name: 'BANT Method', value: bant, color: '#eab308', icon: <Target className="h-3 w-3" /> },
                                     { name: 'CHAMP Method', value: champ, color: '#ef4444', icon: <Award className="h-3 w-3" /> }
                                 ].map((item) => (
                                     <div key={item.name} className="flex items-center justify-between px-3 py-2 rounded-lg bg-background/40 border border-border/50">
-                                        <div className="flex items-center gap-2">
-                                            <div className="p-1 rounded bg-muted text-muted-foreground" style={{ color: item.value > 0 ? item.color : undefined }}>
-                                                {item.icon}
+                                        <div className="flex items-center gap-3">
+                                            <div className="relative w-8 h-8 flex items-center justify-center">
+                                                <div className="absolute inset-0 flex items-center justify-center opacity-30 group-hover:opacity-100 transition-opacity">
+                                                    <span style={{ color: item.value > 0 ? item.color : undefined }}>{item.icon}</span>
+                                                </div>
+                                                <ResponsiveContainer width="100%" height="100%">
+                                                    <PieChart>
+                                                        <Pie
+                                                            data={[
+                                                                { value: item.value, fill: item.color },
+                                                                { value: Math.max(0, 100 - item.value), fill: 'rgba(0,0,0,0.05)' }
+                                                            ]}
+                                                            innerRadius={11}
+                                                            outerRadius={14}
+                                                            paddingAngle={0}
+                                                            dataKey="value"
+                                                            stroke="none"
+                                                            startAngle={90}
+                                                            endAngle={-270}
+                                                        />
+                                                    </PieChart>
+                                                </ResponsiveContainer>
                                             </div>
-                                            <span className="text-[11px] font-medium text-muted-foreground">{item.name}</span>
+                                            <span className="text-[11px] font-bold text-muted-foreground">{item.name}</span>
                                         </div>
-                                        <span className="text-xs font-bold tabular-nums">{item.value === 0 ? '--' : `${item.value}/100`}</span>
+                                        <div className="text-right">
+                                            <span className="text-xs font-black tabular-nums">{item.value === 0 ? '--' : `${item.value}%`}</span>
+                                        </div>
                                     </div>
                                 ))}
+                            </div>
+
+                            <div className="mt-4 pt-4 border-t border-border/50">
+                                <h5 className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground mb-3 px-1">Framework Breakdown</h5>
+                                {(() => {
+                                    const latestB = history.find(i => i.framework_type === 'BANT')?.data;
+                                    const latestC = history.find(i => i.framework_type === 'CHAMP')?.data;
+                                    const bd: any[] = [];
+                                    if (latestB) {
+                                        bd.push({ k: 'Budget', v: (parseFloat(latestB.budget) || 0) / 2.5, f: '#eab308' });
+                                        bd.push({ k: 'Authority', v: (parseFloat(latestB.authority) || 0) / 2.5, f: '#eab308' });
+                                        bd.push({ k: 'Need', v: (parseFloat(latestB.need) || 0) / 2.5, f: '#eab308' });
+                                        bd.push({ k: 'Timeline', v: (parseFloat(latestB.timeline) || 0) / 2.5, f: '#eab308' });
+                                    }
+                                    if (latestC) {
+                                        bd.push({ k: 'Challenges', v: (parseFloat(latestC.challenges) || 0) / 2.5, f: '#ef4444' });
+                                        bd.push({ k: 'Authority', v: (parseFloat(latestC.authority) || 0) / 2.5, f: '#ef4444' });
+                                        bd.push({ k: 'Money', v: (parseFloat(latestC.money) || 0) / 2.5, f: '#ef4444' });
+                                        bd.push({ k: 'Priority', v: (parseFloat(latestC.priority) || 0) / 2.5, f: '#ef4444' });
+                                    }
+
+                                    if (bd.length === 0) return <p className="text-[10px] text-center text-muted-foreground py-2 italic font-medium">No criteria data yet.</p>;
+
+                                    return (
+                                        <div className="h-[180px] w-full mt-2">
+                                            <ResponsiveContainer width="100%" height="100%">
+                                                <BarChart 
+                                                    data={bd} 
+                                                    layout="vertical" 
+                                                    margin={{ top: 0, right: 20, left: -25, bottom: 0 }}
+                                                    barSize={12}
+                                                >
+                                                    <XAxis type="number" hide domain={[0, 10]} />
+                                                    <YAxis dataKey="k" type="category" width={80} axisLine={false} tickLine={false} tick={{ fontSize: 8, fontWeight: 700, fill: '#64748b' }} />
+                                                    <Tooltip 
+                                                        cursor={{ fill: 'transparent' }} 
+                                                        content={({ active, payload }) => {
+                                                            if (active && payload?.[0]) {
+                                                                return (
+                                                                    <div className="bg-background border border-border px-2 py-1 rounded shadow-lg text-[9px] font-bold">
+                                                                        {payload[0].value}/10
+                                                                    </div>
+                                                                );
+                                                            }
+                                                            return null;
+                                                        }} 
+                                                    />
+                                                    <Bar dataKey="v" radius={[0, 4, 4, 0]}>
+                                                        {bd.map((entry, index) => (
+                                                            <Cell key={`bar-${index}`} fill={entry.f} fillOpacity={0.8} />
+                                                        ))}
+                                                    </Bar>
+                                                </BarChart>
+                                            </ResponsiveContainer>
+                                        </div>
+                                    );
+                                })()}
                             </div>
                         </div>
                     </CardContent>
@@ -363,7 +441,7 @@ function ScoringHistoryItem({ item, isLatest }: { item: any, isLatest?: boolean 
                     <div>
                         <div className="flex items-center gap-2">
                              <span className="text-sm font-bold text-foreground">
-                                {item.framework_type === 'AUTOMATED' ? 'Automated Rules' : `${item.framework_type} Qualification`}
+                                {item.framework_type === 'AUTOMATED' ? 'ICP Rules' : `${item.framework_type} Qualification`}
                             </span>
                             {isLatest && <Badge className="h-4 px-1.5 text-[8px] bg-primary/10 text-primary border-none">Latest</Badge>}
                         </div>

@@ -24,7 +24,7 @@ export function Header({ currentView, isCollapsed, onToggle, isMobileMenuOpen, o
       users: "Users",
       roles: "Roles",
       "public-apis": "Public APIs",
-      "scoring-rules": "Scoring Rules",
+      "scoring-rules": "ICP Rules",
       "lead-statuses": "Lead Statuses",
       "lead-source-performance": "Lead Source Performance",
       "lead-funnel-tracking": "Lead Funnel Tracking",

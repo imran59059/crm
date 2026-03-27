@@ -311,7 +311,7 @@ export function MobileSidebar({ activeView, setActiveView, isOpen, onClose }: Mo
                                             <MenuItemSub label="Public APIs" active={activeView === "public-apis"} onClick={() => handleNavClick("public-apis")} />
                                         )}
                                         {canViewAuditLogs && (
-                                            <MenuItemSub label="Scoring Rules" active={activeView === "scoring-rules"} onClick={() => handleNavClick("scoring-rules")} />
+                                            <MenuItemSub label="ICP Rules" active={activeView === "scoring-rules"} onClick={() => handleNavClick("scoring-rules")} />
                                         )}
                                         {canViewAuditLogs && (
                                             <MenuItemSub label="Lead Pipeline" active={activeView === "lead-pipeline"} onClick={() => handleNavClick("lead-pipeline")} />

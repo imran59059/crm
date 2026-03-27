@@ -5,11 +5,8 @@ const calculateScore = (framework, data) => {
     let score = 0;
 
     const getScore = (val) => {
-        // If it's a number (or string number), return it
-        if (!isNaN(parseFloat(val)) && isFinite(val)) {
-            return Number(val);
-        }
-        return 0;
+        const num = parseFloat(val);
+        return (!isNaN(num) && isFinite(num)) ? num : 0;
     };
 
     if (framework === 'BANT') {
@@ -120,7 +117,7 @@ const evaluateLeadRules = async (client, tenant_id, lead_id) => {
         }
 
         if (match) {
-            totalScore += points;
+            totalScore += parseFloat(points) || 0;
             matchedRules.push({
                 rule_name: rule.rule_name,
                 points: points,
@@ -130,7 +127,7 @@ const evaluateLeadRules = async (client, tenant_id, lead_id) => {
     }
 
     return {
-        score: Math.min(Math.max(totalScore, 0), 100),
+        score: Math.min(Math.max(parseFloat(totalScore) || 0, 0), 100),
         matchedRules
     };
 };
@@ -174,8 +171,9 @@ const calculateAggregateScore = async (client, tenant_id, lead_id) => {
     let activeFrameworks = 0;
 
     Object.values(scores).forEach(score => {
-        if (score > 0) {
-            totalScore += score;
+        const numScore = parseFloat(score);
+        if (numScore > 0) {
+            totalScore += numScore;
             activeFrameworks++;
         }
     });
