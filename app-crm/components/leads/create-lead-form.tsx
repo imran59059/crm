@@ -46,18 +46,54 @@ export function CreateLeadForm({ onSubmit, onCancel, sourceOptions, isPending }:
         country: "",
         website: "",
     })
+    const [errors, setErrors] = useState<Partial<Record<keyof CreateLeadInput, string>>>({})
+
+    const validateForm = () => {
+        const newErrors: Partial<Record<keyof CreateLeadInput, string>> = {}
+        
+        if (!formData.first_name.trim()) newErrors.first_name = "First name is required"
+        if (!formData.last_name.trim()) newErrors.last_name = "Last name is required"
+        
+        const hasEmail = formData.email.trim().length > 0
+        const hasPhone = formData.phone?.trim()?.length && formData.phone.trim().length > 0
+
+        if (!hasEmail && !hasPhone) {
+            newErrors.email = "Either email or phone is required"
+            newErrors.phone = "Either email or phone is required"
+        }
+
+        if (hasEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+            newErrors.email = "Please enter a valid email address"
+        }
+
+        setErrors(newErrors)
+        return Object.keys(newErrors).length === 0
+    }
 
     const handleFormSubmit = (e: React.FormEvent) => {
         e.preventDefault()
-        if (!formData.first_name || !formData.last_name || !formData.email) {
+        if (validateForm()) {
+            onSubmit(formData).catch((error: any) => {
+                // If the error has a message that looks like it's for a specific field
+                // we could potentially map it here, but for now we rely on the parent toast
+                // or specific logic passed down.
+            })
+        } else {
             toast.error("Please fill in all required fields")
-            return
-        }
-        onSubmit(formData)
+        } 
     }
 
     const handleChange = (field: keyof CreateLeadInput, value: string) => {
         setFormData(prev => ({ ...prev, [field]: value }))
+        setErrors(prev => {
+            const newErrors = { ...prev }
+            if (field === 'email' || field === 'phone') {
+                if (newErrors.email === "Either email or phone is required") delete newErrors.email
+                if (newErrors.phone === "Either email or phone is required") delete newErrors.phone
+            }
+            delete newErrors[field]
+            return newErrors
+        })
     }
 
     return (
@@ -79,12 +115,20 @@ export function CreateLeadForm({ onSubmit, onCancel, sourceOptions, isPending }:
                             </Label>
                             <Input
                                 id="first_name"
-                                className="focus-visible:ring-blue-500 transition-all bg-muted/5 border-muted-foreground/20"
+                                className={cn(
+                                    "focus-visible:ring-blue-500 transition-all bg-muted/5 border-muted-foreground/20",
+                                    errors.first_name && "border-destructive focus-visible:ring-destructive"
+                                )}
                                 value={formData.first_name}
                                 onChange={(e) => handleChange("first_name", e.target.value)}
                                 placeholder="Enter first name"
                                 disabled={isPending}
                             />
+                            {errors.first_name && (
+                                <p className="text-[11px] font-medium text-destructive animate-in fade-in slide-in-from-top-1">
+                                    {errors.first_name}
+                                </p>
+                            )}
                         </div>
                         <div className="space-y-2.5">
                             <Label htmlFor="last_name" className="text-sm font-medium">
@@ -92,47 +136,75 @@ export function CreateLeadForm({ onSubmit, onCancel, sourceOptions, isPending }:
                             </Label>
                             <Input
                                 id="last_name"
-                                className="focus-visible:ring-blue-500 transition-all bg-muted/5 border-muted-foreground/20"
+                                className={cn(
+                                    "focus-visible:ring-blue-500 transition-all bg-muted/5 border-muted-foreground/20",
+                                    errors.last_name && "border-destructive focus-visible:ring-destructive"
+                                )}
                                 value={formData.last_name}
                                 onChange={(e) => handleChange("last_name", e.target.value)}
                                 placeholder="Enter last name"
                                 disabled={isPending}
                             />
+                            {errors.last_name && (
+                                <p className="text-[11px] font-medium text-destructive animate-in fade-in slide-in-from-top-1">
+                                    {errors.last_name}
+                                </p>
+                            )}
                         </div>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                         <div className="space-y-2.5">
-                            <Label htmlFor="email" className="text-sm font-medium">
-                                Email Address <span className="text-destructive">*</span>
+                            <Label htmlFor="email" className="text-sm font-medium flex items-center justify-between">
+                                <span>Email Address</span>
+                                <span className="text-[10px] text-muted-foreground font-normal">Either Email or Phone required</span>
                             </Label>
                             <div className="relative group">
                                 <Mail className="absolute left-3.5 top-3 h-4 w-4 text-muted-foreground/50 group-focus-within:text-blue-500 transition-colors" />
                                 <Input
                                     id="email"
                                     type="email"
-                                    className="pl-11 focus-visible:ring-blue-500 transition-all bg-muted/5 border-muted-foreground/20"
+                                    className={cn(
+                                        "pl-11 focus-visible:ring-blue-500 transition-all bg-muted/5 border-muted-foreground/20",
+                                        errors.email && "border-destructive focus-visible:ring-destructive"
+                                    )}
                                     value={formData.email}
                                     onChange={(e) => handleChange("email", e.target.value)}
                                     placeholder="john@example.com"
                                     disabled={isPending}
                                 />
                             </div>
+                            {errors.email && (
+                                <p className="text-[11px] font-medium text-destructive animate-in fade-in slide-in-from-top-1">
+                                    {errors.email}
+                                </p>
+                            )}
                         </div>
                         <div className="space-y-2.5">
-                            <Label htmlFor="phone" className="text-sm font-medium">Phone Number</Label>
+                            <Label htmlFor="phone" className="text-sm font-medium flex items-center justify-between">
+                                <span>Phone Number</span>
+                                <span className="text-[10px] text-muted-foreground font-normal">Either Email or Phone required</span>
+                            </Label>
                             <div className="relative group">
                                 <Phone className="absolute left-3.5 top-3 h-4 w-4 text-muted-foreground/50 group-focus-within:text-blue-500 transition-colors" />
                                 <Input
                                     id="phone"
                                     type="tel"
-                                    className="pl-11 focus-visible:ring-blue-500 transition-all bg-muted/5 border-muted-foreground/20"
+                                    className={cn(
+                                        "pl-11 focus-visible:ring-blue-500 transition-all bg-muted/5 border-muted-foreground/20",
+                                        errors.phone && "border-destructive focus-visible:ring-destructive"
+                                    )}
                                     value={formData.phone}
                                     onChange={(e) => handleChange("phone", e.target.value)}
                                     placeholder="+1 (555) 000-0000"
                                     disabled={isPending}
                                 />
                             </div>
+                            {errors.phone && (
+                                <p className="text-[11px] font-medium text-destructive animate-in fade-in slide-in-from-top-1">
+                                    {errors.phone}
+                                </p>
+                            )}
                         </div>
                     </div>
                 </div>
