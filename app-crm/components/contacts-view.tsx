@@ -44,13 +44,15 @@ const LIST_COLORS = [
   "from-green-500 to-emerald-500",
 ]
 
+const EMPTY_ARRAY: any[] = []
+
 export function ContactsView() {
   const [selectedListId, setSelectedListId] = useState<string>("all")
   const [searchTerm, setSearchTerm] = useState("")
   
-  const { data: contactListsData = [], isLoading: isLoadingLists } = useContactLists()
+  const { data: contactListsData = EMPTY_ARRAY, isLoading: isLoadingLists } = useContactLists()
   const { data: contactStats } = useContactStats()
-  const { data: contacts = [], isLoading: isLoadingContacts, refetch: refetchContacts } = useContacts({
+  const { data: contacts = EMPTY_ARRAY, isLoading: isLoadingContacts, refetch: refetchContacts } = useContacts({
     list_id: selectedListId === "all" ? undefined : selectedListId || undefined,
     search: searchTerm || undefined,
   })
@@ -89,7 +91,8 @@ export function ContactsView() {
   const [showEditDialog, setShowEditDialog] = useState(false)
   const [contactToDelete, setContactToDelete] = useState<Contact | null>(null)
   const [isDeleteContactOpen, setIsDeleteContactOpen] = useState(false)
-  const { openDrawer, closeDrawer } = useDrawerStore()
+  const openDrawer = useDrawerStore((state) => state.openDrawer)
+  const closeDrawer = useDrawerStore((state) => state.closeDrawer)
 
   useEffect(() => {
     if (selectedContact) {

@@ -1,12 +1,14 @@
 "use client"
 
-import { useState, useEffect, useRef } from "react"
+import { useState, useEffect, useRef, useMemo } from "react"
 import { DealColumn } from "./deal-column"
 import { DealDetails } from "./deal-details"
 import { Plus, Shield, X, Loader2 } from "lucide-react"
 import { useDeals, useCreateDeal, useUpdateDealStage, useDeleteDeal, useUpdateDeal, useDealOwners } from "@/hooks/queries/use-deals"
 import { usePipelines, useCreateStage } from "@/hooks/queries/use-pipelines"
 import { useCompanies } from "@/hooks/queries/use-companies"
+import { useLeads } from "@/hooks/queries/use-leads"
+import { useStatuses } from "@/hooks/queries/use-statuses"
 import {
     AlertDialog,
     AlertDialogAction,
@@ -63,6 +65,20 @@ export function KanbanBoard() {
   
   const { data: pipelines = [], isLoading: isLoadingPipelines } = usePipelines()
   const { data: availableCompanies = [] } = useCompanies()
+  const { data: statuses = [] } = useStatuses()
+  
+  const leadFilterStatus = useMemo(() => {
+    const convertedValues = statuses
+      .filter(s => s.category === 'CONVERTED')
+      .map(s => s.value)
+    const defaults = ['qualified', 'won', 'converted']
+    const uniqueStatuses = Array.from(new Set([...defaults, ...convertedValues]))
+    return uniqueStatuses.join(',')
+  }, [statuses])
+
+  const { data: availableLeads = [] } = useLeads({
+    status: leadFilterStatus
+  })
   const { data: availableUsers = [] } = useDealOwners()
   
   // Set default pipeline if none selected
@@ -252,16 +268,17 @@ export function KanbanBoard() {
       ),
       content: (
         <CreateDealForm
-          availableCompanies={availableCompanies}
+          availableLeads={availableLeads}
           isPending={createDealMutation.isPending}
           onSubmit={(data) => {
             createDealMutation.mutate({
               title: data.title,
-              company_id: data.company_id || undefined,
+              lead_id: data.lead_id || undefined,
               amount: Number.parseFloat(data.amount) || 0,
               pipeline_id: selectedPipeline!,
               stage_id: stageId,
               expected_close_date: data.dueDate || undefined,
+              priority: data.priority,
             }, {
               onSuccess: () => {
                 closeDrawer()
@@ -510,6 +527,7 @@ export function KanbanBoard() {
               deals={deals[stage.id] || []}
               availableUsers={availableUsers}
               availableCompanies={availableCompanies}
+              availableLeads={availableLeads}
               onDragStart={handleDragStart}
               onDragOver={handleDragOver}
               onDrop={handleDrop}
@@ -559,7 +577,6 @@ export function KanbanBoard() {
       <AlertDialog open={false}>
         {/* Placeholder for legacy modal removal */}
       </AlertDialog>
-
       {/* Add Stage Modal */}
       {showAddStageModal && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">

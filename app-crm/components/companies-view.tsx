@@ -39,7 +39,7 @@ export function CompaniesView() {
     const deleteCompanyMutation = useDeleteCompany()
     const createCompanyMutation = useCreateCompany()
     const updateCompanyMutation = useUpdateCompany()
-    
+
     const { startLoading, stopLoading } = useLoadingStore()
     const showSkeleton = useDelayedLoading(isLoadingCompanies)
     const [searchTerm, setSearchTerm] = useState("")

@@ -7,15 +7,17 @@ import type {
     UpdateLeadInput,
     ConvertLeadInput,
     ConvertLeadResponse,
+    LeadList,
 } from '@/lib/types/leads'
 
 export const leadsApi = {
-    getAll: (params?: { status?: string; source?: string; search?: string; owner_id?: string }) => {
+    getAll: (params?: { status?: string; source?: string; search?: string; owner_id?: string; list_id?: string }) => {
         const queryParams = new URLSearchParams()
         if (params?.status) queryParams.append('status', params.status)
         if (params?.source) queryParams.append('source', params.source)
         if (params?.search) queryParams.append('search', params.search)
         if (params?.owner_id) queryParams.append('owner_id', params.owner_id)
+        if (params?.list_id) queryParams.append('list_id', params.list_id)
 
         const query = queryParams.toString()
         return apiClient.get<LeadsResponse>(`/leads${query ? `?${query}` : ''}`)
@@ -26,8 +28,11 @@ export const leadsApi = {
     create: (data: CreateLeadInput) =>
         apiClient.post<{ success: boolean; data: { lead_id: string; first_name: string; last_name: string } }>('/leads', data),
 
-    updateStatus: (id: string, status: string, remarks?: string) =>
-        apiClient.patch<{ success: boolean; message: string }>(`/leads/${id}/status`, { status, remarks }),
+    update: (id: string, data: UpdateLeadInput) =>
+        apiClient.patch<LeadResponse>(`/leads/${id}`, data),
+
+    updateStatus: (id: string, status: string, remarks?: string, sub_status?: string) =>
+        apiClient.patch<{ success: boolean; message: string }>(`/leads/${id}/status`, { status, remarks, sub_status }),
 
     convert: (id: string, data: ConvertLeadInput) =>
         apiClient.post<ConvertLeadResponse>(`/leads/${id}/convert`, data),
@@ -41,5 +46,23 @@ export const leadsApi = {
     bulkDelete: (leadIds: string[]) =>
         apiClient.post<{ success: boolean; message: string }>('/leads/bulk-delete', { lead_ids: leadIds }),
 
-    getLeadLists: () => apiClient.get<{ success: boolean; data: any[] }>('/leads/lists'),
+    getLeadLists: async () => {
+        const response = await apiClient.get<{ success: boolean; data: any[] }>('/leads/lists')
+        if (response.success && Array.isArray(response.data)) {
+            response.data = response.data.map(list => ({
+                ...list,
+                member_count: list.lead_count !== undefined ? Number(list.lead_count) : (list.member_count || 0)
+            }))
+        }
+        return response as any as { success: boolean; data: LeadList[] }
+    },
+
+    createLeadList: (data: { name: string; description?: string }) =>
+        apiClient.post<{ success: boolean; data: LeadList }>('/leads/lists', data),
+
+    updateLeadList: (id: string, name: string, description?: string) =>
+        apiClient.put<{ success: boolean; data: LeadList }>(`/leads/lists/${id}`, { name, description }),
+
+    deleteLeadList: (id: string) =>
+        apiClient.delete<{ success: boolean }>(`/leads/lists/${id}`),
 }

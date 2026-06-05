@@ -17,6 +17,7 @@ interface DealColumnProps {
   stageValue: number
   availableUsers?: User[]
   availableCompanies?: Company[]
+  availableLeads?: any[]
   onDragStart: (deal: Deal, stage: string) => void
   onDragOver: (e: React.DragEvent) => void
   onDrop: (stage: string) => void
@@ -56,7 +57,8 @@ export function DealColumn({
   onDeleteDeal,
   onUpdateDeal,
   availableUsers = [],
-  availableCompanies = []
+  availableCompanies = [],
+  availableLeads = []
 }: DealColumnProps) {
   const { user } = useAuthStore()
 
@@ -131,6 +133,7 @@ export function DealColumn({
               isEditable={isEditable}
               availableUsers={availableUsers}
               availableCompanies={availableCompanies}
+              availableLeads={availableLeads}
               onDragStart={onDragStart}
               onDealClick={onDealClick}
               onAssign={onAssign}

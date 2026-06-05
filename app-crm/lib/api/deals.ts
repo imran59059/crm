@@ -6,6 +6,7 @@ export interface Deal {
     title: string;
     company: string;
     company_id?: string;
+    lead_id?: string;
     amount: number;
     currency?: string;
     owner: string;
@@ -59,9 +60,11 @@ export const dealsApi = {
         amount?: number;
         contact_id?: string;
         company_id?: string;
+        lead_id?: string;
         pipeline_id: string;
         stage_id: string;
         expected_close_date?: string;
+        priority?: 'low' | 'medium' | 'high';
     }) => {
         return apiClient.post<{ success: boolean; data: any }>('/sales/deals', data);
     },
@@ -74,6 +77,7 @@ export const dealsApi = {
         expected_close_date?: string;
         contact_id?: string;
         company_id?: string;
+        lead_id?: string;
         owner_id?: string;
     }) => {
         return apiClient.put<{ success: boolean; data: any }>(`/sales/deals/${id}`, data);

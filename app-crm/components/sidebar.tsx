@@ -6,6 +6,7 @@ import { Home, Users, Settings, Zap, Send, BarChart3, MessageSquare, ShoppingBag
 import { cn } from "@/lib/utils"
 import { useAuthStore } from "@/lib/store/auth-store"
 import { Button } from "@/components/ui/button"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -102,9 +103,17 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
 
           {!isCollapsed && (
             <div className="flex flex-col overflow-hidden">
+              <Tooltip>
+                <TooltipTrigger asChild>
               <span className="font-bold text-lg truncate">
                 {user?.tenant_name || "CRM"}
               </span>
+              </TooltipTrigger>
+
+  <TooltipContent>
+    {user.tenant_name}
+  </TooltipContent>
+              </Tooltip>
               <span className="text-xs text-muted-foreground truncate">
                 {user?.first_name
                   ? `${user.first_name} ${user.last_name || ""}`

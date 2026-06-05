@@ -9,20 +9,20 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 
 interface CreateDealFormProps {
     onSubmit: (data: any) => void;
-    availableCompanies: any[];
+    availableLeads: any[];
     isPending: boolean;
 }
 
 export function CreateDealForm({
     onSubmit,
-    availableCompanies,
+    availableLeads,
     isPending
 }: CreateDealFormProps) {
     const { user } = useAuthStore()
     
     const [formData, setFormData] = useState({
         title: "",
-        company_id: "",
+        lead_id: "",
         amount: "",
         owner: user ? `${user.first_name} ${user.last_name}` : "",
         dueDate: "",
@@ -78,22 +78,23 @@ export function CreateDealForm({
                             </div>
                         </div>
                         <div className="space-y-2.5">
-                            <Label htmlFor="company" className="text-sm font-medium">Target Company</Label>
+                            <Label htmlFor="lead" className="text-sm font-medium">Target Lead <span className="text-destructive">*</span></Label>
                             <Select 
-                                value={formData.company_id} 
-                                onValueChange={(val) => setFormData({ ...formData, company_id: val })}
+                                value={formData.lead_id} 
+                                onValueChange={(val) => setFormData({ ...formData, lead_id: val })}
                                 disabled={isPending}
+                                required
                             >
-                                <SelectTrigger className="bg-muted/5 border-muted-foreground/20 focus:ring-blue-500">
+                                <SelectTrigger className="w-full bg-muted/5 border-muted-foreground/20 focus:ring-blue-500">
                                     <div className="flex items-center gap-2">
                                         <Building className="h-4 w-4 text-muted-foreground/50" />
-                                        <SelectValue placeholder="Select a company" />
+                                        <SelectValue placeholder="Select a qualified lead" />
                                     </div>
                                 </SelectTrigger>
                                 <SelectContent className="rounded-xl border-border shadow-2xl">
-                                    {availableCompanies.map((company) => (
-                                        <SelectItem key={company.id} value={company.id} className="rounded-lg focus:bg-blue-50 focus:text-blue-600">
-                                            {company.name}
+                                    {availableLeads.map((lead) => (
+                                        <SelectItem key={lead.id} value={lead.id} className="rounded-lg focus:bg-blue-50 focus:text-blue-600">
+                                            {lead.first_name} {lead.last_name} {lead.company_name ? `(${lead.company_name})` : ""}
                                         </SelectItem>
                                     ))}
                                 </SelectContent>
@@ -134,7 +135,7 @@ export function CreateDealForm({
                             onValueChange={(val: any) => setFormData({ ...formData, priority: val })}
                             disabled={isPending}
                         >
-                            <SelectTrigger className="bg-muted/5 border-muted-foreground/20 focus:ring-emerald-500">
+                            <SelectTrigger className="w-full bg-muted/5 border-muted-foreground/20 focus:ring-emerald-500">
                                 <div className="flex items-center gap-2">
                                     <Flag className="h-4 w-4 text-muted-foreground/50" />
                                     <SelectValue placeholder="Select priority" />

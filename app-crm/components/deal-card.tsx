@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/select"
 import { toast } from "sonner"
 import { dealsApi } from "@/lib/api/deals"
+import { useUpdateDeal } from "@/hooks/queries/use-deals"
 
 interface DealCardProps {
   deal: Deal
@@ -34,6 +35,7 @@ interface DealCardProps {
   isEditable: boolean
   availableUsers?: User[]
   availableCompanies?: Company[]
+  availableLeads?: any[]
   onDragStart: (deal: Deal, stage: string) => void
   onDealClick: (deal: Deal) => void
   onAssign?: (dealId: string, userId: string) => void
@@ -48,6 +50,7 @@ export function DealCard({
   isEditable,
   availableUsers = [],
   availableCompanies = [],
+  availableLeads = [],
   onDragStart,
   onDealClick,
   onAssign,
@@ -56,6 +59,7 @@ export function DealCard({
   onUpdate
 }: DealCardProps) {
   const { user } = useAuthStore()
+  const updateDealMutation = useUpdateDeal()
   const [isInlineEditing, setIsInlineEditing] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
 
@@ -74,7 +78,7 @@ export function DealCard({
   // Local form state for inline editing
   const [formData, setFormData] = useState({
     title: deal.title,
-    company_id: deal.company_id || "",
+    lead_id: deal.lead_id || "",
     amount: deal.amount,
     priority: deal.priority,
     dueDate: formatDateForInput(deal.dueDate)
@@ -85,7 +89,7 @@ export function DealCard({
     if (isInlineEditing) {
       setFormData({
         title: deal.title,
-        company_id: deal.company_id || "",
+        lead_id: deal.lead_id || "",
         amount: deal.amount,
         priority: deal.priority,
         dueDate: formatDateForInput(deal.dueDate)
@@ -121,35 +125,32 @@ export function DealCard({
   const handleInlineSave = async (e: React.MouseEvent) => {
     e.stopPropagation()
     setIsSaving(true)
-    try {
-      const response = await dealsApi.update(deal.id, {
+    updateDealMutation.mutate({
+      id: deal.id,
+      data: {
         title: formData.title,
-        company_id: formData.company_id,
+        lead_id: formData.lead_id || undefined,
         amount: Number(formData.amount),
         priority: formData.priority as any,
         expected_close_date: formData.dueDate
-      })
-
-      if (response.success) {
-        toast.success("Deal updated successfully")
-        setIsInlineEditing(false)
-        onUpdate?.()
-      } else {
-        toast.error("Failed to update deal")
       }
-    } catch (error) {
-      console.error(error)
-      toast.error("An error occurred")
-    } finally {
-      setIsSaving(false)
-    }
+    }, {
+      onSuccess: () => {
+        setIsInlineEditing(false)
+        setIsSaving(false)
+        onUpdate?.()
+      },
+      onError: () => {
+        setIsSaving(false)
+      }
+    })
   }
 
   const handleCancelInline = (e: React.MouseEvent) => {
     e.stopPropagation()
     setFormData({
       title: deal.title,
-      company_id: deal.company_id || "",
+      lead_id: deal.lead_id || "",
       amount: deal.amount,
       priority: deal.priority,
       dueDate: formatDateForInput(deal.dueDate)
@@ -173,17 +174,19 @@ export function DealCard({
         </div>
 
         <div className="space-y-1">
-          <label className="text-[10px] uppercase font-bold text-muted-foreground ml-1">Company</label>
+          <label className="text-[10px] uppercase font-bold text-muted-foreground ml-1">Target Lead</label>
           <Select
-            value={formData.company_id}
-            onValueChange={(val) => setFormData(prev => ({ ...prev, company_id: val }))}
+            value={formData.lead_id}
+            onValueChange={(val) => setFormData(prev => ({ ...prev, lead_id: val }))}
           >
             <SelectTrigger className="h-8 text-xs w-full">
-              <SelectValue placeholder="Select Company" />
+              <SelectValue placeholder="Select Lead" />
             </SelectTrigger>
-            <SelectContent>
-              {availableCompanies.map((c) => (
-                <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+            <SelectContent className="max-h-60 overflow-y-auto">
+              {availableLeads.map((lead) => (
+                <SelectItem key={lead.id} value={lead.id}>
+                  {lead.first_name} {lead.last_name} {lead.company_name ? `(${lead.company_name})` : ""}
+                </SelectItem>
               ))}
             </SelectContent>
           </Select>

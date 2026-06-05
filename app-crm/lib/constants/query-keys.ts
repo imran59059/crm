@@ -13,6 +13,9 @@ export const queryKeys = {
     details: () => [...queryKeys.leads.all, 'detail'] as const,
     detail: (id: string) => [...queryKeys.leads.details(), id] as const,
   },
+  leadLists: {
+    all: ['lead-lists'] as const,
+  },
   statuses: {
     all: ['statuses'] as const,
   },

@@ -161,9 +161,11 @@ const createDealSchema = Joi.object({
   amount: Joi.number().min(0).optional(),
   contact_id: Joi.string().uuid().optional(),
   company_id: Joi.string().uuid().optional(),
+  lead_id: Joi.string().uuid().optional(),
   pipeline_id: Joi.string().uuid().required(),
   stage_id: Joi.string().uuid().required(),
   expected_close_date: Joi.date().optional(),
+  priority: Joi.string().valid('low', 'medium', 'high').optional(),
 });
 
 // STEP 14: Add Deal Product
