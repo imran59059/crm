@@ -32,6 +32,12 @@ exports.seedPermissions = async (req, res, next) => {
       { slug: 'delete_deal', description: 'Delete deals' },
       { slug: 'move_deal_stage', description: 'Change deal stage (drag & drop)' },
       { slug: 'view_others_deals', description: 'View deals assigned to other users' },
+      { slug: 'view_all_deals', description: 'View all deals across the system' },
+      { slug: 'create_all_deals', description: 'Create deals for any user' },
+      { slug: 'edit_all_deals', description: 'Edit any deal in the system' },
+      { slug: 'delete_all_deals', description: 'Delete any deal in the system' },
+      { slug: 'manage_all_deals', description: 'Manage/move any deal in the system' },
+      { slug: 'assign_all_deals', description: 'Assign any deal to other users' },
 
       // 5. Activities & Tasks
       { slug: 'view_activities', description: 'View activity logs' },

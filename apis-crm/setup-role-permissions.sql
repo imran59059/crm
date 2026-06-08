@@ -30,56 +30,57 @@ BEGIN
     SELECT manager_role_id, id FROM permissions
     WHERE slug IN (
         -- Contacts (all)
-        'create_contact', 'view_contact', 'edit_contact', 'delete_contact', 
+        'create_contact', 'view_contacts', 'edit_contact', 'delete_contact', 
         'import_contact', 'export_contact',
         
         -- Companies (all)
-        'create_company', 'view_company', 'edit_company', 'delete_company',
+        'create_company', 'view_companies', 'edit_company', 'delete_company',
         'import_company', 'export_company',
         
         -- Deals (all)
-        'create_deal', 'view_deal', 'edit_deal', 'delete_deal',
+        'create_deal', 'view_deals', 'edit_deal', 'delete_deal',
         'import_deal', 'export_deal',
+        'view_all_deals', 'create_all_deals', 'edit_all_deals', 'delete_all_deals', 'manage_all_deals', 'assign_all_deals',
         
         -- Leads (all)
-        'create_lead', 'view_lead', 'edit_lead', 'delete_lead',
+        'create_lead', 'view_leads', 'edit_lead', 'delete_lead',
         'assign_lead', 'convert_lead', 'import_lead', 'export_lead',
         
         -- Tasks (all)
-        'create_task', 'view_task', 'edit_task', 'delete_task',
+        'create_task', 'view_tasks', 'edit_task', 'delete_task',
         
         -- Campaigns (all)
-        'create_campaign', 'view_campaign', 'edit_campaign', 'delete_campaign',
+        'create_campaign', 'view_campaigns', 'edit_campaign', 'delete_campaign',
         
         -- Tickets (all)
-        'create_ticket', 'view_ticket', 'edit_ticket', 'delete_ticket', 'close_ticket',
+        'create_ticket', 'view_tickets', 'edit_ticket', 'delete_ticket', 'close_ticket',
         
         -- Products (all)
-        'create_product', 'view_product', 'edit_product', 'delete_product',
+        'create_product', 'view_products', 'edit_product', 'delete_product',
         
         -- Pipelines (view, edit only)
-        'view_pipeline', 'edit_pipeline',
+        'view_pipelines', 'edit_pipeline',
         
         -- Reports (view only)
         'view_reports',
         
         -- Users (view, edit only - no create/delete)
-        'view_user', 'edit_user',
+        'view_users', 'edit_user',
         
         -- Roles (view only)
-        'view_role',
+        'view_roles',
         
         -- Documents (all)
-        'upload_document', 'view_document', 'edit_document', 'delete_document', 'share_document',
+        'upload_document', 'view_documents', 'edit_document', 'delete_document', 'share_document',
         
         -- Email (all)
-        'send_email', 'view_email', 'create_email_template', 'use_email_template',
+        'send_email', 'view_emails', 'create_email_template', 'use_email_template',
         
         -- Calendar (all)
-        'create_event', 'view_event', 'edit_event', 'delete_event', 'view_calendar',
+        'create_event', 'view_events', 'edit_event', 'delete_event', 'view_calendar',
         
         -- Notes (all)
-        'create_note', 'view_note', 'edit_note', 'delete_note'
+        'create_note', 'view_notes', 'edit_note', 'delete_note'
     );
 
     -- ============================================
@@ -89,46 +90,46 @@ BEGIN
     SELECT member_role_id, id FROM permissions
     WHERE slug IN (
         -- Contacts (view, create only)
-        'create_contact', 'view_contact', 'edit_contact',
+        'create_contact', 'view_contacts', 'edit_contact',
         
         -- Companies (view only)
-        'view_company',
+        'view_companies',
         
         -- Deals (view, create, edit)
-        'create_deal', 'view_deal', 'edit_deal',
+        'create_deal', 'view_deals', 'edit_deal',
         
         -- Leads (view, create, edit)
-        'create_lead', 'view_lead', 'edit_lead',
+        'create_lead', 'view_leads', 'edit_lead',
         
         -- Tasks (all except delete)
-        'create_task', 'view_task', 'edit_task',
+        'create_task', 'view_tasks', 'edit_task',
         
         -- Campaigns (view only)
-        'view_campaign',
+        'view_campaigns',
         
         -- Tickets (create, view, edit)
-        'create_ticket', 'view_ticket', 'edit_ticket',
+        'create_ticket', 'view_tickets', 'edit_ticket',
         
         -- Products (view only)
-        'view_product',
+        'view_products',
         
         -- Pipelines (view only)
-        'view_pipeline',
+        'view_pipelines',
         
         -- Reports (view only)
         'view_reports',
         
         -- Documents (view, upload)
-        'upload_document', 'view_document',
+        'upload_document', 'view_documents',
         
         -- Email (send, view, use templates)
-        'send_email', 'view_email', 'use_email_template',
+        'send_email', 'view_emails', 'use_email_template',
         
         -- Calendar (all)
-        'create_event', 'view_event', 'edit_event', 'delete_event', 'view_calendar',
+        'create_event', 'view_events', 'edit_event', 'delete_event', 'view_calendar',
         
         -- Notes (all)
-        'create_note', 'view_note', 'edit_note', 'delete_note'
+        'create_note', 'view_notes', 'edit_note', 'delete_note'
     );
 
 END $$;

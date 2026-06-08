@@ -21,13 +21,19 @@ const permissions = [
     ['import_company', 'Bulk import companies'],
     ['export_company', 'Export company data'],
 
-    // 3. DEALS (6)
+    // 3. DEALS (12)
     ['create_deal', 'Create new deals'],
     ['view_deal', 'View deal details'],
     ['edit_deal', 'Update deal information'],
     ['delete_deal', 'Delete deals'],
     ['import_deal', 'Bulk import deals'],
     ['export_deal', 'Export deal data'],
+    ['view_all_deals', 'View all deals across the system'],
+    ['create_all_deals', 'Create deals for any user'],
+    ['edit_all_deals', 'Edit any deal in the system'],
+    ['delete_all_deals', 'Delete any deal in the system'],
+    ['manage_all_deals', 'Manage/move any deal in the system'],
+    ['assign_all_deals', 'Assign any deal to other users'],
 
     // 4. LEADS (8)
     ['create_lead', 'Create new leads'],
@@ -122,7 +128,7 @@ const permissions = [
 
 async function insertPermissions() {
     try {
-        console.log('🚀 Inserting 77 permissions...\n');
+        console.log(`🚀 Inserting ${permissions.length} permissions...\n`);
 
         let inserted = 0;
         for (const [slug, description] of permissions) {
