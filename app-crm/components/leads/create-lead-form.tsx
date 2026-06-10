@@ -9,6 +9,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 
+import { useUsers } from "@/hooks/queries/use-users"
+
 interface CreateLeadInput {
     first_name: string;
     last_name: string;
@@ -22,6 +24,7 @@ interface CreateLeadInput {
     annual_revenue?: string;
     country?: string;
     website?: string;
+    owner_id?: string;
 }
 
 interface CreateLeadFormProps {
@@ -32,6 +35,7 @@ interface CreateLeadFormProps {
 }
 
 export function CreateLeadForm({ onSubmit, onCancel, sourceOptions, isPending }: CreateLeadFormProps) {
+    const { data: users = [] } = useUsers()
     const [formData, setFormData] = useState<CreateLeadInput>({
         first_name: "",
         last_name: "",
@@ -45,15 +49,16 @@ export function CreateLeadForm({ onSubmit, onCancel, sourceOptions, isPending }:
         annual_revenue: "",
         country: "",
         website: "",
+        owner_id: "",
     })
     const [errors, setErrors] = useState<Partial<Record<keyof CreateLeadInput, string>>>({})
 
     const validateForm = () => {
         const newErrors: Partial<Record<keyof CreateLeadInput, string>> = {}
-        
+
         if (!formData.first_name.trim()) newErrors.first_name = "First name is required"
         if (!formData.last_name.trim()) newErrors.last_name = "Last name is required"
-        
+
         const hasEmail = formData.email.trim().length > 0
         const hasPhone = formData.phone?.trim()?.length && formData.phone.trim().length > 0
 
@@ -80,7 +85,7 @@ export function CreateLeadForm({ onSubmit, onCancel, sourceOptions, isPending }:
             })
         } else {
             toast.error("Please fill in all required fields")
-        } 
+        }
     }
 
     const handleChange = (field: keyof CreateLeadInput, value: string) => {
@@ -328,7 +333,7 @@ export function CreateLeadForm({ onSubmit, onCancel, sourceOptions, isPending }:
                                 onValueChange={(value) => handleChange("company_size", value)}
                                 disabled={isPending}
                             >
-                                <SelectTrigger className="focus:ring-emerald-500 bg-muted/5 border-muted-foreground/20 transition-all">
+                                <SelectTrigger className="w-full focus:ring-emerald-500 bg-muted/5 border-muted-foreground/20 transition-all">
                                     <div className="flex items-center gap-2">
                                         <Hash className="h-3.5 w-3.5 text-muted-foreground/50" />
                                         <SelectValue placeholder="Select size" />
@@ -357,6 +362,38 @@ export function CreateLeadForm({ onSubmit, onCancel, sourceOptions, isPending }:
                                 />
                             </div>
                         </div>
+                    </div>
+                </div>
+            </section>
+
+            {/* Section 4: Assignment */}
+            <section className="space-y-6">
+                <div className="flex items-center gap-3 pb-3 border-b border-muted/50">
+                    <div className="h-8 w-8 rounded-lg bg-blue-500/10 flex items-center justify-center text-blue-600">
+                        <User className="h-4 w-4" />
+                    </div>
+                    <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground/80">Lead Assignment</h3>
+                </div>
+
+                <div className="grid gap-6">
+                    <div className="space-y-2.5">
+                        <Label htmlFor="owner_id" className="text-sm font-medium">Assign To (Owner)</Label>
+                        <Select
+                            value={formData.owner_id}
+                            onValueChange={(value) => handleChange("owner_id", value)}
+                            disabled={isPending}
+                        >
+                            <SelectTrigger className="w-full focus:ring-emerald-500 bg-muted/5 border-muted-foreground/20 transition-all">
+                                <SelectValue placeholder="Select user to assign..." />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {users.map((user: any) => (
+                                    <SelectItem key={user.id} value={user.id}>
+                                        {user.first_name} {user.last_name || ""} ({user.email})
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
                     </div>
                 </div>
             </section>

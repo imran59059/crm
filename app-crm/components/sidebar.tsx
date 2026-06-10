@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
+import { useQueryClient } from "@tanstack/react-query"
 import { Home, Users, Settings, Zap, Send, BarChart3, MessageSquare, ShoppingBag, ChevronDown, LogOut, Shield } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useAuthStore } from "@/lib/store/auth-store"
@@ -26,6 +27,7 @@ interface SidebarProps {
 
 export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps) {
   const router = useRouter()
+  const queryClient = useQueryClient()
   const [expandedMenu, setExpandedMenu] = useState<string | null>("crm")
   const user = useAuthStore((state) => state.user)
   const logout = useAuthStore((state) => state.logout)
@@ -45,6 +47,7 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
   }
 
   const handleLogout = () => {
+    queryClient.clear()
     logout()
     router.push("/login")
   }
@@ -105,14 +108,14 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
             <div className="flex flex-col overflow-hidden">
               <Tooltip>
                 <TooltipTrigger asChild>
-              <span className="font-bold text-lg truncate">
-                {user?.tenant_name || "CRM"}
-              </span>
-              </TooltipTrigger>
+                  <span className="font-bold text-lg truncate">
+                    {user?.tenant_name || "CRM"}
+                  </span>
+                </TooltipTrigger>
 
-  <TooltipContent>
-    {user.tenant_name}
-  </TooltipContent>
+                <TooltipContent>
+                  {user?.tenant_name}
+                </TooltipContent>
               </Tooltip>
               <span className="text-xs text-muted-foreground truncate">
                 {user?.first_name
@@ -385,7 +388,7 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
 
       {/* User Profile & Settings */}
       <div className={cn("p-4 border-t border-sidebar-border space-y-2", isCollapsed && "p-2")}>
-        <button
+        {/* <button
           onClick={() => handleNavClick("settings")}
           className={cn(
             "w-full px-4 py-3 flex items-center gap-3 text-sm font-medium transition-colors rounded-md",
@@ -398,7 +401,7 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
         >
           <Settings size={18} />
           {!isCollapsed && "Settings"}
-        </button>
+        </button> */}
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -420,8 +423,8 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56">
-            <DropdownMenuLabel>My Account</DropdownMenuLabel>
-            <DropdownMenuSeparator />
+            {/* <DropdownMenuLabel>My Account</DropdownMenuLabel>
+            <DropdownMenuSeparator /> */}
             <DropdownMenuItem onClick={handleLogout} className="text-destructive cursor-pointer">
               <LogOut className="mr-2 h-4 w-4" />
               Logout

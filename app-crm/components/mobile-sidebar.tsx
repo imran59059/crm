@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
+import { useQueryClient } from "@tanstack/react-query"
 import { Home, Users, Settings, Zap, Send, BarChart3, MessageSquare, ShoppingBag, ChevronDown, LogOut, Shield, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useAuthStore } from "@/lib/store/auth-store"
@@ -27,6 +28,7 @@ interface MobileSidebarProps {
 
 export function MobileSidebar({ activeView, setActiveView, isOpen, onClose }: MobileSidebarProps) {
     const router = useRouter()
+    const queryClient = useQueryClient()
     const [expandedMenu, setExpandedMenu] = useState<string | null>("crm")
     const user = useAuthStore((state) => state.user)
     const logout = useAuthStore((state) => state.logout)
@@ -47,6 +49,7 @@ export function MobileSidebar({ activeView, setActiveView, isOpen, onClose }: Mo
     }
 
     const handleLogout = () => {
+        queryClient.clear()
         logout()
         onClose()
         router.push("/login")

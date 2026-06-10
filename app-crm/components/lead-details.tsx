@@ -216,7 +216,7 @@ export function LeadDetails({ lead, onClose, allLeads, currentIndex, onNavigate,
                                         ))}
                                     </div>
                                 </div>
-                                
+
                                 {/* Activity Card */}
                                 <Card className="overflow-hidden border-border">
                                     <CardHeader className="bg-muted/30 pb-3 border-b border-border/50">
@@ -253,11 +253,11 @@ export function LeadDetails({ lead, onClose, allLeads, currentIndex, onNavigate,
                                     </CardContent>
                                 </Card>
                             </div>
-                            
+
                             {/* Side Info */}
                             <div className="space-y-6">
                                 <div className="border border-border rounded-xl overflow-hidden">
-                                     <div className="p-4 space-y-4 bg-card">
+                                    <div className="p-4 space-y-4 bg-card">
                                         {[
                                             { label: "Phone", value: lead.phone, icon: Phone, color: "text-blue-500" },
                                             { label: "Email", value: lead.email, icon: Mail, color: "text-indigo-500" },
@@ -270,7 +270,7 @@ export function LeadDetails({ lead, onClose, allLeads, currentIndex, onNavigate,
                                                 <p className="text-sm font-medium">{item.value || "—"}</p>
                                             </div>
                                         ))}
-                                     </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -279,14 +279,14 @@ export function LeadDetails({ lead, onClose, allLeads, currentIndex, onNavigate,
                         <LeadScoringTab leadId={lead.id} onScoreUpdate={onUpdate} />
                     )}
                     {activeTab === "activity" && (
-                         <div className="max-w-3xl mx-auto">
+                        <div className="max-w-3xl mx-auto">
                             {/* Full Activity View Simplified */}
                             <p className="text-sm text-muted-foreground mb-4">Full activity history for {getLeadFullName()}</p>
                             {/* ... more simplified view ... */}
-                         </div>
+                        </div>
                     )}
                 </div>
-                
+
                 {/* Modals needed specifically for lead details */}
                 <LogCallModal
                     isOpen={isLogCallModalOpen}

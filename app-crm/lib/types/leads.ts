@@ -11,6 +11,8 @@ export interface Lead {
     sub_status?: 'interested_in_demo' | 'interested_in_proposal' | 'interested_to_consume' | null
     owner_id: string
     owner_name?: string
+    created_by?: string
+    creator_name?: string
     current_score?: number
     lead_quality?: 'hot' | 'warm' | 'cold'
     job_title?: string
@@ -38,6 +40,7 @@ export interface CreateLeadInput {
     country?: string
     website?: string
     campaign_id?: string
+    owner_id?: string
     custom_values?: Record<string, any>
 }
 
@@ -56,6 +59,7 @@ export interface UpdateLeadInput {
     website?: string
     status?: 'new' | 'contacted' | 'qualified' | 'converted' | 'lost'
     list_ids?: string[]
+    owner_id?: string
 }
 
 export interface ConvertLeadInput {

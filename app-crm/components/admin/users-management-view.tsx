@@ -413,7 +413,7 @@ export function UsersManagementView() {
     }
 
     return (
-        <div className="flex h-full bg-gray-50">
+        <div className="flex h-[calc(100vh-120px)] bg-gray-50">
             {/* Left Panel - Users List */}
             <div className="w-80 flex-shrink-0 bg-white border-r border-gray-200 flex flex-col overflow-hidden">
                 {/* Header */}
@@ -595,17 +595,17 @@ export function UsersManagementView() {
                         {/* Tab Content */}
                         <div className="flex-1 overflow-hidden">
                             {activeTab === "permissions" && (
-                                <div className="h-full overflow-auto p-6">
+                                <div className="h-full p-6 flex flex-col">
                                     {isLoadingPermissions ? (
                                         <div className="flex items-center justify-center h-64">
                                             <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
                                         </div>
                                     ) : (
-                                        <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
-                                            <table className="w-full">
-                                                <thead className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white sticky top-0 z-10">
+                                        <div className="flex-1 overflow-auto bg-white rounded-lg border border-gray-200">
+                                            <table className="w-full border-collapse">
+                                                <thead className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white sticky top-0 z-20">
                                                     <tr>
-                                                        <th className="px-4 py-3 text-left text-sm font-semibold sticky left-0 bg-gradient-to-r from-blue-600 to-indigo-600 z-20">
+                                                        <th className="px-4 py-3 text-left text-sm font-semibold sticky left-0 top-0 bg-gradient-to-r from-blue-600 to-indigo-600 z-30">
                                                             Resource
                                                         </th>
                                                         {operations.map(op => (

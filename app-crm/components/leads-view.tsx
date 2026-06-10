@@ -30,6 +30,7 @@ import {
     useUpdateLead
 } from "@/hooks/queries/use-leads"
 import { useStatuses } from "@/hooks/queries/use-statuses"
+import { useUsers } from "@/hooks/queries/use-users"
 import type { Lead, CreateLeadInput, LeadList } from "@/lib/types/leads"
 import { LeadDetails } from "./lead-details"
 import * as XLSX from "xlsx"
@@ -38,6 +39,7 @@ import { SkeletonLoader } from "@/components/shared/skeleton-loader"
 import { useDelayedLoading } from "@/lib/hooks/use-delayed-loading"
 import { useDrawerStore } from "@/hooks/use-drawer-store"
 import { CreateLeadForm } from "./leads/create-lead-form"
+import { useAuthStore } from "@/lib/store/auth-store"
 
 const DEFAULT_STATUS_COLOR = "bg-muted text-muted-foreground border-border"
 
@@ -59,8 +61,20 @@ export function LeadsView() {
     const { data: leads = EMPTY_ARRAY, isLoading: isLoadingLeads, refetch } = useLeads({ list_id: selectedListId === "all" ? undefined : selectedListId || undefined })
     const { data: allLeads = EMPTY_ARRAY } = useLeads()
     const { data: statuses = EMPTY_ARRAY } = useStatuses()
+    const { data: users = EMPTY_ARRAY } = useUsers()
     const openDrawer = useDrawerStore((state) => state.openDrawer)
     const closeDrawer = useDrawerStore((state) => state.closeDrawer)
+
+    const hasPermission = useAuthStore((state) => state.hasPermission)
+    const hasAnyPermission = useAuthStore((state) => state.hasAnyPermission)
+
+    const canCreateLead = hasPermission("create_lead")
+    const canEditLead = hasPermission("edit_lead")
+    const canDeleteLead = hasPermission("delete_lead")
+    const canImportLeads = hasPermission("import_leads")
+    const canExportLeads = hasPermission("export_leads")
+    const canAssignLead = hasPermission("assign_lead")
+    const canConvertLead = hasPermission("convert_lead")
 
     const [filteredLeads, setFilteredLeads] = useState<Lead[]>([])
     const { startLoading, stopLoading } = useLoadingStore()
@@ -173,6 +187,24 @@ export function LeadsView() {
         })
     }
 
+    const handleUpdateOwner = async (leadId: string, newOwnerId: string) => {
+        if (!canAssignLead) {
+            toast.error("You can't assign this lead")
+            return
+        }
+        updateLeadMutation.mutate({
+            id: leadId,
+            data: {
+                owner_id: newOwnerId === "unassigned" ? undefined : newOwnerId
+            }
+        }, {
+            onSuccess: () => {
+                toast.success("Lead owner updated successfully")
+                refetch()
+            }
+        })
+    }
+
     const handleCreateList = async () => {
         if (!newListName.trim()) {
             toast.error("List name is required")
@@ -222,6 +254,10 @@ export function LeadsView() {
 
 
     const handleUpdateStatus = async (leadId: string, newStatusValue: string, remarks?: string, subStatus?: string) => {
+        if (!canConvertLead) {
+            toast.error("You don't have permission to change status")
+            return
+        }
         const targetStatus = statuses.find(s => s.value === newStatusValue)
         const isTerminalLost = targetStatus?.category === 'DISQUALIFIED' || targetStatus?.category === 'UNQUALIFIED'
         const isConverted = targetStatus?.category === 'CONVERTED'
@@ -241,7 +277,7 @@ export function LeadsView() {
             setDisqualificationModal({
                 isOpen: true,
                 leadIds: [leadId],
-                status: targetStatus?.label || newStatusValue,
+                status: newStatusValue,
                 remarks: "",
             })
             return
@@ -357,6 +393,10 @@ export function LeadsView() {
     }
 
     const handleDeleteLead = async (leadId: string) => {
+        if (!canDeleteLead) {
+            toast.error("You don't have permission to delete this lead")
+            return
+        }
         if (!confirm("Are you sure you want to delete this lead?")) return
         bulkDeleteLeadsMutation.mutate([leadId])
     }
@@ -364,23 +404,40 @@ export function LeadsView() {
     const handleBulkStatusUpdate = async (newStatusValue: string, remarks?: string) => {
         if (selectedLeads.size === 0) return
 
+        const selectedLeadsList = leads.filter(l => selectedLeads.has(l.id))
+        const nonConvertedLeads = selectedLeadsList.filter(l => {
+            const statusObj = statuses.find(s => s.value === l.status)
+            return statusObj?.category !== 'CONVERTED' && l.status !== 'converted' && l.status !== 'won'
+        })
+        const convertedLeadsCount = selectedLeadsList.length - nonConvertedLeads.length
+
+        if (nonConvertedLeads.length === 0) {
+            toast.error("Status of 'Won' (converted) leads cannot be changed")
+            return
+        }
+
         const targetStatus = statuses.find(s => s.value === newStatusValue)
         const isTerminalLost = targetStatus?.category === 'DISQUALIFIED' || targetStatus?.category === 'UNQUALIFIED'
 
         if (!remarks && isTerminalLost) {
             setDisqualificationModal({
                 isOpen: true,
-                leadIds: Array.from(selectedLeads),
-                status: targetStatus?.label || newStatusValue,
+                leadIds: nonConvertedLeads.map(l => l.id),
+                status: newStatusValue,
                 remarks: "",
             })
             return
         }
 
-        bulkUpdateStatusMutation.mutate({ leadIds: Array.from(selectedLeads), status: newStatusValue, remarks }, {
+        const leadIdsToUpdate = nonConvertedLeads.map(l => l.id)
+
+        bulkUpdateStatusMutation.mutate({ leadIds: leadIdsToUpdate, status: newStatusValue, remarks }, {
             onSuccess: () => {
                 setSelectedLeads(new Set())
                 setDisqualificationModal(prev => ({ ...prev, isOpen: false }))
+                if (convertedLeadsCount > 0) {
+                    toast.info(`Updated status for ${leadIdsToUpdate.length} leads. Skipped ${convertedLeadsCount} 'Won' leads.`)
+                }
             }
         })
     }
@@ -731,17 +788,19 @@ export function LeadsView() {
                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                     {/* Left side - Action buttons */}
                     <div className="flex items-center gap-2 flex-wrap">
-                        <Button
-                            onClick={() => {
-                                setSelectedLead(null)
-                                setShowCreateDialog(true)
-                            }}
-                            className="gap-2 bg-primary text-primary-foreground"
-                        >
-                            <Plus className="h-4 w-4" />
-                            <span className="hidden sm:inline">Add New Lead</span>
-                            <span className="sm:hidden">New</span>
-                        </Button>
+                        {canCreateLead && (
+                            <Button
+                                onClick={() => {
+                                    setSelectedLead(null)
+                                    setShowCreateDialog(true)
+                                }}
+                                className="gap-2 bg-primary text-primary-foreground"
+                            >
+                                <Plus className="h-4 w-4" />
+                                <span className="hidden sm:inline">Add New Lead</span>
+                                <span className="sm:hidden">New</span>
+                            </Button>
+                        )}
                         <Button
                             variant={showFilters ? "default" : "outline"}
                             onClick={() => setShowFilters(!showFilters)}
@@ -761,76 +820,87 @@ export function LeadsView() {
                                 </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="start" className="w-56 rounded-xl shadow-lg border border-border/50">
-                                {lists.map((list) => (  
+                                {lists.map((list) => (
                                     <Tooltip>
                                         <TooltipTrigger asChild>
-                                    <DropdownMenuItem
-                                        key={list.id}
-                                        className={cn(
-                                            "flex items-center justify-between cursor-pointer text-xs py-2 px-3",
-                                            selectedListId === list.id ? "bg-primary/5 text-primary font-semibold" : ""
-                                        )}
-                                        onClick={() => setSelectedListId(list.id)}
-                                    >
-                                        <span className="truncate flex-1">{list.name}</span>
-                                        <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-                                            {list.id !== "all" && (
-                                                <>
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="icon"
-                                                        className="h-6 w-6 text-muted-foreground hover:text-primary hover:bg-muted"
-                                                        onClick={() => {
-                                                            setListToEdit(list)
-                                                            setEditListName(list.name)
-                                                            setEditListDesc(list.description || "")
-                                                        }}
-                                                    >
-                                                        <Edit2 className="h-3 w-3" />
-                                                    </Button>
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="icon"
-                                                        className="h-6 w-6 text-muted-foreground hover:text-destructive hover:bg-muted"
-                                                        onClick={() => {
-                                                            setListToDelete(list)
-                                                            setIsDeleteListOpen(true)
-                                                        }}
-                                                    >
-                                                        <Trash2 className="h-3 w-3" />
-                                                    </Button>
-                                                </>
-                                            )}
-                                            <Badge variant="secondary" className="text-[10px] h-5 min-w-[20px] justify-center px-1">
-                                                {list.member_count || 0}
-                                            </Badge>
-                                        </div>
-                                    </DropdownMenuItem>
-                                    </TooltipTrigger>
-                                    <TooltipContent>
-                                        {list.description}
-                                    </TooltipContent>
+                                            <DropdownMenuItem
+                                                key={list.id}
+                                                className={cn(
+                                                    "flex items-center justify-between cursor-pointer text-xs py-2 px-3",
+                                                    selectedListId === list.id ? "bg-primary/5 text-primary font-semibold" : ""
+                                                )}
+                                                onClick={() => setSelectedListId(list.id)}
+                                            >
+                                                <span className="truncate flex-1">{list.name}</span>
+                                                <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                                                    {list.id !== "all" && (
+                                                        <>
+                                                            <Button
+                                                                variant="ghost"
+                                                                size="icon"
+                                                                className="h-6 w-6 text-muted-foreground hover:text-primary hover:bg-muted"
+                                                                onClick={() => {
+                                                                    setListToEdit(list)
+                                                                    setEditListName(list.name)
+                                                                    setEditListDesc(list.description || "")
+                                                                }}
+                                                            >
+                                                                <Edit2 className="h-3 w-3" />
+                                                            </Button>
+                                                            <Button
+                                                                variant="ghost"
+                                                                size="icon"
+                                                                className="h-6 w-6 text-muted-foreground hover:text-destructive hover:bg-muted"
+                                                                onClick={() => {
+                                                                    setListToDelete(list)
+                                                                    setIsDeleteListOpen(true)
+                                                                }}
+                                                            >
+                                                                <Trash2 className="h-3 w-3" />
+                                                            </Button>
+                                                        </>
+                                                    )}
+                                                    <Badge variant="secondary" className="text-[10px] h-5 min-w-[20px] justify-center px-1">
+                                                        {list.member_count || 0}
+                                                    </Badge>
+                                                </div>
+                                            </DropdownMenuItem>
+                                        </TooltipTrigger>
+                                        <TooltipContent>
+                                            {list.description}
+                                        </TooltipContent>
                                     </Tooltip>
                                 ))}
                                 <DropdownMenuSeparator />
-                                <DropdownMenuItem
-                                    className="flex items-center gap-2 text-xs font-semibold text-primary cursor-pointer py-2 px-3 focus:text-primary focus:bg-primary/5"
-                                    onClick={() => setIsCreateListOpen(true)}
-                                >
-                                    <Plus className="h-3.5 w-3.5" />
-                                    Create New List
-                                </DropdownMenuItem>
+                                {canCreateLead && (
+                                    <DropdownMenuItem
+                                        className="flex items-center gap-2 text-xs font-semibold text-primary cursor-pointer py-2 px-3 focus:text-primary focus:bg-primary/5"
+                                        onClick={() => setIsCreateListOpen(true)}
+                                    >
+                                        <Plus className="h-3.5 w-3.5" />
+                                        Create New List
+                                    </DropdownMenuItem>
+                                )}
                             </DropdownMenuContent>
                         </DropdownMenu>
-                        <div className="relative">
-                            <input
-                                type="file"
-                                id="csv-import"
-                                className="hidden"
-                                accept=".csv, .xlsx, .xls"
-                                onChange={handleImport}
-                                disabled={isImporting}
-                            />
+                        <div className="relative" onClick={(e) => {
+                            e.stopPropagation()
+                            if (!canImportLeads) {
+                                toast.error("You don't have permission to import leads")
+                            }
+                        }}>
+                            {canImportLeads && (
+                                <>
+                                    <input
+                                        type="file"
+                                        id="csv-import"
+                                        className="hidden"
+                                        accept=".csv, .xlsx, .xls"
+                                        onChange={handleImport}
+                                        disabled={isImporting}
+                                    />
+                                </>
+                            )}
                             <Button
                                 variant="outline"
                                 onClick={() => document.getElementById('csv-import')?.click()}
@@ -904,10 +974,12 @@ export function LeadsView() {
                                     </Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end">
-                                    <DropdownMenuItem onClick={() => handleExport(filteredLeads.filter(l => selectedLeads.has(l.id)))}>
-                                        <Download className="h-4 w-4 mr-2" />
-                                        Export Selected
-                                    </DropdownMenuItem>
+                                    {canExportLeads && (
+                                        <DropdownMenuItem onClick={() => handleExport(filteredLeads.filter(l => selectedLeads.has(l.id)))}>
+                                            <Download className="h-4 w-4 mr-2" />
+                                            Export Selected
+                                        </DropdownMenuItem>
+                                    )}
                                     <DropdownMenuSeparator />
                                     <div className="p-2">
                                         <p className="text-[10px] font-bold text-muted-foreground uppercase mb-2 px-2">Update Status</p>
@@ -927,10 +999,12 @@ export function LeadsView() {
                                         </div>
                                     </div>
                                     <DropdownMenuSeparator />
-                                    <DropdownMenuItem className="text-destructive" onClick={handleBulkDelete}>
-                                        <Trash2 className="h-4 w-4 mr-2" />
-                                        Delete Selected
-                                    </DropdownMenuItem>
+                                    {canDeleteLead && (
+                                        <DropdownMenuItem className="text-destructive" onClick={handleBulkDelete}>
+                                            <Trash2 className="h-4 w-4 mr-2" />
+                                            Delete Selected
+                                        </DropdownMenuItem>
+                                    )}
                                 </DropdownMenuContent>
                             </DropdownMenu>
                         )}
@@ -1023,7 +1097,10 @@ export function LeadsView() {
                                     List
                                 </th>
                                 <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase">
-                                    Executive
+                                    Assignee
+                                </th>
+                                <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase">
+                                    Created By
                                 </th>
                                 <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground uppercase">
                                     Actions
@@ -1114,7 +1191,7 @@ export function LeadsView() {
                                                                 "cursor-pointer hover:opacity-80 transition-opacity",
                                                                 statusStyle && typeof statusStyle === 'string' ? statusStyle : "",
                                                                 (updateStatusMutation.isPending && updateStatusMutation.variables?.id === lead.id) && "opacity-50 pointer-events-none"
-                                                             )}
+                                                            )}
                                                             style={statusStyle && typeof statusStyle === 'object' ? statusStyle : {}}
                                                         >
                                                             {(updateStatusMutation.isPending && updateStatusMutation.variables?.id === lead.id) ? (
@@ -1175,7 +1252,7 @@ export function LeadsView() {
                                                 value={lead.list_ids?.[0] || "none"}
                                                 onValueChange={(value) => handleMoveLead(lead, value)}
                                             >
-                                                <SelectTrigger className="h-7 w-fit min-w-[120px] text-[11px] font-semibold rounded-full bg-muted/60 hover:bg-muted border-none transition-all px-3 shadow-sm focus:ring-0">
+                                                <SelectTrigger disabled={!canCreateLead} className="h-7 w-fit min-w-[120px] text-[11px] font-semibold rounded-full bg-muted/60 hover:bg-muted border-none transition-all px-3 shadow-sm focus:ring-0">
                                                     <div className="flex items-center gap-2">
                                                         {(() => {
                                                             const listId = lead.list_ids?.[0]
@@ -1210,26 +1287,67 @@ export function LeadsView() {
                                                 </SelectContent>
                                             </Select>
                                         </td>
+                                        <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
+                                            <DropdownMenu>
+                                                <DropdownMenuTrigger asChild disabled={!canAssignLead}>
+                                                    <div className="flex items-center gap-2 cursor-pointer hover:bg-muted/50 p-1 rounded-md transition-colors w-fit">
+                                                        <Avatar className="h-6 w-6">
+                                                            <AvatarFallback className="bg-muted text-[10px] font-bold">
+                                                                {lead.owner_name ? lead.owner_name.split(' ').map(n => n[0]).join('').toUpperCase() : "—"}
+                                                            </AvatarFallback>
+                                                        </Avatar>
+                                                        <span className="text-sm text-muted-foreground truncate max-w-[100px]">
+                                                            {lead.owner_name || "Unassigned"}
+                                                        </span>
+                                                    </div>
+                                                </DropdownMenuTrigger>
+                                                <DropdownMenuContent align="start" className="rounded-xl border-border/50 max-h-[250px] overflow-y-auto">
+                                                    <DropdownMenuItem
+                                                        className="text-xs cursor-pointer"
+                                                        onClick={() => handleUpdateOwner(lead.id, "unassigned")}
+                                                        disabled={!lead.owner_id}
+                                                    >
+                                                    </DropdownMenuItem>
+                                                    {users.map((user: any) => (
+                                                        <DropdownMenuItem
+                                                            key={user.id}
+                                                            className="text-xs cursor-pointer"
+                                                            onClick={() => handleUpdateOwner(lead.id, user.id)}
+                                                            disabled={lead.owner_id === user.id}
+                                                        >
+                                                            <div className="flex items-center gap-2">
+                                                                <Avatar className="h-4 w-4">
+                                                                    <AvatarFallback className="bg-muted text-[8px]">
+                                                                        {`${user.first_name[0] || ''}${user.last_name?.[0] || ''}`.toUpperCase()}
+                                                                    </AvatarFallback>
+                                                                </Avatar>
+                                                                <span>{user.first_name} {user.last_name || ""}</span>
+                                                            </div>
+                                                        </DropdownMenuItem>
+                                                    ))}
+                                                </DropdownMenuContent>
+                                            </DropdownMenu>
+                                        </td>
                                         <td className="px-4 py-3">
                                             <div className="flex items-center gap-2">
                                                 <Avatar className="h-6 w-6">
                                                     <AvatarFallback className="bg-muted text-xs">
-                                                        {lead.owner_name ? lead.owner_name.split(' ').map(n => n[0]).join('').toUpperCase() : "—"}
+                                                        {lead.creator_name ? lead.creator_name.split(' ').map(n => n[0]).join('').toUpperCase() : "—"}
                                                     </AvatarFallback>
                                                 </Avatar>
                                                 <span className="text-sm text-muted-foreground truncate max-w-[100px]">
-                                                    {lead.owner_name || "Unassigned"}
+                                                    {lead.creator_name || "System"}
                                                 </span>
                                             </div>
                                         </td>
                                         <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
                                             <div className="flex items-center justify-end gap-1">
-                                                <Button variant="ghost" size="icon" className="h-8 w-8" onClick={(e) => e.stopPropagation()}>
+                                                {/* <Button variant="ghost" size="icon" className="h-8 w-8" onClick={(e) => e.stopPropagation()}>
                                                     <Phone className="h-4 w-4" />
                                                 </Button>
                                                 <Button variant="ghost" size="icon" className="h-8 w-8" onClick={(e) => e.stopPropagation()}>
                                                     <Calendar className="h-4 w-4" />
-                                                </Button>
+                                                </Button> */}
                                                 <DropdownMenu>
                                                     <DropdownMenuTrigger asChild>
                                                         <Button variant="ghost" size="icon" className="h-8 w-8" onClick={(e) => e.stopPropagation()}>
@@ -1237,7 +1355,10 @@ export function LeadsView() {
                                                         </Button>
                                                     </DropdownMenuTrigger>
                                                     <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-                                                        <DropdownMenuItem>
+                                                        <DropdownMenuItem
+                                                            onClick={() => {
+                                                                !canEditLead && toast.warning("You can't edit this lead")
+                                                            }}>
                                                             <Edit2 className="h-4 w-4 mr-2" />
                                                             Edit Lead
                                                         </DropdownMenuItem>
@@ -1511,7 +1632,7 @@ export function LeadsView() {
                                                 value={lead.list_ids?.[0] || "none"}
                                                 onValueChange={(value) => handleMoveLead(lead, value)}
                                             >
-                                                <SelectTrigger className="h-6 w-fit text-[10px] rounded bg-muted/60 border-none transition-all px-2 shadow-sm focus:ring-0">
+                                                <SelectTrigger disabled={!canCreateLead} className="h-6 w-fit text-[10px] rounded bg-muted/60 border-none transition-all px-2 shadow-sm focus:ring-0">
                                                     <SelectValue placeholder="Assign List" />
                                                 </SelectTrigger>
                                                 <SelectContent className="rounded-xl border-border/50">
@@ -1603,8 +1724,8 @@ export function LeadsView() {
                 </DialogContent>
             </Dialog>
 
-            <Dialog 
-                open={showConvertDialog} 
+            <Dialog
+                open={showConvertDialog}
                 onOpenChange={(open) => {
                     setShowConvertDialog(open)
                     if (!open) setLeadToConvert(null)

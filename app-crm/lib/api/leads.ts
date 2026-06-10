@@ -64,5 +64,5 @@ export const leadsApi = {
         apiClient.put<{ success: boolean; data: LeadList }>(`/leads/lists/${id}`, { name, description }),
 
     deleteLeadList: (id: string) =>
-        apiClient.delete<{ success: boolean }>(`/leads/lists/${id}`),
+        apiClient.delete<{ success: boolean; message?: string }>(`/leads/lists/${id}`),
 }

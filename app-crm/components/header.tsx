@@ -90,9 +90,9 @@ export function Header({ currentView, isCollapsed, onToggle, isMobileMenuOpen, o
         <ModeToggle />
 
         {/* Settings */}
-        <button className="p-2 hover:bg-muted rounded-lg transition-colors">
+        {/* <button className="p-2 hover:bg-muted rounded-lg transition-colors">
           <Settings size={20} className="text-muted-foreground" />
-        </button>
+        </button> */}
       </div>
     </header>
   )

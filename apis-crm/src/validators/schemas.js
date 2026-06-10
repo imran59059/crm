@@ -135,6 +135,7 @@ const createLeadSchema = Joi.object({
   country: Joi.string().max(100).allow('', null).optional(),
   website: Joi.string().max(255).allow('', null).optional(),
   campaign_id: Joi.string().uuid().allow('', null).optional(),
+  owner_id: Joi.string().uuid().allow('', null).optional(),
   custom_values: Joi.object().allow(null).optional(),
 }).custom((value, helpers) => {
   const hasEmail = value.email && value.email.trim().length > 0;

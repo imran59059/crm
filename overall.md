@@ -1,6 +1,6 @@
 # CRM System: Comprehensive System Design & Architecture
 
-This document outlines the complete system design, technical architecture, database schemas, and key design patterns of the Multi-Tenant Customer Relationship Management (CRM) system. It is structured to help you confidently present and explain the technical depth of this project in an interview.
+This document outlines the complete system design, technical architecture, database schemas, and key design patterns of the Multi-Tenant Customer Relationship Management (CRM) system. It is structured to help you confidently present and explain the technical depth of this project.
 
 ---
 
@@ -149,7 +149,7 @@ CREATE POLICY tenant_isolation_policy ON leads
     FOR ALL
     USING (tenant_id = current_setting('app.current_tenant_id')::uuid);
 ```
-This is a high-yield interview talking point: it shows you understand database-level safety boundaries that prevent developers from leaking tenant data.
+This is a high-yield talking point: it shows you understand database-level safety boundaries that prevent developers from leaking tenant data.
 
 ---
 
@@ -289,7 +289,7 @@ Rather than relying on basic overlay modals, details views (such as deal details
 
 ---
 
-## 💬 Interview Q&A Pitch Points
+## 💬 Q&A Pitch Points
 
 When asked to explain what you built in this project, use these structures to present your work:
 

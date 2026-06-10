@@ -4,6 +4,26 @@ const { getLeadQuality, evaluateLeadRules, logScoringHistory } = require('./scor
 const { createActivity } = require('./activityController');
 
 /**
+ * Helper to check if a user is an Admin, Sales Manager, or Marketing Manager
+ */
+const checkIsManagerOrAdmin = async (user) => {
+    const { role_id, is_super_admin } = user;
+    if (is_super_admin) return true;
+    if (!role_id) return false;
+
+    try {
+        const roleRes = await pool.query('SELECT name FROM roles WHERE id = $1', [role_id]);
+        if (roleRes.rows.length > 0) {
+            const roleName = roleRes.rows[0].name;
+            return roleName === 'Admin' || roleName === 'Sales Manager' || roleName === 'Marketing Manager';
+        }
+    } catch (error) {
+        console.error('Error checking user role:', error);
+    }
+    return false;
+};
+
+/**
  * Helper to check for duplicate leads by email or phone within a tenant
  */
 const checkDuplicateLead = async (client, tenant_id, email, phone) => {
@@ -32,24 +52,33 @@ const checkDuplicateLead = async (client, tenant_id, email, phone) => {
  */
 const getLeads = async (req, res, next) => {
     try {
-        const { tenant_id } = req.user;
+        const { tenant_id, id: user_id } = req.user;
         const { status, source, search, lead_quality, list_id, owner_id } = req.query;
 
         let query = `
-      SELECT l.*, u.first_name || ' ' || u.last_name as owner_name,
+      SELECT l.*, 
+             TRIM(CONCAT(u.first_name, ' ', u.last_name)) as owner_name,
+             TRIM(CONCAT(c.first_name, ' ', c.last_name)) as creator_name,
              COALESCE(
                (SELECT array_agg(list_id) FROM lead_list_members WHERE lead_id = l.id),
                ARRAY[]::uuid[]
              ) as list_ids
       FROM leads l
       LEFT JOIN users u ON l.owner_id = u.id
+      LEFT JOIN users c ON l.created_by = c.id
       WHERE l.tenant_id = $1 AND l.deleted_at IS NULL
     `;
 
         const params = [tenant_id];
         let paramIndex = 2;
 
-        if (owner_id) {
+        const isManagerOrAdmin = await checkIsManagerOrAdmin(req.user);
+        if (!isManagerOrAdmin) {
+            // Force non-admins to only see their own leads
+            query += ` AND l.owner_id = $${paramIndex}`;
+            params.push(user_id);
+            paramIndex++;
+        } else if (owner_id) {
             query += ` AND l.owner_id = $${paramIndex}`;
             params.push(owner_id);
             paramIndex++;
@@ -113,25 +142,32 @@ const getLeads = async (req, res, next) => {
     }
 };
 
-/**
- * Get a single lead by ID
- */
 const getLeadById = async (req, res, next) => {
     try {
         const { id } = req.params;
-        const { tenant_id } = req.user;
+        const { tenant_id, id: user_id } = req.user;
 
-        const result = await pool.query(
-            `SELECT l.*, u.first_name || ' ' || u.last_name as owner_name,
+        const isManagerOrAdmin = await checkIsManagerOrAdmin(req.user);
+
+        let query = `SELECT l.*, 
+                    TRIM(CONCAT(u.first_name, ' ', u.last_name)) as owner_name,
+                    TRIM(CONCAT(c.first_name, ' ', c.last_name)) as creator_name,
                     COALESCE(
                       (SELECT array_agg(list_id) FROM lead_list_members WHERE lead_id = l.id),
                       ARRAY[]::uuid[]
                     ) as list_ids
-       FROM leads l
-       LEFT JOIN users u ON l.owner_id = u.id
-       WHERE l.id = $1 AND l.tenant_id = $2 AND l.deleted_at IS NULL`,
-            [id, tenant_id]
-        );
+             FROM leads l
+             LEFT JOIN users u ON l.owner_id = u.id
+             LEFT JOIN users c ON l.created_by = c.id
+             WHERE l.id = $1 AND l.tenant_id = $2 AND l.deleted_at IS NULL`;
+        const params = [id, tenant_id];
+
+        if (!isManagerOrAdmin) {
+            query += ` AND l.owner_id = $3`;
+            params.push(user_id);
+        }
+
+        const result = await pool.query(query, params);
 
         if (result.rows.length === 0) {
             return res.status(404).json({ success: false, message: 'Lead not found' });
@@ -153,7 +189,7 @@ const createLead = async (req, res, next) => {
         const {
             first_name, last_name, email, phone, company_name, source,
             job_title, industry, company_size, annual_revenue, country, website,
-            campaign_id
+            campaign_id, owner_id
         } = req.body;
 
         await client.query('BEGIN');
@@ -173,12 +209,12 @@ const createLead = async (req, res, next) => {
         const result = await client.query(
             `INSERT INTO leads (
         tenant_id, first_name, last_name, email, phone, company_name, source,
-        owner_id, status, job_title, industry, company_size, annual_revenue, country, website, campaign_id
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'new', $9, $10, $11, $12, $13, $14, $15)
+        owner_id, created_by, status, job_title, industry, company_size, annual_revenue, country, website, campaign_id
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'new', $10, $11, $12, $13, $14, $15, $16)
       RETURNING *`,
             [
                 tenant_id, first_name, last_name, email, phone, company_name, source,
-                user_id, job_title, industry, company_size, annual_revenue, country, website, campaign_id
+                owner_id || user_id, user_id, job_title, industry, company_size, annual_revenue, country, website, campaign_id
             ]
         );
 
@@ -330,6 +366,12 @@ const updateLeadStatus = async (req, res, next) => {
         if (currentLead.rows.length === 0) {
             return res.status(404).json({ success: false, message: 'Lead not found' });
         }
+
+        const isManagerOrAdmin = await checkIsManagerOrAdmin(req.user);
+        if (!isManagerOrAdmin && currentLead.rows[0].owner_id !== user_id) {
+            return res.status(403).json({ success: false, message: 'Access denied: You do not own this lead' });
+        }
+
         const oldStatus = currentLead.rows[0].status;
 
         const isDisqualified = status === 'disqualified' || status === 'lost';
@@ -549,6 +591,12 @@ const convertLead = async (req, res, next) => {
         }
 
         const lead = leadRes.rows[0];
+
+        const isManagerOrAdmin = await checkIsManagerOrAdmin(req.user);
+        if (!isManagerOrAdmin && lead.owner_id !== user_id) {
+            throw new Error('Access denied: You do not own this lead');
+        }
+
         if (lead.status === 'converted') {
             throw new Error('Lead is already converted');
         }
@@ -665,12 +713,12 @@ const bulkImportLeads = async (req, res, next) => {
             const result = await client.query(
                 `INSERT INTO leads (
           tenant_id, first_name, last_name, email, phone, company_name, source,
-          owner_id, status, job_title, industry, company_size, annual_revenue, country, website, campaign_id
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'new', $9, $10, $11, $12, $13, $14, $15)
+          owner_id, created_by, status, job_title, industry, company_size, annual_revenue, country, website, campaign_id
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'new', $10, $11, $12, $13, $14, $15, $16)
         RETURNING id`,
                 [
                     tenant_id, first_name, last_name, email, phone, company_name, source || 'Import',
-                    user_id, job_title, industry, company_size, annual_revenue, country, website, campaign_id
+                    user_id, user_id, job_title, industry, company_size, annual_revenue, country, website, campaign_id
                 ]
             );
 
@@ -781,23 +829,34 @@ const bulkUpdateLeadsStatus = async (req, res, next) => {
 
         const isDisqualified = status === 'disqualified' || status === 'lost';
 
+        const isManagerOrAdmin = await checkIsManagerOrAdmin(req.user);
+
         // Fetch full lead data before update for audit logs
-        const leadsToUpdate = await pool.query(
-            'SELECT * FROM leads WHERE id = ANY($1) AND tenant_id = $2',
-            [lead_ids, tenant_id]
-        );
+        let leadsToUpdateQuery = 'SELECT * FROM leads WHERE id = ANY($1) AND tenant_id = $2';
+        const queryParams = [lead_ids, tenant_id];
+        if (!isManagerOrAdmin) {
+            leadsToUpdateQuery += ' AND owner_id = $3';
+            queryParams.push(user_id);
+        }
+        const leadsToUpdate = await pool.query(leadsToUpdateQuery, queryParams);
 
         // Update leads
-        const updateResult = await pool.query(
-            `UPDATE leads SET 
+        let updateQuery = `UPDATE leads SET 
                 status = $1, 
                 disqualification_reason = $2,
                 disqualified_at = $3,
-                sub_status = CASE WHEN $1 = 'qualified' THEN sub_status ELSE NULL END,
+                sub_status = CASE WHEN $1::varchar = 'qualified' THEN sub_status ELSE NULL END,
                 updated_at = CURRENT_TIMESTAMP
-             WHERE id = ANY($4) AND tenant_id = $5 AND deleted_at IS NULL RETURNING *`,
-            [status, isDisqualified ? remarks : null, isDisqualified ? new Date() : null, lead_ids, tenant_id]
-        );
+             WHERE id = ANY($4) AND tenant_id = $5 AND deleted_at IS NULL`;
+        const updateParams = [status, isDisqualified ? remarks : null, isDisqualified ? new Date() : null, lead_ids, tenant_id];
+
+        if (!isManagerOrAdmin) {
+            updateQuery += ' AND owner_id = $6';
+            updateParams.push(user_id);
+        }
+        updateQuery += ' RETURNING *';
+
+        const updateResult = await pool.query(updateQuery, updateParams);
 
         // Individual Audit Logs and Activities for tracking
         for (const lead of leadsToUpdate.rows) {
@@ -843,16 +902,24 @@ const bulkDeleteLeads = async (req, res, next) => {
             return res.status(400).json({ success: false, message: 'No leads selected' });
         }
 
-        // Fetch leads before delete for audit log
-        const leadsToDelete = await pool.query(
-            'SELECT * FROM leads WHERE id = ANY($1) AND tenant_id = $2',
-            [lead_ids, tenant_id]
-        );
+        const isManagerOrAdmin = await checkIsManagerOrAdmin(req.user);
 
-        await pool.query(
-            'UPDATE leads SET deleted_at = CURRENT_TIMESTAMP WHERE id = ANY($1) AND tenant_id = $2',
-            [lead_ids, tenant_id]
-        );
+        // Fetch leads before delete for audit log
+        let leadsToDeleteQuery = 'SELECT * FROM leads WHERE id = ANY($1) AND tenant_id = $2';
+        const queryParams = [lead_ids, tenant_id];
+        if (!isManagerOrAdmin) {
+            leadsToDeleteQuery += ' AND owner_id = $3';
+            queryParams.push(user_id);
+        }
+        const leadsToDelete = await pool.query(leadsToDeleteQuery, queryParams);
+
+        let deleteQuery = 'UPDATE leads SET deleted_at = CURRENT_TIMESTAMP WHERE id = ANY($1) AND tenant_id = $2';
+        const deleteParams = [lead_ids, tenant_id];
+        if (!isManagerOrAdmin) {
+            deleteQuery += ' AND owner_id = $3';
+            deleteParams.push(user_id);
+        }
+        await pool.query(deleteQuery, deleteParams);
 
         for (const lead of leadsToDelete.rows) {
             await auditLogger({
@@ -984,7 +1051,8 @@ const updateLead = async (req, res, next) => {
             country,
             website,
             status,
-            list_ids
+            list_ids,
+            owner_id
         } = req.body;
 
         await client.query('BEGIN');
@@ -1007,7 +1075,8 @@ const updateLead = async (req, res, next) => {
             annual_revenue,
             country,
             website,
-            status
+            status,
+            owner_id
         };
 
         for (const [key, value] of Object.entries(fields)) {
@@ -1022,6 +1091,12 @@ const updateLead = async (req, res, next) => {
         if (oldLeadResult.rows.length === 0) {
             await client.query('ROLLBACK');
             return res.status(404).json({ success: false, message: 'Lead not found' });
+        }
+
+        const isManagerOrAdmin = await checkIsManagerOrAdmin(req.user);
+        if (!isManagerOrAdmin && oldLeadResult.rows[0].owner_id !== user_id) {
+            await client.query('ROLLBACK');
+            return res.status(403).json({ success: false, message: 'Access denied: You do not own this lead' });
         }
 
         const oldLead = oldLeadResult.rows[0];
