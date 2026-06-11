@@ -155,6 +155,47 @@ export function useBulkDeleteLeads() {
   })
 }
 
+export function useBulkAssignLeads() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ leadIds, ownerId }: { leadIds: string[]; ownerId: string | null }) =>
+      leadsApi.bulkAssign(leadIds, ownerId),
+    onSuccess: (response) => {
+      if (response.success) {
+        queryClient.invalidateQueries({ queryKey: queryKeys.leads.all })
+        toast.success(response.message || "Leads assigned successfully")
+      } else {
+        toast.error(response.message || "Failed to assign leads")
+      }
+    },
+    onError: (error: any) => {
+      toast.error(error.message || "An error occurred during bulk assignment")
+    },
+  })
+}
+
+export function useBulkAddLeadsToList() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ leadIds, listId }: { leadIds: string[]; listId: string }) =>
+      leadsApi.bulkAddToList(leadIds, listId),
+    onSuccess: (response) => {
+      if (response.success) {
+        queryClient.invalidateQueries({ queryKey: queryKeys.leads.all })
+        queryClient.invalidateQueries({ queryKey: queryKeys.leadLists.all })
+        toast.success(response.message || "Leads added to list successfully")
+      } else {
+        toast.error(response.message || "Failed to add leads to list")
+      }
+    },
+    onError: (error: any) => {
+      toast.error(error.message || "An error occurred during bulk list addition")
+    },
+  })
+}
+
 export function useImportLeads() {
   const queryClient = useQueryClient()
 

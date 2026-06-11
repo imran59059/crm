@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect, useMemo } from "react"
-import { Plus, Filter, Upload, Download, Search, Mail, Phone, Building2, MoreVertical, Trash2, Edit2, Loader2, UserCheck, Calendar, Briefcase, Globe, User, Hash, DollarSign, ArrowLeft, ArrowRight, List } from "lucide-react"
+import { Plus, Filter, Upload, Download, Search, Mail, Phone, Building2, MoreVertical, Trash2, Edit2, Loader2, UserCheck, Calendar, Briefcase, Globe, User, Hash, DollarSign, ArrowLeft, ArrowRight, List, Zap, Cross, X } from "lucide-react"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -27,8 +27,11 @@ import {
     useCreateLeadList,
     useUpdateLeadList,
     useDeleteLeadList,
-    useUpdateLead
+    useUpdateLead,
+    useBulkAssignLeads,
+    useBulkAddLeadsToList
 } from "@/hooks/queries/use-leads"
+import { sequenceApi, Sequence } from "@/lib/api/sequences"
 import { useStatuses } from "@/hooks/queries/use-statuses"
 import { useUsers } from "@/hooks/queries/use-users"
 import type { Lead, CreateLeadInput, LeadList } from "@/lib/types/leads"
@@ -97,6 +100,8 @@ export function LeadsView() {
     const convertLeadMutation = useConvertLead()
     const bulkUpdateStatusMutation = useBulkUpdateLeadStatus()
     const bulkDeleteLeadsMutation = useBulkDeleteLeads()
+    const bulkAssignMutation = useBulkAssignLeads()
+    const bulkAddToListMutation = useBulkAddLeadsToList()
     const importLeadsMutation = useImportLeads()
     const createListMutation = useCreateLeadList()
     const updateListMutation = useUpdateLeadList()
@@ -120,6 +125,8 @@ export function LeadsView() {
         convertLeadMutation.isPending ||
         bulkUpdateStatusMutation.isPending ||
         bulkDeleteLeadsMutation.isPending ||
+        bulkAssignMutation.isPending ||
+        bulkAddToListMutation.isPending ||
         importLeadsMutation.isPending ||
         createListMutation.isPending ||
         updateListMutation.isPending ||
@@ -137,6 +144,12 @@ export function LeadsView() {
     const [selectedLead, setSelectedLead] = useState<Lead | null>(null)
     const [selectedLeadIndex, setSelectedLeadIndex] = useState(0)
     const [leadToConvert, setLeadToConvert] = useState<Lead | null>(null)
+
+    // Sequence Add states
+    const [sequences, setSequences] = useState<Sequence[]>([])
+    const [selectedSequenceId, setSelectedSequenceId] = useState<string>("")
+    const [isSequenceDialogOpen, setIsSequenceDialogOpen] = useState(false)
+    const [enrollingSequence, setEnrollingSequence] = useState(false)
 
     const [importSummary, setImportSummary] = useState<{
         total: number;
@@ -441,6 +454,70 @@ export function LeadsView() {
             }
         })
     }
+
+    const handleBulkAssign = async (newOwnerId: string) => {
+        if (!canAssignLead) {
+            toast.error("You don't have permission to assign leads")
+            return
+        }
+        const ownerId = newOwnerId === "unassigned" ? null : newOwnerId
+        bulkAssignMutation.mutate({ leadIds: Array.from(selectedLeads), ownerId }, {
+            onSuccess: () => {
+                setSelectedLeads(new Set())
+            }
+        })
+    }
+
+    const handleBulkAddToList = async (listId: string) => {
+        bulkAddToListMutation.mutate({ leadIds: Array.from(selectedLeads), listId }, {
+            onSuccess: () => {
+                setSelectedLeads(new Set())
+            }
+        })
+    }
+
+    const handleBulkSequenceEnroll = async () => {
+        if (!selectedSequenceId) {
+            toast.error("Please select a sequence")
+            return
+        }
+        try {
+            setEnrollingSequence(true)
+            const res = await sequenceApi.bulkEnroll({
+                sequence_id: selectedSequenceId,
+                target_type: "lead",
+                filters: {
+                    lead_ids: Array.from(selectedLeads)
+                }
+            })
+            if (res.success) {
+                toast.success(res.message || "Successfully enrolled leads in sequence")
+                setSelectedLeads(new Set())
+                setIsSequenceDialogOpen(false)
+                setSelectedSequenceId("")
+            } else {
+                toast.error(res.message || "Failed to enroll leads in sequence")
+            }
+        } catch (error: any) {
+            toast.error(error.message || "Failed to enroll leads in sequence")
+        } finally {
+            setEnrollingSequence(false)
+        }
+    }
+
+    useEffect(() => {
+        const fetchSequences = async () => {
+            try {
+                const response = await sequenceApi.getAll()
+                if (response.success) {
+                    setSequences(response.data)
+                }
+            } catch (error) {
+                console.error("Failed to fetch sequences:", error)
+            }
+        }
+        fetchSequences()
+    }, [])
 
     const handleConfirmDisqualification = () => {
         if (!disqualificationModal.remarks.trim()) {
@@ -965,49 +1042,6 @@ export function LeadsView() {
                                 onChange={(e) => setSearchQuery(e.target.value)}
                             />
                         </div>
-                        {selectedLeads.size > 0 && (
-                            <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                    <Button variant="outline" size="sm" className="gap-2 text-primary border-primary/50 bg-primary/5">
-                                        <Badge variant="secondary" className="h-5 min-w-[20px] px-1">{selectedLeads.size}</Badge>
-                                        Actions
-                                    </Button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end">
-                                    {canExportLeads && (
-                                        <DropdownMenuItem onClick={() => handleExport(filteredLeads.filter(l => selectedLeads.has(l.id)))}>
-                                            <Download className="h-4 w-4 mr-2" />
-                                            Export Selected
-                                        </DropdownMenuItem>
-                                    )}
-                                    <DropdownMenuSeparator />
-                                    <div className="p-2">
-                                        <p className="text-[10px] font-bold text-muted-foreground uppercase mb-2 px-2">Update Status</p>
-                                        <div className="grid grid-cols-1 gap-1">
-                                            {statuses.filter(s => s.is_active).map(status => (
-                                                <Button
-                                                    key={status.id}
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    className="justify-start font-normal h-8"
-                                                    onClick={() => handleBulkStatusUpdate(status.value)}
-                                                >
-                                                    <div className="w-2 h-2 rounded-full mr-2" style={{ backgroundColor: status.color }} />
-                                                    {status.label}
-                                                </Button>
-                                            ))}
-                                        </div>
-                                    </div>
-                                    <DropdownMenuSeparator />
-                                    {canDeleteLead && (
-                                        <DropdownMenuItem className="text-destructive" onClick={handleBulkDelete}>
-                                            <Trash2 className="h-4 w-4 mr-2" />
-                                            Delete Selected
-                                        </DropdownMenuItem>
-                                    )}
-                                </DropdownMenuContent>
-                            </DropdownMenu>
-                        )}
                     </div>
                 </div>
 
@@ -1056,6 +1090,100 @@ export function LeadsView() {
                     </div>
                 )}
             </div>
+
+            {/* Long full-width Actions Bar for Bulk operations */}
+            {selectedLeads.size > 0 && (
+                <div className="bg-primary/5 border-b border-primary/20 px-6 py-2.5 flex items-center justify-between gap-4 animate-in slide-in-from-top duration-200">
+                    <div className="flex items-center gap-3">
+                        {/* <Checkbox
+                            className="border-slate-500"
+                            checked={selectedLeads.size === filteredLeads.length && filteredLeads.length > 0}
+                            onCheckedChange={handleSelectAll}
+                        />
+                        <span className="text-xs font-bold text-primary">
+                            {selectedLeads.size} leads selected
+                        </span> */}
+                        <Button
+                            variant="ghost"
+                            size="icon-lg"
+                            onClick={() => setSelectedLeads(new Set())}
+                            className="text-xs h-7 text-muted-foreground hover:text-foreground hover:bg-transparent"
+                        >
+                            <X className="ml-[-40] size-[20px]" />
+                        </Button>
+                    </div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                        {/* 1. Bulk Assignee */}
+                        {canAssignLead && (
+                            <Select onValueChange={handleBulkAssign}>
+                                <SelectTrigger className="w-[150px] h-8 text-xs bg-background">
+                                    <SelectValue placeholder="Bulk Assignee" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="unassigned">Unassigned</SelectItem>
+                                    {users.map(user => (
+                                        <SelectItem key={user.id} value={user.id}>
+                                            {user.first_name} {user.last_name}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        )}
+
+                        {/* 2. Bulk List Add */}
+                        <Select onValueChange={handleBulkAddToList}>
+                            <SelectTrigger className="w-[150px] h-8 text-xs bg-background">
+                                <SelectValue placeholder="Bulk List Add" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {leadListsData.map(list => (
+                                    <SelectItem key={list.id} value={list.id}>
+                                        {list.name}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+
+                        {/* 3. Bulk Status Change */}
+                        <Select onValueChange={(val) => handleBulkStatusUpdate(val)}>
+                            <SelectTrigger className="w-[160px] h-8 text-xs bg-background">
+                                <SelectValue placeholder="Bulk Status Change" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {statuses.filter(s => s.is_active).map(status => (
+                                    <SelectItem key={status.id} value={status.value}>
+                                        {status.label}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+
+                        {/* 4. Sequence Add */}
+                        {/* <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-8 gap-1 text-xs bg-background hover:bg-muted"
+                        // onClick={() => setIsSequenceDialogOpen(true)}
+                        >
+                            <Zap className="h-3.5 w-3.5 text-amber-500 fill-amber-500" />
+                            Sequence Add
+                        </Button> */}
+
+                        {/* 5. Bulk Delete */}
+                        {canDeleteLead && (
+                            <Button
+                                variant="destructive"
+                                size="sm"
+                                className="h-8 gap-1 text-xs"
+                                onClick={handleBulkDelete}
+                            >
+                                <Trash2 className="h-3.5 w-3.5" />
+                                Bulk Delete
+                            </Button>
+                        )}
+                    </div>
+                </div>
+            )}
 
             {/* Table - Desktop Only */}
             <div className="flex-1 overflow-auto hidden md:block">
@@ -1926,6 +2054,53 @@ export function LeadsView() {
                         <Button variant="destructive" onClick={handleDeleteList} disabled={deleteListMutation.isPending}>
                             {deleteListMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                             Delete List
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            {/* Sequence Add Dialog */}
+            <Dialog open={isSequenceDialogOpen} onOpenChange={setIsSequenceDialogOpen}>
+                <DialogContent className="sm:max-w-[425px]">
+                    <DialogHeader>
+                        <DialogTitle>Enroll in Sequence</DialogTitle>
+                        <DialogDescription>
+                            Select an active sequence to enroll the {selectedLeads.size} selected leads.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="grid gap-4 py-4">
+                        <div className="grid gap-2">
+                            <Label htmlFor="sequence-select">Email Sequence</Label>
+                            <Select onValueChange={setSelectedSequenceId} value={selectedSequenceId}>
+                                <SelectTrigger id="sequence-select">
+                                    <SelectValue placeholder="Choose an active sequence..." />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {sequences.filter(s => s.status === 'active').map(s => (
+                                        <SelectItem key={s.id} value={s.id}>
+                                            {s.name}
+                                        </SelectItem>
+                                    ))}
+                                    {sequences.filter(s => s.status === 'active').length === 0 && (
+                                        <SelectItem value="none" disabled>No active sequences found</SelectItem>
+                                    )}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    </div>
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => {
+                            setIsSequenceDialogOpen(false)
+                            setSelectedSequenceId("")
+                        }} disabled={enrollingSequence}>
+                            Cancel
+                        </Button>
+                        <Button
+                            onClick={handleBulkSequenceEnroll}
+                            disabled={enrollingSequence || !selectedSequenceId}
+                        >
+                            {enrollingSequence && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            Enroll Leads
                         </Button>
                     </DialogFooter>
                 </DialogContent>

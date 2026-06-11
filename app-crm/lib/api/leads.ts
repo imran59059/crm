@@ -46,6 +46,12 @@ export const leadsApi = {
     bulkDelete: (leadIds: string[]) =>
         apiClient.post<{ success: boolean; message: string }>('/leads/bulk-delete', { lead_ids: leadIds }),
 
+    bulkAssign: (leadIds: string[], ownerId: string | null) =>
+        apiClient.patch<{ success: boolean; message: string }>('/leads/bulk-assign', { lead_ids: leadIds, owner_id: ownerId }),
+
+    bulkAddToList: (leadIds: string[], listId: string) =>
+        apiClient.post<{ success: boolean; message: string }>('/leads/bulk-list-add', { lead_ids: leadIds, list_id: listId }),
+
     getLeadLists: async () => {
         const response = await apiClient.get<{ success: boolean; data: any[] }>('/leads/lists')
         if (response.success && Array.isArray(response.data)) {

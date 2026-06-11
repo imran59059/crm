@@ -26,6 +26,8 @@ router.post('/lists', rbacMiddleware('create_lead'), leadController.createLeadLi
 router.post('/import', rbacMiddleware('create_lead'), leadController.bulkImportLeads);
 router.patch('/bulk-status', rbacMiddleware('edit_lead'), leadController.bulkUpdateLeadsStatus);
 router.post('/bulk-delete', rbacMiddleware('delete_lead'), leadController.bulkDeleteLeads);
+router.patch('/bulk-assign', rbacMiddleware('assign_lead'), leadController.bulkAssignLeads);
+router.post('/bulk-list-add', rbacMiddleware('edit_lead'), leadController.bulkAddLeadsToList);
 
 // Create Lead (POST /)
 router.post('/', rbacMiddleware('create_lead'), validate(createLeadSchema), leadController.createLead);

@@ -1160,6 +1160,145 @@ const updateLead = async (req, res, next) => {
     }
 };
 
+/**
+ * Bulk Assign Leads to Owner
+ */
+const bulkAssignLeads = async (req, res, next) => {
+    try {
+        const { tenant_id, id: user_id } = req.user;
+        const { lead_ids, owner_id } = req.body;
+
+        if (!Array.isArray(lead_ids) || lead_ids.length === 0) {
+            return res.status(400).json({ success: false, message: 'No leads selected' });
+        }
+
+        const isManagerOrAdmin = await checkIsManagerOrAdmin(req.user);
+
+        // Fetch leads before update for audit logs
+        let query = 'SELECT * FROM leads WHERE id = ANY($1) AND tenant_id = $2 AND deleted_at IS NULL';
+        const queryParams = [lead_ids, tenant_id];
+        if (!isManagerOrAdmin) {
+            query += ' AND owner_id = $3';
+            queryParams.push(user_id);
+        }
+        const leadsToUpdate = await pool.query(query, queryParams);
+
+        if (leadsToUpdate.rows.length === 0) {
+            return res.status(400).json({ success: false, message: 'No authorized leads found to assign' });
+        }
+
+        const resolvedOwnerId = owner_id === 'unassigned' || !owner_id ? null : owner_id;
+
+        // Perform bulk update
+        let updateQuery = `UPDATE leads SET 
+                owner_id = $1, 
+                updated_at = CURRENT_TIMESTAMP
+             WHERE id = ANY($2) AND tenant_id = $3 AND deleted_at IS NULL`;
+        const updateParams = [resolvedOwnerId, lead_ids, tenant_id];
+
+        if (!isManagerOrAdmin) {
+            updateQuery += ' AND owner_id = $4';
+            updateParams.push(user_id);
+        }
+        updateQuery += ' RETURNING *';
+
+        const updateResult = await pool.query(updateQuery, updateParams);
+
+        // Log audit and activities
+        for (const lead of leadsToUpdate.rows) {
+            const updatedLead = updateResult.rows.find(r => r.id === lead.id);
+            await auditLogger({
+                tenant_id,
+                user_id,
+                action: 'UPDATE',
+                entity_table: 'leads',
+                entity_id: lead.id,
+                old_values: lead,
+                new_values: updatedLead || { owner_id: resolvedOwnerId }
+            });
+
+            await createActivity({
+                tenant_id,
+                user_id,
+                type: 'Note',
+                subject: 'Lead Owner Updated (Bulk)',
+                description: `Owner changed from ${lead.owner_id || 'Unassigned'} to ${resolvedOwnerId || 'Unassigned'}`,
+                lead_id: lead.id
+            });
+        }
+
+        res.json({
+            success: true,
+            message: `Successfully assigned ${updateResult.rows.length} leads`
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+/**
+ * Bulk Add Leads to List
+ */
+const bulkAddLeadsToList = async (req, res, next) => {
+    const client = await pool.connect();
+    try {
+        const { tenant_id } = req.user;
+        const { lead_ids, list_id } = req.body;
+
+        if (!Array.isArray(lead_ids) || lead_ids.length === 0) {
+            return res.status(400).json({ success: false, message: 'No leads selected' });
+        }
+
+        if (!list_id) {
+            return res.status(400).json({ success: false, message: 'No list specified' });
+        }
+
+        // Verify the list exists and belongs to the tenant
+        const listCheck = await client.query(
+            'SELECT id FROM lead_lists WHERE id = $1 AND tenant_id = $2',
+            [list_id, tenant_id]
+        );
+        if (listCheck.rows.length === 0) {
+            return res.status(404).json({ success: false, message: 'Lead list not found' });
+        }
+
+        await client.query('BEGIN');
+
+        // First, delete old list memberships for these leads to prevent multi-list assignment and ensure UI list display matches
+        await client.query(
+            'DELETE FROM lead_list_members WHERE lead_id = ANY($1)',
+            [lead_ids]
+        );
+
+        // Insert new associations
+        for (const lead_id of lead_ids) {
+            // Verify lead belongs to tenant and is not deleted
+            const leadCheck = await client.query(
+                'SELECT id FROM leads WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL',
+                [lead_id, tenant_id]
+            );
+            if (leadCheck.rows.length === 0) continue;
+
+            await client.query(
+                'INSERT INTO lead_list_members (list_id, lead_id) VALUES ($1, $2)',
+                [list_id, lead_id]
+            );
+        }
+
+        await client.query('COMMIT');
+
+        res.json({
+            success: true,
+            message: `Successfully added ${lead_ids.length} leads to list`
+        });
+    } catch (error) {
+        await client.query('ROLLBACK');
+        next(error);
+    } finally {
+        client.release();
+    }
+};
+
 module.exports = {
     getLeads,
     getLeadById,
@@ -1175,5 +1314,7 @@ module.exports = {
     getLeadLists,
     updateLeadList,
     deleteLeadList,
-    updateLead
+    updateLead,
+    bulkAssignLeads,
+    bulkAddLeadsToList
 };
