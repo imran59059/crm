@@ -29,6 +29,15 @@ class ApiClient {
 
         try {
             const response = await fetch(url, config)
+            
+            if (response.status === 401 && !endpoint.startsWith('/auth/')) {
+                if (typeof window !== 'undefined') {
+                    localStorage.removeItem('auth_token')
+                    localStorage.removeItem('auth-storage')
+                    window.location.href = '/login'
+                }
+            }
+
             const data = await response.json()
 
             if (!response.ok) {
