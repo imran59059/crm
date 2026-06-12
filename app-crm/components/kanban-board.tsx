@@ -6,7 +6,7 @@ import { DealDetails } from "./deal-details"
 import { Plus, Shield, X, Loader2 } from "lucide-react"
 import { useDeals, useCreateDeal, useUpdateDealStage, useDeleteDeal, useUpdateDeal, useDealOwners } from "@/hooks/queries/use-deals"
 import { usePipelines, useCreateStage } from "@/hooks/queries/use-pipelines"
-import { useCompanies } from "@/hooks/queries/use-companies"
+import { useCustomers } from "@/hooks/queries/use-customers"
 import { useLeads } from "@/hooks/queries/use-leads"
 import { useStatuses } from "@/hooks/queries/use-statuses"
 import {
@@ -64,7 +64,7 @@ export function KanbanBoard() {
   const [selectedPipeline, setSelectedPipeline] = useState<string | null>(null)
 
   const { data: pipelines = [], isLoading: isLoadingPipelines } = usePipelines()
-  const { data: availableCompanies = [] } = useCompanies()
+  const { data: availableCustomers = [] } = useCustomers()
   const { data: statuses = [] } = useStatuses()
 
   const leadFilterStatus = useMemo(() => {
@@ -530,7 +530,7 @@ export function KanbanBoard() {
               color={stage.color}
               deals={deals[stage.id] || []}
               availableUsers={availableUsers}
-              availableCompanies={availableCompanies}
+              availableCustomers={availableCustomers}
               availableLeads={availableLeads}
               onDragStart={handleDragStart}
               onDragOver={handleDragOver}

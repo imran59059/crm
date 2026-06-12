@@ -19,5 +19,7 @@ router.delete('/:id', rbacMiddleware('manage_campaigns'), sequenceController.del
 // Enrollment
 router.post('/enroll', rbacMiddleware('manage_campaigns'), sequenceController.enrollLead);
 router.post('/bulk-enroll', rbacMiddleware('manage_campaigns'), sequenceController.bulkEnroll);
+router.get('/leads/:leadId/enrollments', rbacMiddleware('view_campaigns'), sequenceController.getLeadEnrollments);
+router.delete('/enrollments/:enrollmentId', rbacMiddleware('manage_campaigns'), sequenceController.deleteEnrollment);
 
 module.exports = router;

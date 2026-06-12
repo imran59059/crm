@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const companyController = require('../controllers/companyController');
+const customerController = require('../controllers/customerController');
 const authMiddleware = require('../middleware/auth');
 const rbacMiddleware = require('../middleware/rbac');
 const setTenantContext = require('../middleware/tenantContext');
@@ -11,7 +11,7 @@ router.use(authMiddleware);
 router.use(setTenantContext);
 
 // Validation schema
-const createCompanySchema = Joi.object({
+const createCustomerSchema = Joi.object({
   name: Joi.string().min(2).max(255).required(),
   industry: Joi.string().max(100).allow('', null).optional(),
   employees: Joi.number().integer().min(0).allow(null, '').optional(),
@@ -23,11 +23,11 @@ const createCompanySchema = Joi.object({
 });
 
 // Routes
-router.post('/', validate(createCompanySchema), companyController.createCompany);
-router.get('/industries', companyController.getIndustries);
-router.get('/', companyController.getCompanies);
-router.get('/:id', companyController.getCompanyById);
-router.patch('/:id', validate(createCompanySchema), companyController.updateCompany);
-router.delete('/:id', companyController.deleteCompany);
+router.post('/', validate(createCustomerSchema), customerController.createCustomer);
+router.get('/industries', customerController.getIndustries);
+router.get('/', customerController.getCustomers);
+router.get('/:id', customerController.getCustomerById);
+router.patch('/:id', validate(createCustomerSchema), customerController.updateCustomer);
+router.delete('/:id', customerController.deleteCustomer);
 
 module.exports = router;

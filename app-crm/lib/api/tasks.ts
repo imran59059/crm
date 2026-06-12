@@ -7,11 +7,11 @@ export interface Task {
     priority: "High" | "Medium" | "Low"
     date: string
     owner: string // This will be the name when fetching. When creating, backend assigns to self if omitted.
-    company: string
+    customer: string
     completed: boolean
     due_date?: string // Backend returns due_date
     assigned_to?: string
-    company_id?: string
+    customer_id?: string
 }
 
 export const tasksApi = {
@@ -25,10 +25,10 @@ export const tasksApi = {
     // Create a new task
     createTask: (data: Partial<Task>) => {
         // Map frontend 'date' to 'date' (which controller expects) or handle mapping
-        // Controller expects: title, description, priority, date, company_name (optional)
+        // Controller expects: title, description, priority, date, customer_name (optional)
         return apiClient.post("/tasks", {
             ...data,
-            company_name: data.company
+            customer_name: data.customer
         })
     },
 

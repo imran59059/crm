@@ -167,7 +167,7 @@ const sequenceWorker = new Worker('sequenceQueue', async (job) => {
             if (targetRes.rows.length === 0) {
                 targetRes = await pool.query(`
                     SELECT c.*, comp.name as company_name FROM contacts c 
-                    LEFT JOIN companies comp ON c.company_id = comp.id WHERE c.id = $1`, [enrollment.lead_id]);
+                    LEFT JOIN customers comp ON c.customer_id = comp.id WHERE c.id = $1`, [enrollment.lead_id]);
             }
 
             const targetData = targetRes.rows[0];

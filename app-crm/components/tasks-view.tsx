@@ -7,7 +7,7 @@ import { Plus, Trash2, Check, Loader2, Edit2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useTasks, useCreateTask, useUpdateTask, useDeleteTask } from "@/hooks/queries/use-tasks"
 import { useUsers } from "@/hooks/queries/use-users"
-import { useCompanies } from "@/hooks/queries/use-companies"
+import { useCustomers } from "@/hooks/queries/use-customers"
 import { useDelayedLoading } from "@/lib/hooks/use-delayed-loading"
 import { useQueryClient } from "@tanstack/react-query"
 import { queryKeys } from "@/lib/constants/query-keys"
@@ -24,7 +24,7 @@ import { toast } from "sonner"
 export function TasksView() {
     const queryClient = useQueryClient()
     const { data: users = [] } = useUsers({ is_active: true })
-    const { data: companies = [] } = useCompanies()
+    const { data: customers = [] } = useCustomers()
     const [filterPriority, setFilterPriority] = useState<"All" | "High" | "Medium" | "Low" | "Completed">("All")
     
     const { data: tasks = [], isLoading: isLoadingTasks } = useTasks()
@@ -41,7 +41,7 @@ export function TasksView() {
         priority: "Medium",
         date: "",
         assigned_to: "", // ID
-        company_id: "", // ID
+        customer_id: "", // ID
     })
     const [editingTaskId, setEditingTaskId] = useState<string | null>(null)
 
@@ -63,7 +63,7 @@ export function TasksView() {
         if (!newTask.title) return
 
         const ownerName = users.find(u => u.id === newTask.assigned_to)?.first_name || 'Unassigned';
-        const companyName = companies.find(c => c.id === newTask.company_id)?.name || '';
+        const customerName = customers.find(c => c.id === newTask.customer_id)?.name || '';
 
         const taskData = {
             title: newTask.title,
@@ -71,9 +71,9 @@ export function TasksView() {
             priority: newTask.priority as any,
             date: newTask.date,
             assigned_to: newTask.assigned_to,
-            company_id: newTask.company_id,
+            customer_id: newTask.customer_id,
             owner: ownerName,
-            company: companyName
+            customer: customerName
         }
 
         if (editingTaskId) {
@@ -81,14 +81,14 @@ export function TasksView() {
                 onSuccess: () => {
                     setShowNewTaskModal(false)
                     setEditingTaskId(null)
-                    setNewTask({ title: "", description: "", priority: "Medium", date: "", assigned_to: "", company_id: "" })
+                    setNewTask({ title: "", description: "", priority: "Medium", date: "", assigned_to: "", customer_id: "" })
                 }
             })
         } else {
             createTaskMutation.mutate(taskData, {
                 onSuccess: () => {
                     setShowNewTaskModal(false)
-                    setNewTask({ title: "", description: "", priority: "Medium", date: "", assigned_to: "", company_id: "" })
+                    setNewTask({ title: "", description: "", priority: "Medium", date: "", assigned_to: "", customer_id: "" })
                 }
             })
         }
@@ -102,7 +102,7 @@ export function TasksView() {
       priority: task.priority,
       date: task.date ? new Date(task.date).toISOString().split('T')[0] : "",
       assigned_to: task.assigned_to || "",
-      company_id: task.company_id || "",
+      customer_id: task.customer_id || "",
     })
     setShowNewTaskModal(true)
   }
@@ -275,8 +275,8 @@ export function TasksView() {
                             )}
                             <span className="flex items-center gap-1 text-xs text-muted-foreground">📅 {task.date}</span>
                             <span className="flex items-center gap-1 text-xs text-muted-foreground">👤 {task.owner}</span>
-                            <span className="inline-block px-2 py-1 bg-primary/10 text-primary rounded text-xs font-medium border border-primary/20">
-                              {task.company}
+                             <span className="inline-block px-2 py-1 bg-primary/10 text-primary rounded text-xs font-medium border border-primary/20">
+                              {task.customer}
                             </span>
                           </div>
                         </div>
@@ -382,16 +382,16 @@ export function TasksView() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-foreground mb-2">Company</label>
+                  <label className="block text-sm font-medium text-foreground mb-2">Customer</label>
                   <select
-                    value={newTask.company_id}
-                    onChange={(e) => setNewTask({ ...newTask, company_id: e.target.value })}
+                    value={newTask.customer_id}
+                    onChange={(e) => setNewTask({ ...newTask, customer_id: e.target.value })}
                     className="w-full px-3 py-2 border border-border rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
                   >
-                    <option value="">Select Company</option>
-                    {companies.map((company) => (
-                      <option key={company.id} value={company.id}>
-                        {company.name}
+                    <option value="">Select Customer</option>
+                    {customers.map((customer) => (
+                      <option key={customer.id} value={customer.id}>
+                        {customer.name}
                       </option>
                     ))}
                   </select>
@@ -404,7 +404,7 @@ export function TasksView() {
                   onClick={() => {
                     setShowNewTaskModal(false)
                     setEditingTaskId(null)
-                    setNewTask({ title: "", description: "", priority: "Medium", date: "", assigned_to: "", company_id: "" })
+                    setNewTask({ title: "", description: "", priority: "Medium", date: "", assigned_to: "", customer_id: "" })
                   }}
                   className="px-4 py-2 border border-border rounded-lg hover:bg-muted transition-colors text-foreground"
                 >

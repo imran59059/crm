@@ -416,22 +416,22 @@ const updateLeadStatus = async (req, res, next) => {
         if (status === 'qualified' && targetSubStatuses.includes(sub_status)) {
             const lead = result.rows[0];
 
-            // 1. Resolve Company
-            let company_id = null;
+            // 1. Resolve Customer
+            let customer_id = null;
             if (lead.company_name) {
                 const compCheck = await pool.query(
-                    'SELECT id FROM companies WHERE name = $1 AND tenant_id = $2',
+                    'SELECT id FROM customers WHERE name = $1 AND tenant_id = $2',
                     [lead.company_name, tenant_id]
                 );
                 if (compCheck.rows.length > 0) {
-                    company_id = compCheck.rows[0].id;
+                    customer_id = compCheck.rows[0].id;
                 } else {
                     const compRes = await pool.query(
-                        `INSERT INTO companies (tenant_id, name, industry, website, owner_id)
+                        `INSERT INTO customers (tenant_id, name, industry, website, owner_id)
                          VALUES ($1, $2, $3, $4, $5) RETURNING id`,
                         [tenant_id, lead.company_name, lead.industry, lead.website, lead.owner_id || user_id]
                     );
-                    company_id = compRes.rows[0].id;
+                    customer_id = compRes.rows[0].id;
                 }
             }
 
@@ -446,9 +446,9 @@ const updateLeadStatus = async (req, res, next) => {
                     contact_id = contactCheck.rows[0].id;
                 } else {
                     const contactRes = await pool.query(
-                        `INSERT INTO contacts (tenant_id, first_name, last_name, email, phone, company_id, owner_id, position)
+                        `INSERT INTO contacts (tenant_id, first_name, last_name, email, phone, customer_id, owner_id, position)
                          VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
-                        [tenant_id, lead.first_name, lead.last_name, lead.email, lead.phone, company_id, lead.owner_id || user_id, lead.job_title]
+                        [tenant_id, lead.first_name, lead.last_name, lead.email, lead.phone, customer_id, lead.owner_id || user_id, lead.job_title]
                     );
                     contact_id = contactRes.rows[0].id;
                 }
@@ -505,9 +505,9 @@ const updateLeadStatus = async (req, res, next) => {
                     // Update existing deal stage & title
                     await pool.query(
                         `UPDATE deals 
-                         SET title = $1, stage_id = $2, contact_id = $3, company_id = $4, updated_at = CURRENT_TIMESTAMP
+                         SET title = $1, stage_id = $2, contact_id = $3, customer_id = $4, updated_at = CURRENT_TIMESTAMP
                          WHERE id = $5`,
-                        [dealTitle, stage_id, contact_id, company_id, existingDeal.id]
+                        [dealTitle, stage_id, contact_id, customer_id, existingDeal.id]
                     );
 
                     // If stage changed, insert history
@@ -527,15 +527,15 @@ const updateLeadStatus = async (req, res, next) => {
                         description: `Deal "${dealTitle}" updated with new stage: ${targetStageName}.`,
                         deal_id: existingDeal.id,
                         contact_id,
-                        company_id
+                        customer_id
                     });
                 } else {
                     // Create new deal
                     const newDealRes = await pool.query(
                         `INSERT INTO deals 
-                         (tenant_id, title, amount, contact_id, company_id, pipeline_id, stage_id, owner_id, status, lead_id)
+                         (tenant_id, title, amount, contact_id, customer_id, pipeline_id, stage_id, owner_id, status, lead_id)
                          VALUES ($1, $2, 0, $3, $4, $5, $6, $7, 'open', $8) RETURNING id`,
-                        [tenant_id, dealTitle, contact_id, company_id, pipeline_id, stage_id, lead.owner_id || user_id, lead.id]
+                        [tenant_id, dealTitle, contact_id, customer_id, pipeline_id, stage_id, lead.owner_id || user_id, lead.id]
                     );
                     const newDealId = newDealRes.rows[0].id;
 
@@ -547,7 +547,7 @@ const updateLeadStatus = async (req, res, next) => {
                         description: `Deal "${dealTitle}" automatically created under stage: ${targetStageName}.`,
                         deal_id: newDealId,
                         contact_id,
-                        company_id
+                        customer_id
                     });
 
                     await auditLogger({
@@ -601,24 +601,24 @@ const convertLead = async (req, res, next) => {
             throw new Error('Lead is already converted');
         }
 
-        // 2. Create/Resolve Company
-        let company_id = null;
+        // 2. Create/Resolve Customer
+        let customer_id = null;
         if (lead.company_name) {
-            // Check if company exists
+            // Check if customer exists
             const compCheck = await client.query(
-                'SELECT id FROM companies WHERE name = $1 AND tenant_id = $2',
+                'SELECT id FROM customers WHERE name = $1 AND tenant_id = $2',
                 [lead.company_name, tenant_id]
             );
 
             if (compCheck.rows.length > 0) {
-                company_id = compCheck.rows[0].id;
+                customer_id = compCheck.rows[0].id;
             } else {
                 const compRes = await client.query(
-                    `INSERT INTO companies (tenant_id, name, industry, website, owner_id)
+                    `INSERT INTO customers (tenant_id, name, industry, website, owner_id)
            VALUES ($1, $2, $3, $4, $5) RETURNING id`,
                     [tenant_id, lead.company_name, lead.industry, lead.website, lead.owner_id || user_id]
                 );
-                company_id = compRes.rows[0].id;
+                customer_id = compRes.rows[0].id;
             }
         }
 
@@ -626,11 +626,11 @@ const convertLead = async (req, res, next) => {
         const contactRes = await client.query(
             `INSERT INTO contacts (
         tenant_id, first_name, last_name, email, phone, 
-        company_id, owner_id, position
+        customer_id, owner_id, position
       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
             [
                 tenant_id, lead.first_name, lead.last_name, lead.email, lead.phone,
-                company_id, lead.owner_id || user_id, lead.job_title
+                customer_id, lead.owner_id || user_id, lead.job_title
             ]
         );
         const contact_id = contactRes.rows[0].id;
@@ -663,13 +663,13 @@ const convertLead = async (req, res, next) => {
             entity_table: 'leads',
             entity_id: lead_id,
             old_values: lead,
-            new_values: { contact_id, company_id, status: custom_status || 'converted' }
+            new_values: { contact_id, customer_id, status: custom_status || 'converted' }
         });
 
         res.json({
             success: true,
             message: 'Lead converted successfully',
-            data: { contact_id, company_id, lead_id }
+            data: { contact_id, customer_id, lead_id }
         });
     } catch (error) {
         await client.query('ROLLBACK');

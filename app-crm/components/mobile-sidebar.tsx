@@ -56,9 +56,9 @@ export function MobileSidebar({ activeView, setActiveView, isOpen, onClose }: Mo
     }
 
     // Permission checks for menu visibility (strict - requires view permission)
-    const canViewDashboard = hasAnyPermission(["view_deals", "view_contacts", "view_companies"])
+    const canViewDashboard = hasAnyPermission(["view_deals", "view_contacts", "view_customers"])
     const canViewContacts = hasPermission("view_contacts")
-    const canViewCompanies = hasPermission("view_companies")
+    const canViewCustomers = hasPermission("view_customers")
     const canViewDeals = hasPermission("view_deals")
     const canViewLeads = hasPermission("view_leads")
     const canViewTasks = hasPermission("view_tasks")
@@ -72,7 +72,7 @@ export function MobileSidebar({ activeView, setActiveView, isOpen, onClose }: Mo
 
     const isAdmin = user?.role === "Admin" || user?.role === "super_admin"
 
-    const showCrmMenu = canViewContacts || canViewCompanies || canViewDeals || canViewLeads || isAdmin
+    const showCrmMenu = canViewContacts || canViewCustomers || canViewDeals || canViewLeads || isAdmin
     const showMarketingMenu = canViewCampaigns || isAdmin
 
     const getUserInitials = () => {
@@ -158,8 +158,8 @@ export function MobileSidebar({ activeView, setActiveView, isOpen, onClose }: Mo
                                         {canViewContacts && (
                                             <MenuItemSub label="Contacts" active={activeView === "contacts"} onClick={() => handleNavClick("contacts")} />
                                         )}
-                                        {canViewCompanies && (
-                                            <MenuItemSub label="Companies" active={activeView === "companies"} onClick={() => handleNavClick("companies")} />
+                                        {canViewCustomers && (
+                                            <MenuItemSub label="Customers" active={activeView === "customers"} onClick={() => handleNavClick("customers")} />
                                         )}
                                         {canViewDeals && (
                                             <MenuItemSub label="Deals" active={activeView === "deals"} onClick={() => handleNavClick("deals")} />
@@ -274,8 +274,8 @@ export function MobileSidebar({ activeView, setActiveView, isOpen, onClose }: Mo
                                         <MenuItemSub label="Team / Agent Performance" active={activeView === "team-agent-performance"} onClick={() => handleNavClick("team-agent-performance")} />
                                         <MenuItemSub label="Audit Logs" active={activeView === "audit-logs"} onClick={() => handleNavClick("audit-logs")} />
                                         <MenuItemSub label="Revenue Tracking" active={activeView === "revenue-tracking"} onClick={() => handleNavClick("revenue-tracking")} />
-                                        <MenuItemSub label="Company Portfolio" active={activeView === "company-portfolio"} onClick={() => handleNavClick("company-portfolio")} />
-                                        <MenuItemSub label="Company Aging" active={activeView === "company-aging"} onClick={() => handleNavClick("company-aging")} />
+                                        <MenuItemSub label="Customer Portfolio" active={activeView === "customer-portfolio"} onClick={() => handleNavClick("customer-portfolio")} />
+                                        <MenuItemSub label="Customer Aging" active={activeView === "customer-aging"} onClick={() => handleNavClick("customer-aging")} />
                                         <MenuItemSub label="Deal Funnel Tracking" active={activeView === "deal-funnel-tracking"} onClick={() => handleNavClick("deal-funnel-tracking")} />
                                     </div>
                                 )}

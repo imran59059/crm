@@ -277,7 +277,7 @@ export function ContactsView() {
                   ...data,
                   phone: data.phone || undefined,
                   position: data.position || undefined,
-                  company_id: data.company_id || undefined,
+                  customer_id: data.customer_id || undefined,
                   list_ids: data.list_ids?.length ? data.list_ids : undefined,
               }
               createContactMutation.mutate(cleanData, {
@@ -415,7 +415,7 @@ export function ContactsView() {
                   ...data,
                   phone: data.phone || undefined,
                   position: data.position || undefined,
-                  company_id: data.company_id || undefined,
+                  customer_id: data.customer_id || undefined,
                   list_ids: data.list_ids?.length ? data.list_ids : undefined,
               }
               updateContactMutation.mutate({ id: contactToEdit.id, data: cleanData }, {

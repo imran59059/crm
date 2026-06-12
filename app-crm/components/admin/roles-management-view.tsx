@@ -110,7 +110,7 @@ export function RolesManagementView() {
         const normalizeResource = (resource: string): string => {
             const pluralMap: Record<string, string> = {
                 'contacts': 'contact',
-                'companies': 'company',
+                'customers': 'customer',
                 'deals': 'deal',
                 'leads': 'lead',
                 'tickets': 'ticket',
@@ -201,7 +201,7 @@ export function RolesManagementView() {
     const formatResourceName = (resource: string) => {
         const specialNames: Record<string, string> = {
             'contact': 'Contacts',
-            'company': 'Companies',
+            'customer': 'Customers',
             'deal_own': 'Deals (Own)',
             'deal_all': 'Deals (Global)',
             'lead': 'Leads',

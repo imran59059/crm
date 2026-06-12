@@ -9,7 +9,7 @@ exports.seedPermissions = async (req, res, next) => {
       { slug: 'create_lead', description: 'Create new leads' },
       { slug: 'edit_lead', description: 'Edit existing leads' },
       { slug: 'delete_lead', description: 'Delete leads' },
-      { slug: 'convert_lead', description: 'Convert leads to contacts/companies' },
+      { slug: 'convert_lead', description: 'Convert leads to contacts/customers' },
       { slug: 'import_leads', description: 'Import leads from CSV/Excel' },
       { slug: 'assign_lead', description: 'Assign leads to other users' },
 
@@ -19,11 +19,11 @@ exports.seedPermissions = async (req, res, next) => {
       { slug: 'edit_contact', description: 'Edit contact details' },
       { slug: 'delete_contact', description: 'Delete contact' },
 
-      // 3. Companies Management
-      { slug: 'view_companies', description: 'View companies list' },
-      { slug: 'create_company', description: 'Create new company' },
-      { slug: 'edit_company', description: 'Edit company details' },
-      { slug: 'delete_company', description: 'Delete company' },
+      // 3. Customers Management
+      { slug: 'view_customers', description: 'View customers list' },
+      { slug: 'create_customer', description: 'Create new customer' },
+      { slug: 'edit_customer', description: 'Edit customer details' },
+      { slug: 'delete_customer', description: 'Delete customer' },
 
       // 4. Sales & Deals (Pipeline)
       { slug: 'view_deals', description: 'View deals pipeline' },

@@ -7,7 +7,7 @@ import type { Deal } from "@/lib/api/deals"
 import { Plus, Edit2, Check, X } from "lucide-react"
 import { useAuthStore } from "@/lib/store/auth-store"
 import type { User } from "@/lib/types/users"
-import type { Company } from "@/lib/types/companies"
+import type { Customer } from "@/lib/types/customers"
 
 interface DealColumnProps {
   stageId: string
@@ -16,7 +16,7 @@ interface DealColumnProps {
   color: string
   stageValue: number
   availableUsers?: User[]
-  availableCompanies?: Company[]
+  availableCustomers?: Customer[]
   availableLeads?: any[]
   onDragStart: (deal: Deal, stage: string) => void
   onDragOver: (e: React.DragEvent) => void
@@ -57,7 +57,7 @@ export function DealColumn({
   onDeleteDeal,
   onUpdateDeal,
   availableUsers = [],
-  availableCompanies = [],
+  availableCustomers = [],
   availableLeads = []
 }: DealColumnProps) {
   const { user } = useAuthStore()
@@ -132,7 +132,7 @@ export function DealColumn({
               stageId={stageId}
               isEditable={isEditable}
               availableUsers={availableUsers}
-              availableCompanies={availableCompanies}
+              availableCustomers={availableCustomers}
               availableLeads={availableLeads}
               onDragStart={onDragStart}
               onDealClick={onDealClick}

@@ -3,36 +3,36 @@
 import { useState } from "react"
 import { X, ArrowLeft, ArrowRight, Mail, Phone, MapPin, Globe, Users, TrendingUp, Edit2, Plus, Loader2, Building2, DollarSign } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { useCompany } from "@/hooks/queries/use-companies"
+import { useCustomer } from "@/hooks/queries/use-customers"
 import { useContacts, useContactLists } from "@/hooks/queries/use-contacts"
 import { CreateContactDialog } from "./contacts/create-contact-dialog"
-import type { Company } from "@/lib/types/companies"
+import type { Customer } from "@/lib/types/customers"
 import type { Contact } from "@/lib/types/contacts"
 import { SkeletonLoader } from "@/components/shared/skeleton-loader"
 
-interface CompanyDetailsProps {
-    company: Company | null
+interface CustomerDetailsProps {
+    customer: Customer | null
     onClose: () => void
-    companies: Company[]
+    customers: Customer[]
     currentIndex: number
     onNavigate: (index: number) => void
     isEmbedded?: boolean
 }
 
-export function CompanyDetails({ 
-    company: initialCompany, 
+export function CustomerDetails({ 
+    customer: initialCustomer, 
     onClose, 
-    companies, 
+    customers, 
     currentIndex, 
     onNavigate,
     isEmbedded = false 
-}: CompanyDetailsProps) {
-    const { data: fetchedCompany } = useCompany(initialCompany?.id || "")
-    const company = fetchedCompany || initialCompany
+}: CustomerDetailsProps) {
+    const { data: fetchedCustomer } = useCustomer(initialCustomer?.id || "")
+    const customer = fetchedCustomer || initialCustomer
     
-    // Fetch contacts for this company
+    // Fetch contacts for this customer
     const { data: contactsResponse, isLoading: isLoadingContacts } = useContacts({ 
-        company_id: company?.id 
+        customer_id: customer?.id 
     })
     const contacts = contactsResponse || []
 
@@ -42,7 +42,7 @@ export function CompanyDetails({
     const [activeTab, setActiveTab] = useState("overview")
     const [isCreateContactOpen, setIsCreateContactOpen] = useState(false)
 
-    if (!company) return null
+    if (!customer) return null
 
   const handlePrevious = () => {
     if (currentIndex > 0) {
@@ -51,12 +51,12 @@ export function CompanyDetails({
   }
 
   const handleNext = () => {
-    if (currentIndex < companies.length - 1) {
+    if (currentIndex < customers.length - 1) {
       onNavigate(currentIndex + 1)
     }
   }
 
-  console.log({company})
+  console.log({customer})
 
   const content = (
     <div className="flex flex-col h-full bg-background">
@@ -68,8 +68,8 @@ export function CompanyDetails({
                         <ArrowLeft size={20} />
                     </button>
                     <div className="flex-1">
-                        <h2 className="text-lg font-semibold text-foreground">{company.name}</h2>
-                        <p className="text-xs text-muted-foreground">{company.industry}</p>
+                        <h2 className="text-lg font-semibold text-foreground">{customer.name}</h2>
+                        <p className="text-xs text-muted-foreground">{customer.industry}</p>
                     </div>
                 </div>
                 <div className="flex items-center gap-2">
@@ -82,7 +82,7 @@ export function CompanyDetails({
                     </button>
                     <button
                         onClick={handleNext}
-                        disabled={currentIndex === companies.length - 1}
+                        disabled={currentIndex === customers.length - 1}
                         className="p-1 hover:bg-muted rounded disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                     >
                         <ArrowRight size={18} />
@@ -121,51 +121,51 @@ export function CompanyDetails({
         <div className="flex-1 overflow-auto bg-slate-50/50 dark:bg-slate-900/50">
           {activeTab === "overview" && (
             <div className="p-6 space-y-6">
-              {/* Company Information */}
+              {/* Customer Information */}
               <div className="bg-background border border-border rounded-2xl p-6 shadow-sm">
                 <div className="flex items-center justify-between mb-6">
                   <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">Information</h3>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                   <div className="space-y-1">
-                    <p className="text-[10px] font-bold text-muted-foreground uppercase opacity-60">Company Name</p>
-                    <p className="text-sm font-semibold text-foreground">{company.name}</p>
+                    <p className="text-[10px] font-bold text-muted-foreground uppercase opacity-60">Customer Name</p>
+                    <p className="text-sm font-semibold text-foreground">{customer.name}</p>
                   </div>
                   <div className="space-y-1">
                     <p className="text-[10px] font-bold text-muted-foreground uppercase opacity-60">Industry</p>
-                    <p className="text-sm font-semibold text-foreground">{company.industry || "—"}</p>
+                    <p className="text-sm font-semibold text-foreground">{customer.industry || "—"}</p>
                   </div>
                   <div className="space-y-1">
                     <p className="text-[10px] font-bold text-muted-foreground uppercase opacity-60">Website</p>
                     <a
-                      href={company.website?.startsWith('http') ? company.website : `https://${company.website}`}
+                      href={customer.website?.startsWith('http') ? customer.website : `https://${customer.website}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-sm font-semibold text-blue-600 hover:underline flex items-center gap-2"
                     >
                       <Globe size={14} className="text-blue-500" />
-                      {company.website || "—"}
+                      {customer.website || "—"}
                     </a>
                   </div>
                   <div className="space-y-1">
                     <p className="text-[10px] font-bold text-muted-foreground uppercase opacity-60">Revenue</p>
                     <p className="text-sm font-semibold text-foreground flex items-center gap-2">
                       <DollarSign size={14} className="text-emerald-500" />
-                      {company.revenue || "—"}
+                      {customer.revenue || "—"}
                     </p>
                   </div>
                   <div className="space-y-1">
                     <p className="text-[10px] font-bold text-muted-foreground uppercase opacity-60">Employees</p>
                     <p className="text-sm font-semibold text-foreground flex items-center gap-2">
                       <Users size={14} className="text-indigo-500" />
-                      {company.employees || "—"}
+                      {customer.employees || "—"}
                     </p>
                   </div>
                   <div className="space-y-1">
                     <p className="text-[10px] font-bold text-muted-foreground uppercase opacity-60">Location</p>
                     <p className="text-sm font-semibold text-foreground flex items-center gap-2">
                       <MapPin size={14} className="text-rose-500" />
-                      {[company.city, company.country].filter(Boolean).join(", ") || "—"}
+                      {[customer.city, customer.country].filter(Boolean).join(", ") || "—"}
                     </p>
                   </div>
                 </div>
@@ -235,7 +235,7 @@ export function CompanyDetails({
               ) : (
                 <div className="text-center py-12 bg-muted/20 rounded-2xl border border-dashed border-border">
                   <Users className="h-10 w-10 text-muted-foreground/20 mx-auto mb-3" />
-                  <p className="text-sm font-semibold text-muted-foreground">No contacts associated with this company</p>
+                  <p className="text-sm font-semibold text-muted-foreground">No contacts associated with this customer</p>
                   <button 
                     onClick={() => setIsCreateContactOpen(true)}
                     className="mt-3 text-xs font-bold text-blue-600 hover:underline"
@@ -261,8 +261,8 @@ export function CompanyDetails({
           onClose={() => setIsCreateContactOpen(false)}
           availableLists={contactLists}
           selectedListId={undefined}
-          currentCompanyId={company.id} 
-          currentCompanyName={company.name} 
+          currentCustomerId={customer.id} 
+          currentCustomerName={customer.name} 
         />
     </div>
   )
@@ -279,4 +279,3 @@ export function CompanyDetails({
     </div>
   )
 }
-

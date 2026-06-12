@@ -4,7 +4,7 @@ import type { Deal } from "@/lib/api/deals"
 import { cn } from "@/lib/utils"
 import { GripVertical, ChevronRight, Lock, UserPlus, MoreVertical, Pencil, Trash2 } from "lucide-react"
 import type { User } from "@/lib/types/users"
-import type { Company } from "@/lib/types/companies"
+import type { Customer } from "@/lib/types/customers"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import {
   DropdownMenu,
@@ -34,7 +34,7 @@ interface DealCardProps {
   stageId: string
   isEditable: boolean
   availableUsers?: User[]
-  availableCompanies?: Company[]
+  availableCustomers?: Customer[]
   availableLeads?: any[]
   onDragStart: (deal: Deal, stage: string) => void
   onDealClick: (deal: Deal) => void
@@ -49,7 +49,7 @@ export function DealCard({
   stageId,
   isEditable,
   availableUsers = [],
-  availableCompanies = [],
+  availableCustomers = [],
   availableLeads = [],
   onDragStart,
   onDealClick,
@@ -270,7 +270,7 @@ export function DealCard({
           <h4 className="font-medium text-foreground text-sm group-hover:text-primary transition-colors line-clamp-2 cursor-pointer">
             {deal.title}
           </h4>
-          <p className="text-xs text-muted-foreground mt-1">{deal.company}</p>
+          <p className="text-xs text-muted-foreground mt-1">{deal.customer}</p>
         </div>
 
         <div className="flex items-center gap-1">

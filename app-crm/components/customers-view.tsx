@@ -1,15 +1,15 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState } from "react"
 import { Search, Plus, Users, MapPin, MoreVertical, Loader2, Building2, Globe, TrendingUp, UserCheck, X } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { CompanyDetails } from "@/components/company-details"
-import { CreateCompanyForm } from "./companies/create-company-form"
-import { EditCompanyForm } from "./companies/edit-company-form"
-import { useCompanies, useDeleteCompany, useCreateCompany, useUpdateCompany } from "@/hooks/queries/use-companies"
+import { CustomerDetails } from "@/components/customer-details"
+import { CreateCustomerForm } from "./customers/create-customer-form"
+import { EditCustomerForm } from "./customers/edit-customer-form"
+import { useCustomers, useDeleteCustomer, useCreateCustomer, useUpdateCustomer } from "@/hooks/queries/use-customers"
 import { useDrawerStore } from "@/hooks/use-drawer-store"
-import { CreateCompanyFormData } from "@/lib/validations/companies"
-import type { Company } from "@/lib/types/companies"
+import { CreateCustomerFormData } from "@/lib/validations/customers"
+import type { Customer } from "@/lib/types/customers"
 import { Button } from "@/components/ui/button"
 import {
     DropdownMenu,
@@ -33,26 +33,26 @@ import { useLoadingStore } from "@/lib/store/use-loading-store"
 import { SkeletonLoader } from "@/components/shared/skeleton-loader"
 import { useDelayedLoading } from "@/lib/hooks/use-delayed-loading"
 
-export function CompaniesView() {
-    const { data: companies = [], isLoading: isLoadingCompanies } = useCompanies()
+export function CustomersView() {
+    const { data: customers = [], isLoading: isLoadingCustomers } = useCustomers()
     const { openDrawer, closeDrawer } = useDrawerStore()
-    const deleteCompanyMutation = useDeleteCompany()
-    const createCompanyMutation = useCreateCompany()
-    const updateCompanyMutation = useUpdateCompany()
+    const deleteCustomerMutation = useDeleteCustomer()
+    const createCustomerMutation = useCreateCustomer()
+    const updateCustomerMutation = useUpdateCustomer()
 
     const { startLoading, stopLoading } = useLoadingStore()
-    const showSkeleton = useDelayedLoading(isLoadingCompanies)
+    const showSkeleton = useDelayedLoading(isLoadingCustomers)
     const [searchTerm, setSearchTerm] = useState("")
     const [filterStatus, setFilterStatus] = useState<"all" | "prospect" | "customer" | "partner">("all")
-    const [companyToDelete, setCompanyToDelete] = useState<Company | null>(null)
+    const [customerToDelete, setCustomerToDelete] = useState<Customer | null>(null)
     const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
 
-    const filteredCompanies = companies.filter((company) => {
+    const filteredCustomers = customers.filter((customer) => {
         const matchesSearch =
-            company.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            company.industry?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            company.city?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            company.country?.toLowerCase().includes(searchTerm.toLowerCase())
+            customer.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            customer.industry?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            customer.city?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            customer.country?.toLowerCase().includes(searchTerm.toLowerCase())
 
         // Note: Backend doesn't have status field, so we'll show all for now
         const matchesStatus = filterStatus === "all"
@@ -60,30 +60,30 @@ export function CompaniesView() {
         return matchesSearch && matchesStatus
     })
 
-    const handleShowDetails = (company: Company, index: number) => {
+    const handleShowDetails = (customer: Customer, index: number) => {
         openDrawer({
-            title: "Company Details",
-            description: "View and manage company information",
+            title: "Customer Details",
+            description: "View and manage customer information",
             size: 'xl',
             content: (
-                <CompanyDetails
-                    company={company}
+                <CustomerDetails
+                    customer={customer}
                     onClose={closeDrawer}
-                    companies={filteredCompanies}
+                    customers={filteredCustomers}
                     currentIndex={index}
                     isEmbedded={true}
                     onNavigate={(newIndex) => {
-                        handleShowDetails(filteredCompanies[newIndex], newIndex)
+                        handleShowDetails(filteredCustomers[newIndex], newIndex)
                     }}
                 />
             )
         })
     }
 
-    const handleAddCompany = () => {
+    const handleAddCustomer = () => {
         openDrawer({
-            title: "Add New Company",
-            description: "Create a new company profile",
+            title: "Add New Customer",
+            description: "Create a new customer profile",
             size: 'xl',
             footer: (
                 <div className="flex items-center gap-3 w-full">
@@ -95,12 +95,12 @@ export function CompaniesView() {
                         Discard
                     </Button>
                     <Button
-                        form="create-company-form"
+                        form="create-customer-form"
                         type="submit"
-                        disabled={createCompanyMutation.isPending}
+                        disabled={createCustomerMutation.isPending}
                         className="flex-1 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold py-6 shadow-lg shadow-primary/20"
                     >
-                        {createCompanyMutation.isPending ? (
+                        {createCustomerMutation.isPending ? (
                             <>
                                 <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                                 Creating...
@@ -108,17 +108,17 @@ export function CompaniesView() {
                         ) : (
                             <>
                                 <Plus className="h-4 w-4 mr-2" />
-                                Create Company
+                                Create Customer
                             </>
                         )}
                     </Button>
                 </div>
             ),
             content: (
-                <CreateCompanyForm
-                    isPending={createCompanyMutation.isPending}
+                <CreateCustomerForm
+                    isPending={createCustomerMutation.isPending}
                     onCancel={closeDrawer}
-                    onSubmit={(data: CreateCompanyFormData) => {
+                    onSubmit={(data: CreateCustomerFormData) => {
                         const cleanData = {
                             ...data,
                             industry: data.industry || undefined,
@@ -129,7 +129,7 @@ export function CompaniesView() {
                             employees: (data.employees !== undefined && !isNaN(data.employees)) ? data.employees : undefined,
                             revenue: (data.revenue !== undefined && !isNaN(data.revenue)) ? data.revenue : undefined,
                         }
-                        createCompanyMutation.mutate(cleanData as any, {
+                        createCustomerMutation.mutate(cleanData as any, {
                             onSuccess: () => {
                                 closeDrawer()
                             }
@@ -140,11 +140,11 @@ export function CompaniesView() {
         })
     }
 
-    const handleEditCompanyAction = (e: React.MouseEvent, company: Company) => {
+    const handleEditCustomerAction = (e: React.MouseEvent, customer: Customer) => {
         e.stopPropagation()
         openDrawer({
-            title: "Edit Company",
-            description: `Update profile for ${company.name}`,
+            title: "Edit Customer",
+            description: `Update profile for ${customer.name}`,
             size: 'xl',
             footer: (
                 <div className="flex items-center gap-3 w-full">
@@ -156,12 +156,12 @@ export function CompaniesView() {
                         Cancel
                     </Button>
                     <Button
-                        form="edit-company-form"
+                        form="edit-customer-form"
                         type="submit"
-                        disabled={updateCompanyMutation.isPending}
+                        disabled={updateCustomerMutation.isPending}
                         className="flex-1 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold py-6 shadow-lg shadow-primary/20"
                     >
-                        {updateCompanyMutation.isPending ? (
+                        {updateCustomerMutation.isPending ? (
                             <>
                                 <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                                 Updating...
@@ -169,18 +169,18 @@ export function CompaniesView() {
                         ) : (
                             <>
                                 <UserCheck className="h-4 w-4 mr-2" />
-                                Update Company
+                                Update Customer
                             </>
                         )}
                     </Button>
                 </div>
             ),
             content: (
-                <EditCompanyForm
-                    company={company}
-                    isPending={updateCompanyMutation.isPending}
+                <EditCustomerForm
+                    customer={customer}
+                    isPending={updateCustomerMutation.isPending}
                     onCancel={closeDrawer}
-                    onSubmit={(data: CreateCompanyFormData) => {
+                    onSubmit={(data: CreateCustomerFormData) => {
                         const cleanData = {
                             ...data,
                             industry: data.industry || undefined,
@@ -191,7 +191,7 @@ export function CompaniesView() {
                             employees: (data.employees !== undefined && !isNaN(data.employees)) ? data.employees : undefined,
                             revenue: (data.revenue !== undefined && !isNaN(data.revenue)) ? data.revenue : undefined,
                         }
-                        updateCompanyMutation.mutate({ id: company.id, data: cleanData }, {
+                        updateCustomerMutation.mutate({ id: customer.id, data: cleanData }, {
                             onSuccess: () => {
                                 closeDrawer()
                             }
@@ -202,19 +202,19 @@ export function CompaniesView() {
         })
     }
 
-    const handleDeleteCompanyAction = (e: React.MouseEvent, company: Company) => {
+    const handleDeleteCustomerAction = (e: React.MouseEvent, customer: Customer) => {
         e.stopPropagation()
-        setCompanyToDelete(company)
+        setCustomerToDelete(customer)
         setIsDeleteDialogOpen(true)
     }
 
-    const confirmDeleteCompany = async () => {
-        if (!companyToDelete) return
+    const confirmDeleteCustomer = async () => {
+        if (!customerToDelete) return
 
-        deleteCompanyMutation.mutate(companyToDelete.id, {
+        deleteCustomerMutation.mutate(customerToDelete.id, {
             onSettled: () => {
                 setIsDeleteDialogOpen(false)
-                setCompanyToDelete(null)
+                setCustomerToDelete(null)
             }
         })
     }
@@ -232,7 +232,7 @@ export function CompaniesView() {
         }
     }
 
-    const getCompanyInitials = (name: string) => {
+    const getCustomerInitials = (name: string) => {
         const words = name.split(" ")
         if (words.length >= 2) {
             return `${words[0][0]}${words[1][0]}`.toUpperCase()
@@ -257,15 +257,15 @@ export function CompaniesView() {
             <div className="border-b border-border p-6">
                 <div className="flex items-center justify-between mb-4">
                     <div>
-                        <h1 className="text-2xl font-bold text-foreground">Companies</h1>
-                        <p className="text-sm text-muted-foreground mt-1">{companies.length} companies</p>
+                        <h1 className="text-2xl font-bold text-foreground">Customers</h1>
+                        <p className="text-sm text-muted-foreground mt-1">{customers.length} customers</p>
                     </div>
                     <button
-                        onClick={handleAddCompany}
+                        onClick={handleAddCustomer}
                         className="bg-primary text-primary-foreground px-5 py-2.5 rounded-xl hover:bg-primary/90 transition-all flex items-center gap-2 font-semibold shadow-lg shadow-primary/20 active:scale-95"
                     >
                         <Plus size={20} />
-                        Add Company
+                        Add Customer
                     </button>
                 </div>
 
@@ -275,7 +275,7 @@ export function CompaniesView() {
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
                         <input
                             type="text"
-                            placeholder="Search by company name, industry, or location..."
+                            placeholder="Search by customer name, industry, or location..."
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                             className="w-full pl-10 pr-4 py-2 border border-border rounded-lg bg-background text-foreground placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
@@ -296,16 +296,16 @@ export function CompaniesView() {
                 </div>
             </div>
 
-            {/* Companies Table */}
+            {/* Customers Table */}
             <div className="flex-1 overflow-auto">
                 {showSkeleton ? (
                     <SkeletonLoader type="table" count={10} className="p-6" />
-                ) : isLoadingCompanies ? null : (
+                ) : isLoadingCustomers ? null : (
                     <table className="w-full">
                         <thead className="bg-muted border-b border-border sticky top-0">
                             <tr>
                                 <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                                    Company Name
+                                    Customer Name
                                 </th>
                                 <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide">
                                     Industry
@@ -328,42 +328,42 @@ export function CompaniesView() {
                             </tr>
                         </thead>
                         <tbody>
-                            {filteredCompanies.map((company, index) => (
+                            {filteredCustomers.map((customer, index) => (
                                 <tr
-                                    key={company.id}
-                                    onClick={() => handleShowDetails(company, index)}
+                                    key={customer.id}
+                                    onClick={() => handleShowDetails(customer, index)}
                                     className="border-b border-border hover:bg-muted/50 transition-colors cursor-pointer"
                                 >
                                     <td className="px-6 py-4">
                                         <div className="flex items-center gap-3">
                                             <div className="w-8 h-8 bg-gradient-to-br from-primary/80 to-primary rounded-full flex items-center justify-center text-primary-foreground text-xs font-semibold">
-                                                {getCompanyInitials(company.name)}
+                                                {getCustomerInitials(customer.name)}
                                             </div>
                                             <div>
-                                                <p className="font-medium text-foreground">{company.name}</p>
-                                                <p className="text-xs text-muted-foreground">{company.website || "—"}</p>
+                                                <p className="font-medium text-foreground">{customer.name}</p>
+                                                <p className="text-xs text-muted-foreground">{customer.website || "—"}</p>
                                             </div>
                                         </div>
                                     </td>
-                                    <td className="px-6 py-4 text-sm text-foreground">{company.industry || "—"}</td>
+                                    <td className="px-6 py-4 text-sm text-foreground">{customer.industry || "—"}</td>
                                     <td className="px-6 py-4">
                                         <div className="flex items-center gap-2 text-sm text-foreground">
                                             <Users size={16} className="text-muted-foreground" />
-                                            {company.employees?.toLocaleString() || "—"}
+                                            {customer.employees?.toLocaleString() || "—"}
                                         </div>
                                     </td>
                                     <td className="px-6 py-4">
                                         <div className="flex items-center gap-2 text-sm text-muted-foreground">
                                             <MapPin size={16} />
-                                            {[company.city, company.country].filter(Boolean).join(", ") || "—"}
+                                            {[customer.city, customer.country].filter(Boolean).join(", ") || "—"}
                                         </div>
                                     </td>
                                     <td className="px-6 py-4">
                                         <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary/10 text-primary">
-                                            {company.contact_count || 0} contacts
+                                            {customer.contact_count || 0} contacts
                                         </span>
                                     </td>
-                                    <td className="px-6 py-4 font-medium text-foreground">{formatRevenue(company.revenue)}</td>
+                                    <td className="px-6 py-4 font-medium text-foreground">{formatRevenue(customer.revenue)}</td>
                                     <td className="px-6 py-4 text-right" onClick={(e) => e.stopPropagation()}>
                                         <DropdownMenu>
                                             <DropdownMenuTrigger asChild>
@@ -373,7 +373,7 @@ export function CompaniesView() {
                                             </DropdownMenuTrigger>
                                             <DropdownMenuContent align="end" className="rounded-xl border-border shadow-xl w-48">
                                                 <DropdownMenuItem
-                                                    onClick={(e) => handleEditCompanyAction(e as any, company)}
+                                                    onClick={(e) => handleEditCustomerAction(e as any, customer)}
                                                     className="flex items-center gap-2 py-3 cursor-pointer"
                                                 >
                                                     <Edit2 size={16} className="text-primary" />
@@ -381,11 +381,11 @@ export function CompaniesView() {
                                                 </DropdownMenuItem>
                                                 <DropdownMenuSeparator />
                                                 <DropdownMenuItem
-                                                    onClick={(e) => handleDeleteCompanyAction(e as any, company)}
+                                                    onClick={(e) => handleDeleteCustomerAction(e as any, customer)}
                                                     className="flex items-center gap-2 py-3 cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/10"
                                                 >
                                                     <Trash2 size={16} />
-                                                    <span className="font-medium">Delete Company</span>
+                                                    <span className="font-medium">Delete Customer</span>
                                                 </DropdownMenuItem>
                                             </DropdownMenuContent>
                                         </DropdownMenu>
@@ -396,9 +396,9 @@ export function CompaniesView() {
                     </table>
                 )}
 
-                {(!isLoadingCompanies && !showSkeleton && filteredCompanies.length === 0) && (
+                {(!isLoadingCustomers && !showSkeleton && filteredCustomers.length === 0) && (
                     <div className="flex items-center justify-center h-64 text-muted-foreground">
-                        <p>No companies found. Try adjusting your search or filters.</p>
+                        <p>No customers found. Try adjusting your search or filters.</p>
                     </div>
                 )}
             </div>
@@ -410,10 +410,10 @@ export function CompaniesView() {
                             <div className="p-2 rounded-full bg-destructive/10 text-destructive">
                                 <Trash2 size={20} />
                             </div>
-                            Delete Company?
+                            Delete Customer?
                         </AlertDialogTitle>
                         <AlertDialogDescription className="text-muted-foreground text-sm py-2">
-                            Are you sure you want to delete <span className="font-semibold text-foreground">"{companyToDelete?.name}"</span>?
+                            Are you sure you want to delete <span className="font-semibold text-foreground">"{customerToDelete?.name}"</span>?
                             <br />
                             This action cannot be undone if there are no contacts attached.
                         </AlertDialogDescription>
@@ -423,7 +423,7 @@ export function CompaniesView() {
                             Cancel
                         </AlertDialogCancel>
                         <AlertDialogAction
-                            onClick={confirmDeleteCompany}
+                            onClick={confirmDeleteCustomer}
                             className="rounded-xl bg-destructive hover:bg-destructive/90 text-destructive-foreground font-semibold transition-all hover:scale-[1.02] active:scale-[0.98] shadow-lg shadow-destructive/20 border-none"
                         >
                             Confirm Delete

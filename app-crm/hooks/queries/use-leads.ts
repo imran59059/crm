@@ -78,7 +78,7 @@ export function useUpdateLeadStatus() {
         queryClient.invalidateQueries({ queryKey: queryKeys.leadLists.all })
         queryClient.invalidateQueries({ queryKey: queryKeys.deals.all })
         queryClient.invalidateQueries({ queryKey: queryKeys.contacts.all })
-        queryClient.invalidateQueries({ queryKey: queryKeys.companies.all })
+        queryClient.invalidateQueries({ queryKey: queryKeys.customers.all })
         toast.success("Lead status updated successfully")
       } else {
         toast.error(response.message || "Failed to update status")
@@ -100,10 +100,10 @@ export function useConvertLead() {
       if (response.success) {
         queryClient.invalidateQueries({ queryKey: queryKeys.leads.all })
         queryClient.invalidateQueries({ queryKey: queryKeys.leadLists.all })
-        // Also invalidate contacts/deals/companies as they are created during conversion
+        // Also invalidate contacts/deals/customers as they are created during conversion
         queryClient.invalidateQueries({ queryKey: ['contacts'] })
         queryClient.invalidateQueries({ queryKey: ['deals'] })
-        queryClient.invalidateQueries({ queryKey: ['companies'] })
+        queryClient.invalidateQueries({ queryKey: ['customers'] })
         toast.success("Lead converted successfully")
       } else {
         toast.error(response.message || "Failed to convert lead")

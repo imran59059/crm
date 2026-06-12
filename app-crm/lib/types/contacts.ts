@@ -1,4 +1,3 @@
-// Contact Types
 export interface Contact {
     id: string
     first_name: string
@@ -7,8 +6,8 @@ export interface Contact {
     phone?: string
     position?: string
     is_vip: boolean
-    company_id?: string
-    company_name?: string
+    customer_id?: string
+    customer_name?: string
     owner_name?: string
     list_ids?: string[]
     created_at: string
@@ -31,7 +30,7 @@ export interface CreateContactInput {
     email: string
     phone?: string
     position?: string
-    company_id?: string
+    customer_id?: string
     is_vip?: boolean
     list_ids?: string[]
 }
@@ -42,7 +41,7 @@ export interface UpdateContactInput {
     email?: string
     phone?: string
     position?: string
-    company_id?: string
+    customer_id?: string
     is_vip?: boolean
     list_ids?: string[]
 }

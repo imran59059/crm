@@ -7,9 +7,9 @@ import { toast } from "sonner"
 import { Loader2 } from "lucide-react"
 import { createContactSchema, type CreateContactFormData } from "@/lib/validations/contacts"
 import { useUpdateContact } from "@/hooks/queries/use-contacts"
-import { useCompanies } from "@/hooks/queries/use-companies"
+import { useCustomers } from "@/hooks/queries/use-customers"
 import type { Contact, ContactList } from "@/lib/types/contacts"
-import type { Company } from "@/lib/types/companies"
+import type { Customer } from "@/lib/types/customers"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -43,7 +43,7 @@ export function EditContactDialog({
     contact,
     availableLists
 }: Omit<EditContactDialogProps, 'onSuccess'>) {
-    const { data: companies = [], isLoading: isLoadingCompanies } = useCompanies()
+    const { data: customers = [], isLoading: isLoadingCustomers } = useCustomers()
     const updateContactMutation = useUpdateContact()
 
     const {
@@ -64,7 +64,7 @@ export function EditContactDialog({
             position: '',
             is_vip: false,
             list_ids: [],
-            company_id: '',
+            customer_id: '',
         },
     })
 
@@ -82,7 +82,7 @@ export function EditContactDialog({
                 position: contact.position || '',
                 is_vip: contact.is_vip || false,
                 list_ids: contact.list_ids || [],
-                company_id: contact.company_id || '',
+                customer_id: contact.customer_id || '',
             })
         }
     }, [open, contact, reset])
@@ -95,7 +95,7 @@ export function EditContactDialog({
             ...data,
             phone: data.phone || undefined,
             position: data.position || undefined,
-            company_id: data.company_id || undefined,
+            customer_id: data.customer_id || undefined,
             list_ids: data.list_ids?.length ? data.list_ids : undefined,
         }
 
@@ -208,26 +208,26 @@ export function EditContactDialog({
                             />
                         </div>
 
-                        {/* Company Select */}
+                        {/* Customer Select */}
                         <div className="space-y-2">
-                            <Label htmlFor="edit_company_id">Company</Label>
+                            <Label htmlFor="edit_customer_id">Customer</Label>
                             <Controller
-                                name="company_id"
+                                name="customer_id"
                                 control={control}
                                 render={({ field }) => (
                                     <Select
                                         value={field.value || "none"}
                                         onValueChange={(value) => field.onChange(value === "none" ? "" : value)}
-                                        disabled={updateContactMutation.isPending || isLoadingCompanies}
+                                        disabled={updateContactMutation.isPending || isLoadingCustomers}
                                     >
-                                        <SelectTrigger id="edit_company_id" className="rounded-xl border-slate-200">
-                                            <SelectValue placeholder={isLoadingCompanies ? "Loading..." : "Select company"} />
+                                        <SelectTrigger id="edit_customer_id" className="rounded-xl border-slate-200">
+                                            <SelectValue placeholder={isLoadingCustomers ? "Loading..." : "Select customer"} />
                                         </SelectTrigger>
                                         <SelectContent className="rounded-xl border-border/50">
                                             <SelectItem value="none">None</SelectItem>
-                                            {companies.map((company) => (
-                                                <SelectItem key={company.id} value={company.id}>
-                                                    {company.name}
+                                            {customers.map((customer) => (
+                                                <SelectItem key={customer.id} value={customer.id}>
+                                                    {customer.name}
                                                 </SelectItem>
                                             ))}
                                         </SelectContent>

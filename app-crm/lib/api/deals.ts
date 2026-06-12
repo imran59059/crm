@@ -4,8 +4,8 @@ import { apiClient } from './client';
 export interface Deal {
     id: string;
     title: string;
-    company: string;
-    company_id?: string;
+    customer: string;
+    customer_id?: string;
     lead_id?: string;
     amount: number;
     currency?: string;
@@ -59,7 +59,7 @@ export const dealsApi = {
         title: string;
         amount?: number;
         contact_id?: string;
-        company_id?: string;
+        customer_id?: string;
         lead_id?: string;
         pipeline_id: string;
         stage_id: string;
@@ -76,7 +76,7 @@ export const dealsApi = {
         priority?: 'low' | 'medium' | 'high';
         expected_close_date?: string;
         contact_id?: string;
-        company_id?: string;
+        customer_id?: string;
         lead_id?: string;
         owner_id?: string;
     }) => {

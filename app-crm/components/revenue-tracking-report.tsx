@@ -20,7 +20,7 @@ import {
 } from "lucide-react"
 import { reportsApi } from "@/lib/api/reports"
 import { usersApi } from "@/lib/api/users"
-import { companiesApi } from "@/lib/api/companies"
+import { customersApi } from "@/lib/api/customers"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 import {
@@ -36,7 +36,7 @@ export function RevenueTrackingReport() {
   const [dateRange, setDateRange] = useState("This Quarter")
   const [selectedIndustries, setSelectedIndustries] = useState<string[]>(["All Industries"])
   const [selectedOwners, setSelectedOwners] = useState<string[]>(["All Owners"])
-  const [companySearch, setCompanySearch] = useState("")
+  const [customerSearch, setCustomerSearch] = useState("")
   const [tableExpanded, setTableExpanded] = useState(false)
   const [customStartDate, setCustomStartDate] = useState("")
   const [customEndDate, setCustomEndDate] = useState("")
@@ -46,10 +46,10 @@ export function RevenueTrackingReport() {
   const [availableOwners, setAvailableOwners] = useState<any[]>([])
   const [availableIndustries, setAvailableIndustries] = useState<string[]>(["All Industries"])
   const [reportData, setReportData] = useState<any>({
-    companyRevenue: [],
+    customerRevenue: [],
     revenueTrend: [],
     totalRevenue: 0,
-    totalCompanies: 0
+    totalCustomers: 0
   })
 
   // Predefined lists
@@ -74,7 +74,7 @@ export function RevenueTrackingReport() {
       try {
         const [usersRes, industriesRes] = await Promise.all([
           usersApi.getAll(),
-          companiesApi.getIndustries()
+          customersApi.getIndustries()
         ])
         setAvailableOwners(usersRes.data)
         if (industriesRes.success) {
@@ -113,20 +113,20 @@ export function RevenueTrackingReport() {
     }
   }, [dateRange, selectedOwners, selectedIndustries, customStartDate, customEndDate])
 
-  const { companyRevenue: companyRevenueData, revenueTrend: revenueTrendData, totalRevenue, totalCompanies } = reportData
+  const { customerRevenue: customerRevenueData, revenueTrend: revenueTrendData, totalRevenue, totalCustomers: totalCustomers } = reportData
 
   // Filtered company data based on search
-  const filteredCompanyData = companyRevenueData.filter((c: any) =>
-    c.company.toLowerCase().includes(companySearch.toLowerCase())
+  const filteredCustomerData = customerRevenueData.filter((c: any) =>
+    c.customer.toLowerCase().includes(customerSearch.toLowerCase())
   )
 
   // Derived calculations
-  const avgRevenuePerCompany = totalCompanies > 0 ? totalRevenue / totalCompanies : 0
-  const topAccountRevenue = companyRevenueData.length > 0 ? companyRevenueData[0].revenue : 0
+  const avgRevenuePerCustomer = totalCustomers > 0 ? totalRevenue / totalCustomers : 0
+  const topAccountRevenue = customerRevenueData.length > 0 ? customerRevenueData[0].revenue : 0
   const topAccountContribution = totalRevenue > 0 ? (topAccountRevenue / totalRevenue) * 100 : 0
 
   // Top 5 accounts
-  const topAccounts = companyRevenueData.slice(0, 5)
+  const topAccounts = customerRevenueData.slice(0, 5)
   const top5Revenue = topAccounts.reduce((sum: number, c: any) => sum + c.revenue, 0)
   const top5Contribution = totalRevenue > 0 ? (top5Revenue / totalRevenue) * 100 : 0
 
@@ -154,7 +154,7 @@ export function RevenueTrackingReport() {
   const activeFilterCount = (selectedIndustries.includes("All Industries") ? 0 : selectedIndustries.length) +
     (selectedOwners.includes("All Owners") ? 0 : selectedOwners.length)
 
-  const maxCompanyRevenue = companyRevenueData.length > 0 ? Math.max(...companyRevenueData.map((c: any) => c.revenue)) : 0
+  const maxCustomerRevenue = customerRevenueData.length > 0 ? Math.max(...customerRevenueData.map((c: any) => c.revenue)) : 0
   const maxTrendRevenue = revenueTrendData.length > 0 ? Math.max(...revenueTrendData.map((d: any) => d.revenue)) : 0
   const minTrendRevenue = revenueTrendData.length > 0 ? Math.min(...revenueTrendData.map((d: any) => d.revenue)) : 0
   const trendRange = maxTrendRevenue - minTrendRevenue || 1
@@ -312,14 +312,14 @@ export function RevenueTrackingReport() {
               </DropdownMenuContent>
             </DropdownMenu>
 
-            {/* Company Search */}
+            {/* Customer Search */}
             <div className="relative">
               <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <input
                 type="text"
-                placeholder="Search company..."
-                value={companySearch}
-                onChange={(e) => setCompanySearch(e.target.value)}
+                placeholder="Search customer..."
+                value={customerSearch}
+                onChange={(e) => setCustomerSearch(e.target.value)}
                 className="pl-9 pr-3 py-2 text-sm border border-border bg-card text-foreground rounded-lg w-48 focus:outline-none focus:ring-2 focus:ring-primary"
               />
             </div>
@@ -327,12 +327,12 @@ export function RevenueTrackingReport() {
             {/* Clear Filters */}
             {(!selectedIndustries.includes("All Industries") ||
               !selectedOwners.includes("All Owners") ||
-              companySearch) && (
+              customerSearch) && (
                  <button
                   onClick={() => {
                     setSelectedIndustries(["All Industries"])
                     setSelectedOwners(["All Owners"])
-                    setCompanySearch("")
+                    setCustomerSearch("")
                   }}
                   className="flex items-center gap-1 text-muted-foreground text-sm hover:text-foreground"
                 >
@@ -473,16 +473,16 @@ export function RevenueTrackingReport() {
                   </div>
                 </div>
 
-                {/* Company Search */}
+                {/* Customer Search */}
                 <div>
-                  <label className="block text-sm font-medium text-muted-foreground mb-2">Company</label>
+                  <label className="block text-sm font-medium text-muted-foreground mb-2">Customer</label>
                    <div className="relative">
                     <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                     <input
                       type="text"
-                      placeholder="Search company..."
-                      value={companySearch}
-                      onChange={(e) => setCompanySearch(e.target.value)}
+                      placeholder="Search customer..."
+                      value={customerSearch}
+                      onChange={(e) => setCustomerSearch(e.target.value)}
                       className="w-full pl-9 pr-3 py-2.5 text-sm border border-border bg-background text-foreground rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                     />
                   </div>
@@ -494,7 +494,7 @@ export function RevenueTrackingReport() {
                   onClick={() => {
                     setSelectedIndustries(["All Industries"])
                     setSelectedOwners(["All Owners"])
-                    setCompanySearch("")
+                    setCustomerSearch("")
                   }}
                   className="flex-1 py-2.5 text-sm font-medium text-foreground border border-border bg-background rounded-lg"
                 >
@@ -531,16 +531,16 @@ export function RevenueTrackingReport() {
             </div>
           </div>
 
-           {/* Companies with Closed Deals */}
+           {/* Customers with Closed Deals */}
           <div className="bg-card rounded-xl border border-border p-4 shadow-sm hover:shadow-md transition-shadow">
             <div className="flex items-center justify-between">
-              <span className="text-sm text-muted-foreground">Companies with Deals</span>
+              <span className="text-sm text-muted-foreground">Customers with Deals</span>
               <div className="p-2 bg-blue-50 rounded-lg">
                 <Building2 size={18} className="text-blue-600" />
               </div>
              </div>
             <div className="mt-2">
-              <span className="text-2xl font-bold text-foreground">{totalCompanies}</span>
+              <span className="text-2xl font-bold text-foreground">{totalCustomers}</span>
               <div className="flex items-center gap-1 mt-1">
                 <TrendingUp size={14} className="text-emerald-500" />
                  <span className="text-sm text-emerald-600 dark:text-emerald-400 font-medium">+3</span>
@@ -549,16 +549,16 @@ export function RevenueTrackingReport() {
             </div>
           </div>
 
-           {/* Avg Revenue per Company */}
+          {/* Avg Revenue per Customer */}
           <div className="bg-card rounded-xl border border-border p-4 shadow-sm hover:shadow-md transition-shadow">
             <div className="flex items-center justify-between">
-              <span className="text-sm text-muted-foreground">Avg Revenue / Company</span>
+              <span className="text-sm text-muted-foreground">Avg Revenue / Customer</span>
               <div className="p-2 bg-purple-50 rounded-lg">
                 <PieChart size={18} className="text-purple-600" />
               </div>
              </div>
             <div className="mt-2">
-              <span className="text-2xl font-bold text-foreground">{formatCurrency(avgRevenuePerCompany)}</span>
+              <span className="text-2xl font-bold text-foreground">{formatCurrency(avgRevenuePerCustomer)}</span>
               <div className="flex items-center gap-1 mt-1">
                 <TrendingUp size={14} className="text-emerald-500" />
                  <span className="text-sm text-emerald-600 dark:text-emerald-400 font-medium">+12.3%</span>
@@ -567,7 +567,7 @@ export function RevenueTrackingReport() {
             </div>
           </div>
 
-           {/* Top Account Contribution */}
+          {/* Top Account Contribution */}
           <div className="bg-card rounded-xl border border-border p-4 shadow-sm hover:shadow-md transition-shadow">
             <div className="flex items-center justify-between">
               <span className="text-sm text-muted-foreground">Top Account Share</span>
@@ -579,18 +579,18 @@ export function RevenueTrackingReport() {
               <span className="text-2xl font-bold text-foreground">{topAccountContribution.toFixed(1)}%</span>
               <div className="mt-1">
                 <span className="text-xs text-muted-foreground/60">
-                  {companyRevenueData[0]?.company || "No deals yet"}
+                  {customerRevenueData[0]?.customer || "No deals yet"}
                 </span>
               </div>
             </div>
           </div>
         </div>
 
-        {/* Primary Chart - Revenue by Company */}
+        {/* Primary Chart - Revenue by Customer */}
          <div className="bg-card rounded-xl border border-border p-5 shadow-sm">
           <div className="flex items-center justify-between mb-6">
             <div>
-              <h3 className="text-base font-semibold text-foreground">Revenue by Company</h3>
+              <h3 className="text-base font-semibold text-foreground">Revenue by Customer</h3>
               <p className="text-sm text-muted-foreground mt-0.5">Total closed-won revenue sorted by value</p>
             </div>
           </div>
@@ -599,13 +599,13 @@ export function RevenueTrackingReport() {
           <div className="overflow-x-auto">
             <div className="min-w-[600px]">
               <div className="flex items-end gap-4 h-64 px-4">
-                {filteredCompanyData.map((company: any, index: number) => {
-                  const heightPercent = (company.revenue / maxCompanyRevenue) * 100
+                {filteredCustomerData.map((customer: any, index: number) => {
+                  const heightPercent = (customer.revenue / maxCustomerRevenue) * 100
                   return (
-                     <div key={company.company} className="flex-1 flex flex-col items-center group">
+                     <div key={customer.customer} className="flex-1 flex flex-col items-center group">
                       {/* Tooltip */}
                       <div className="opacity-0 group-hover:opacity-100 transition-opacity mb-2 bg-foreground text-background text-xs px-2 py-1 rounded whitespace-nowrap">
-                        {formatCurrency(company.revenue)}
+                        {formatCurrency(customer.revenue)}
                       </div>
                       {/* Bar */}
                       <div
@@ -618,9 +618,9 @@ export function RevenueTrackingReport() {
                       {/* Label */}
                        <div className="mt-3 text-center">
                         <p className="text-xs font-medium text-foreground truncate max-w-[80px]">
-                          {company.company?.split(" ")[0] || "Company"}
+                          {customer.customer?.split(" ")[0] || "Customer"}
                         </p>
-                        <p className="text-xs text-muted-foreground/60">{formatCurrency(company.revenue)}</p>
+                        <p className="text-xs text-muted-foreground/60">{formatCurrency(customer.revenue)}</p>
                       </div>
                     </div>
                   )
@@ -740,7 +740,7 @@ export function RevenueTrackingReport() {
             <div className="space-y-3">
               {topAccounts.map((account, index) => (
                  <div
-                  key={account.company}
+                  key={account.customer}
                   className={cn(
                     "p-3 rounded-lg border",
                     index === 0 ? "bg-emerald-500/10 border-emerald-500/20" : "bg-muted border-border"
@@ -761,7 +761,7 @@ export function RevenueTrackingReport() {
                         {index + 1}
                       </span>
                        <div>
-                        <p className="text-sm font-medium text-foreground">{account.company}</p>
+                        <p className="text-sm font-medium text-foreground">{account.customer}</p>
                         <p className="text-xs text-muted-foreground/60">{account.deals} deals</p>
                       </div>
                     </div>
@@ -830,8 +830,8 @@ export function RevenueTrackingReport() {
             className="w-full flex items-center justify-between p-4 hover:bg-slate-50 transition-colors"
           >
             <div className="flex items-center gap-2">
-              <h3 className="text-base font-semibold text-slate-900">Company Revenue Details</h3>
-              <span className="text-sm text-slate-500">({filteredCompanyData.length} companies)</span>
+              <h3 className="text-base font-semibold text-slate-900">Customer Revenue Details</h3>
+              <span className="text-sm text-slate-500">({filteredCustomerData.length} customers)</span>
             </div>
             {tableExpanded ? (
               <ChevronUp size={20} className="text-slate-400" />
@@ -846,7 +846,7 @@ export function RevenueTrackingReport() {
                 <thead className="bg-slate-50">
                   <tr>
                     <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">
-                      Company
+                      Customer
                     </th>
                     <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">
                       Industry
@@ -866,28 +866,28 @@ export function RevenueTrackingReport() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200">
-                  {filteredCompanyData.map((company: any, index: number) => (
-                    <tr key={company.company} className={cn("hover:bg-slate-50", index === 0 && "bg-emerald-50/50")}>
+                  {filteredCustomerData.map((customer: any, index: number) => (
+                    <tr key={customer.customer} className={cn("hover:bg-slate-50", index === 0 && "bg-emerald-50/50")}>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2">
-                          {index === 0 && company.revenue > 0 && (
+                          {index === 0 && customer.revenue > 0 && (
                             <span className="px-1.5 py-0.5 text-xs font-medium bg-emerald-100 text-emerald-700 rounded">
                               Top
                             </span>
                           )}
-                          <span className="font-medium text-slate-900">{company.company}</span>
+                          <span className="font-medium text-slate-900">{customer.customer}</span>
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-sm text-slate-600">{company.industry}</td>
-                      <td className="px-4 py-3 text-sm text-slate-900 text-right font-medium">{company.deals}</td>
+                      <td className="px-4 py-3 text-sm text-slate-600">{customer.industry}</td>
+                      <td className="px-4 py-3 text-sm text-slate-900 text-right font-medium">{customer.deals}</td>
                       <td className="px-4 py-3 text-sm text-slate-900 text-right font-semibold">
-                        {formatCurrency(company.revenue)}
+                        {formatCurrency(customer.revenue)}
                       </td>
-                      <td className="px-4 py-3 text-sm text-slate-600">{company.lastDealDate}</td>
-                      <td className="px-4 py-3 text-sm text-slate-600">{company.owner}</td>
+                      <td className="px-4 py-3 text-sm text-slate-600">{customer.lastDealDate}</td>
+                      <td className="px-4 py-3 text-sm text-slate-600">{customer.owner}</td>
                     </tr>
                   ))}
-                  {filteredCompanyData.length === 0 && (
+                  {filteredCustomerData.length === 0 && (
                     <tr>
                       <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
                         No revenue data found for the selected filters.
@@ -900,9 +900,9 @@ export function RevenueTrackingReport() {
                     <td className="px-4 py-3 font-semibold text-slate-900">Total</td>
                     <td className="px-4 py-3" />
                     <td className="px-4 py-3 text-right font-semibold text-slate-900">
-                      {filteredCompanyData.reduce((sum: number, c: any) => sum + c.deals, 0)}
+                      {filteredCustomerData.reduce((sum: number, c: any) => sum + c.deals, 0)}
                     </td>
-                    <td className="px-4 py-3 text-right font-bold text-slate-900">{formatCurrency(filteredCompanyData.reduce((sum: number, c: any) => sum + c.revenue, 0))}</td>
+                    <td className="px-4 py-3 text-right font-bold text-slate-900">{formatCurrency(filteredCustomerData.reduce((sum: number, c: any) => sum + c.revenue, 0))}</td>
                     <td className="px-4 py-3" />
                     <td className="px-4 py-3" />
                   </tr>

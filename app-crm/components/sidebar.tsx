@@ -53,9 +53,9 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
   }
 
   // Permission checks for menu visibility (strict - requires view permission)
-  const canViewDashboard = hasAnyPermission(["view_deals", "view_contacts", "view_companies"]) // Dashboard if can view any data
+  const canViewDashboard = hasAnyPermission(["view_deals", "view_contacts", "view_customers"]) // Dashboard if can view any data
   const canViewContacts = hasPermission("view_contacts")
-  const canViewCompanies = hasPermission("view_companies")
+  const canViewCustomers = hasPermission("view_customers")
   const canViewDeals = hasPermission("view_deals")
   const canViewLeads = hasPermission("view_leads")
   const canViewTasks = hasPermission("view_tasks")
@@ -70,7 +70,7 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
   const isAdmin = user?.role === "Admin" || user?.role === "super_admin"
 
   // Show CRM menu if user has any CRM view permissions
-  const showCrmMenu = canViewContacts || canViewCompanies || canViewDeals || canViewLeads || isAdmin
+  const showCrmMenu = canViewContacts || canViewCustomers || canViewDeals || canViewLeads || isAdmin
 
   // Show Marketing menu if user has marketing permissions
   const showMarketingMenu = canViewCampaigns || isAdmin
@@ -180,11 +180,11 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
                     onClick={() => handleNavClick("contacts")}
                   />
                 )}
-                {canViewCompanies && (
+                {canViewCustomers && (
                   <MenuItemSub
-                    label="Companies"
-                    active={activeView === "companies"}
-                    onClick={() => handleNavClick("companies")}
+                    label="Customers"
+                    active={activeView === "customers"}
+                    onClick={() => handleNavClick("customers")}
                   />
                 )}
                 {canViewDeals && (
@@ -306,8 +306,8 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
                 <MenuItemSub label="Team / Agent Performance" active={activeView === "team-agent-performance"} onClick={() => handleNavClick("team-agent-performance")} />
                 <MenuItemSub label="Audit Logs" active={activeView === "audit-logs"} onClick={() => handleNavClick("audit-logs")} />
                 <MenuItemSub label="Revenue Tracking" active={activeView === "revenue-tracking"} onClick={() => handleNavClick("revenue-tracking")} />
-                <MenuItemSub label="Company Portfolio" active={activeView === "company-portfolio"} onClick={() => handleNavClick("company-portfolio")} />
-                <MenuItemSub label="Company Aging" active={activeView === "company-aging"} onClick={() => handleNavClick("company-aging")} />
+                <MenuItemSub label="Customer Portfolio" active={activeView === "customer-portfolio"} onClick={() => handleNavClick("customer-portfolio")} />
+                <MenuItemSub label="Customer Aging" active={activeView === "customer-aging"} onClick={() => handleNavClick("customer-aging")} />
                 <MenuItemSub label="Deal Funnel Tracking" active={activeView === "deal-funnel-tracking"} onClick={() => handleNavClick("deal-funnel-tracking")} />
               </div>
             )}

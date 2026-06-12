@@ -156,9 +156,9 @@ export function HomeDashboard() {
                               <Calendar className="w-3 h-3" />
                               <span>{task.date ? new Date(task.date).toLocaleDateString() : 'No date'}</span>
                             </div>
-                            {task.company && (
+                            {task.customer && (
                               <span className="bg-primary/5 text-primary px-2 py-0.5 rounded border border-primary/10 font-medium">
-                                {task.company}
+                                {task.customer}
                               </span>
                             )}
                             {task.owner && (

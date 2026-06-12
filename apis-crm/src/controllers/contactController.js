@@ -182,7 +182,7 @@ exports.getContactStats = async (req, res, next) => {
 exports.getContacts = async (req, res, next) => {
   try {
     const { tenant_id } = req.user;
-    const { list_id, search, status, company_id } = req.query;
+    const { list_id, search, status, customer_id } = req.query;
 
     let query = `
       SELECT 
@@ -195,15 +195,15 @@ exports.getContacts = async (req, res, next) => {
         c.is_vip,
         c.created_at,
         c.updated_at,
-        comp.name as company_name,
-        comp.id as company_id,
+        comp.name as customer_name,
+        comp.id as customer_id,
         u.first_name || ' ' || u.last_name as owner_name,
         COALESCE(
           (SELECT array_agg(list_id) FROM contact_list_members WHERE contact_id = c.id),
           ARRAY[]::uuid[]
         ) as list_ids
       FROM contacts c
-      LEFT JOIN companies comp ON c.company_id = comp.id
+      LEFT JOIN customers comp ON c.customer_id = comp.id
       LEFT JOIN users u ON c.owner_id = u.id
       WHERE c.tenant_id = $1
     `;
@@ -211,10 +211,10 @@ exports.getContacts = async (req, res, next) => {
     const params = [tenant_id];
     let paramIndex = 2;
 
-    // Filter by company
-    if (company_id) {
-      query += ` AND c.company_id = $${paramIndex}`;
-      params.push(company_id);
+    // Filter by customer
+    if (customer_id) {
+      query += ` AND c.customer_id = $${paramIndex}`;
+      params.push(customer_id);
       paramIndex++;
     }
 
@@ -263,15 +263,15 @@ exports.getContact = async (req, res, next) => {
     const result = await pool.query(
       `SELECT 
         c.*, 
-        comp.name as company_name,
-        comp.id as company_id,
+        comp.name as customer_name,
+        comp.id as customer_id,
         u.first_name || ' ' || u.last_name as owner_name,
         COALESCE(
           (SELECT array_agg(list_id) FROM contact_list_members WHERE contact_id = c.id),
           ARRAY[]::uuid[]
         ) as list_ids
       FROM contacts c
-      LEFT JOIN companies comp ON c.company_id = comp.id
+      LEFT JOIN customers comp ON c.customer_id = comp.id
       LEFT JOIN users u ON c.owner_id = u.id
       WHERE c.id = $1 AND c.tenant_id = $2`,
       [id, tenant_id]
@@ -303,7 +303,7 @@ exports.createContact = async (req, res, next) => {
       email,
       phone,
       position,
-      company_id,
+      customer_id,
       is_vip,
       list_ids
     } = req.body;
@@ -311,11 +311,11 @@ exports.createContact = async (req, res, next) => {
     const result = await pool.query(
       `INSERT INTO contacts (
         tenant_id, first_name, last_name, email, phone, 
-        position, company_id, is_vip, owner_id
+        position, customer_id, is_vip, owner_id
       )
       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
       RETURNING *`,
-      [tenant_id, first_name, last_name, email, phone, position, company_id, is_vip || false, user_id]
+      [tenant_id, first_name, last_name, email, phone, position, customer_id, is_vip || false, user_id]
     );
 
     const contact = result.rows[0];
@@ -361,7 +361,7 @@ exports.updateContact = async (req, res, next) => {
       email,
       phone,
       position,
-      company_id,
+      customer_id,
       is_vip,
       list_ids,
     } = req.body;
@@ -379,7 +379,7 @@ exports.updateContact = async (req, res, next) => {
       email,
       phone,
       position,
-      company_id,
+      customer_id,
       is_vip,
     };
 
@@ -458,15 +458,15 @@ exports.updateContact = async (req, res, next) => {
       const updatedContact = await client.query(
         `SELECT 
           c.*, 
-          comp.name as company_name,
-          comp.id as company_id,
+          comp.name as customer_name,
+          comp.id as customer_id,
           u.first_name || ' ' || u.last_name as owner_name,
           COALESCE(
             (SELECT array_agg(list_id) FROM contact_list_members WHERE contact_id = c.id),
             ARRAY[]::uuid[]
           ) as list_ids
         FROM contacts c
-        LEFT JOIN companies comp ON c.company_id = comp.id
+        LEFT JOIN customers comp ON c.customer_id = comp.id
         LEFT JOIN users u ON c.owner_id = u.id
         WHERE c.id = $1`,
         [id]
@@ -579,14 +579,14 @@ exports.bulkDeleteContacts = async (req, res, next) => {
 exports.exportContacts = async (req, res, next) => {
   try {
     const { tenant_id, id: user_id } = req.user;
-    const { format = 'json', company_id } = req.query;
+    const { format = 'json', customer_id } = req.query;
 
     let query = 'SELECT * FROM contacts WHERE tenant_id = $1';
     const params = [tenant_id];
 
-    if (company_id) {
-      query += ' AND company_id = $2';
-      params.push(company_id);
+    if (customer_id) {
+      query += ' AND customer_id = $2';
+      params.push(customer_id);
     }
 
     const result = await pool.query(query, params);
@@ -599,7 +599,7 @@ exports.exportContacts = async (req, res, next) => {
       new_values: {
         format,
         record_count: result.rows.length,
-        filters: { company_id }
+        filters: { customer_id }
       },
     });
 

@@ -26,8 +26,8 @@ interface CreateContactDialogProps {
     onSuccess: () => void
     selectedListId?: string
     availableLists: ContactList[]
-    currentCompanyId?: string
-    currentCompanyName?: string
+    currentCustomerId?: string
+    currentCustomerName?: string
 }
 
 export function CreateContactDialog({
@@ -35,11 +35,11 @@ export function CreateContactDialog({
     onClose,
     selectedListId,
     availableLists,
-    currentCompanyId,
-    currentCompanyName
+    currentCustomerId,
+    currentCustomerName
 }: Omit<CreateContactDialogProps, 'onSuccess'>) {
     const createContactMutation = useCreateContact()
-    console.log({currentCompanyId})
+    console.log({currentCustomerId})
     const {
         register,
         handleSubmit,
@@ -53,7 +53,7 @@ export function CreateContactDialog({
         defaultValues: {
             is_vip: false,
             list_ids: selectedListId ? [selectedListId] : [],
-            company_id: currentCompanyId || undefined,
+            customer_id: currentCustomerId || undefined,
         },
     })
 
@@ -76,7 +76,7 @@ export function CreateContactDialog({
             ...data,
             phone: data.phone || undefined,
             position: data.position || undefined,
-            company_id: data.company_id || undefined,
+            customer_id: data.customer_id || undefined,
             list_ids: data.list_ids?.length ? data.list_ids : undefined,
         }
 
@@ -190,21 +190,21 @@ export function CreateContactDialog({
                             )}
                         </div>
 
-                        {/* Company Select */}
+                        {/* Customer Select */}
                         <div className="space-y-2">
-                            <Label htmlFor="company_id">Company</Label>
+                            <Label htmlFor="customer_id">Customer</Label>
                             <Input
                                 type="hidden"
-                                {...register("company_id")}
+                                {...register("customer_id")}
                             />
                             <Input
                                 type="text"
-                                value={currentCompanyName}
+                                value={currentCustomerName}
                                 disabled={createContactMutation.isPending}
                                 className="w-full bg-muted cursor-not-allowed text-foreground"
                             />
-                            {errors.company_id && (
-                                <p className="text-sm text-destructive">{errors.company_id.message}</p>
+                            {errors.customer_id && (
+                                <p className="text-sm text-destructive">{errors.customer_id.message}</p>
                             )}
                         </div>
                     </div>

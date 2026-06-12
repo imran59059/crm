@@ -1159,15 +1159,15 @@ export function LeadsView() {
                         </Select>
 
                         {/* 4. Sequence Add */}
-                        {/* <Button
+                        <Button
                             variant="outline"
                             size="sm"
-                            className="h-8 gap-1 text-xs bg-background hover:bg-muted"
-                        // onClick={() => setIsSequenceDialogOpen(true)}
+                            className="h-8 gap-1 text-xs bg-background hover:bg-secondary hover:text-secondary-foreground transition-all duration-200"
+                            onClick={() => setIsSequenceDialogOpen(true)}
                         >
                             <Zap className="h-3.5 w-3.5 text-amber-500 fill-amber-500" />
                             Sequence Add
-                        </Button> */}
+                        </Button>
 
                         {/* 5. Bulk Delete */}
                         {canDeleteLead && (
@@ -2065,7 +2065,7 @@ export function LeadsView() {
                     <DialogHeader>
                         <DialogTitle>Enroll in Sequence</DialogTitle>
                         <DialogDescription>
-                            Select an active sequence to enroll the {selectedLeads.size} selected leads.
+                            Select an active or paused sequence to enroll the {selectedLeads.size} selected leads.
                         </DialogDescription>
                     </DialogHeader>
                     <div className="grid gap-4 py-4">
@@ -2073,16 +2073,16 @@ export function LeadsView() {
                             <Label htmlFor="sequence-select">Email Sequence</Label>
                             <Select onValueChange={setSelectedSequenceId} value={selectedSequenceId}>
                                 <SelectTrigger id="sequence-select">
-                                    <SelectValue placeholder="Choose an active sequence..." />
+                                    <SelectValue placeholder="Choose an active/paused sequence..." />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    {sequences.filter(s => s.status === 'active').map(s => (
+                                    {sequences.filter(s => s.status === 'active' || s.status === 'paused').map(s => (
                                         <SelectItem key={s.id} value={s.id}>
-                                            {s.name}
+                                            {s.name} ({s.status})
                                         </SelectItem>
                                     ))}
-                                    {sequences.filter(s => s.status === 'active').length === 0 && (
-                                        <SelectItem value="none" disabled>No active sequences found</SelectItem>
+                                    {sequences.filter(s => s.status === 'active' || s.status === 'paused').length === 0 && (
+                                        <SelectItem value="none" disabled>No active/paused sequences found</SelectItem>
                                     )}
                                 </SelectContent>
                             </Select>
