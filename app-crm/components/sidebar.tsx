@@ -109,7 +109,7 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
               <Tooltip>
                 <TooltipTrigger asChild>
                   <span className="font-bold text-lg truncate">
-                    {user?.tenant_name || "CRM"}
+                    {user?.tenant_name ? (user.tenant_name.length > 20 ? `${user.tenant_name.substring(0, 20)}...` : user.tenant_name) : "CRM"}
                   </span>
                 </TooltipTrigger>
 
@@ -117,9 +117,11 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
                   {user?.tenant_name}
                 </TooltipContent>
               </Tooltip>
-              <span className="text-xs text-muted-foreground truncate">
+              <span className="text-xs text-muted-foreground truncate" title={user?.first_name ? `${user.first_name} ${user.last_name || ""}` : "User"}>
                 {user?.first_name
-                  ? `${user.first_name} ${user.last_name || ""}`
+                  ? (`${user.first_name} ${user.last_name || ""}`.length > 20
+                    ? `${`${user.first_name} ${user.last_name || ""}`.substring(0, 20)}...`
+                    : `${user.first_name} ${user.last_name || ""}`)
                   : "User"}{" "}
                 <span className="opacity-75">({user?.role})</span>
               </span>
