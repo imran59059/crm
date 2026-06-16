@@ -300,7 +300,7 @@ export function LeadStatusesView() {
                                                 type="color"
                                                 value={status.color}
                                                 onChange={(e) => handleUpdateColor(status, e.target.value)}
-                                                className="w-8 h-8 p-1 cursor-pointer border-none bg-transparent"
+                                                className="w-8 h-8 p-1 cursor-pointer border-none bg-transparent rounded-full"
                                             />
                                         </div>
                                         <div className="flex items-center gap-3">

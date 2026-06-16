@@ -1,5 +1,6 @@
 const pool = require('../config/database');
 const auditLogger = require('../utils/auditLogger');
+const { sendDynamicEmail } = require('../utils/mailer');
 
 const logActivity = async (req, res, next) => {
   try {
@@ -182,10 +183,54 @@ const getActivitiesByLead = async (req, res, next) => {
   }
 };
 
+const sendEmailActivity = async (req, res, next) => {
+  try {
+    const { to, subject, body, lead_id, contact_id, customer_id } = req.body;
+    const { tenant_id, id: user_id } = req.user;
+
+    // Send email using dynamic mailer
+    await sendDynamicEmail({
+      tenant_id,
+      to,
+      subject,
+      html: body
+    });
+
+    // Log the activity
+    const activityResult = await pool.query(
+      `INSERT INTO activities 
+       (tenant_id, type, subject, description, occurred_at, 
+        lead_id, contact_id, customer_id, created_by)
+       VALUES ($1, 'Email', $2, $3, CURRENT_TIMESTAMP, $4, $5, $6, $7) RETURNING *`,
+      [tenant_id, subject, body, lead_id || null, contact_id || null, customer_id || null, user_id]
+    );
+
+    const activity = activityResult.rows[0];
+
+    await auditLogger({
+      tenant_id,
+      user_id,
+      action: 'CREATE',
+      entity_table: 'activities',
+      entity_id: activity.id,
+      new_values: activity
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: 'Email sent successfully',
+      data: activity
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   logActivity,
   createActivity,
   getActivitiesByLead,
   updateActivity,
-  deleteActivity
+  deleteActivity,
+  sendEmailActivity
 };

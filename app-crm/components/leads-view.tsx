@@ -719,7 +719,7 @@ export function LeadsView() {
                         <Button
                             type="submit"
                             form="create-lead-form"
-                            className="bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-200 dark:shadow-none transition-all px-8"
+                            className="bg-primary/80 hover:bg-primary/50 text-white shadow-lg shadow-blue-200 dark:shadow-none transition-all px-8"
                             disabled={createLeadMutation.isPending}
                         >
                             {createLeadMutation.isPending ? (
@@ -755,7 +755,7 @@ export function LeadsView() {
                     </span>
                 ),
                 icon: (
-                    <div className="w-10 h-10 bg-gradient-to-br from-blue-600 to-blue-700 rounded-full flex items-center justify-center text-white font-bold text-xs flex-shrink-0 shadow-md border-2 border-background">
+                    <div className="w-10 h-10 bg-gradient-to-br from-primary/80 to-primary/50 rounded-full flex items-center justify-center text-white font-bold text-xs flex-shrink-0 shadow-md border-2 border-background">
                         {selectedLead.first_name[0]}{selectedLead.last_name[0]}
                     </div>
                 ),
@@ -815,29 +815,29 @@ export function LeadsView() {
                     setSelectedLead(null)
                     closeDrawer()
                 },
-                footer: (
-                    <div className="flex items-center justify-end gap-3 w-full">
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => {
-                                setSelectedLead(null)
-                                closeDrawer()
-                            }}
-                        >
-                            Close
-                        </Button>
-                        <Button
-                            size="sm"
-                            className="bg-primary text-primary-foreground"
-                            onClick={() => setShowConvertDialog(true)}
-                            disabled={selectedLead.status === 'converted'}
-                        >
-                            <UserCheck className="h-4 w-4 mr-2" />
-                            Convert to Contact
-                        </Button>
-                    </div>
-                ),
+                // footer: (
+                //     <div className="flex items-center justify-end gap-3 w-full">
+                //         <Button
+                //             variant="outline"
+                //             size="sm"
+                //             onClick={() => {
+                //                 setSelectedLead(null)
+                //                 closeDrawer()
+                //             }}
+                //         >
+                //             Close
+                //         </Button>
+                //         <Button
+                //             size="sm"
+                //             className="bg-primary text-primary-foreground"
+                //             onClick={() => setShowConvertDialog(true)}
+                //             disabled={selectedLead.status === 'converted'}
+                //         >
+                //             <UserCheck className="h-4 w-4 mr-2" />
+                //             Convert to Contact
+                //         </Button>
+                //     </div>
+                // ),
                 content: (
                     <LeadDetails
                         lead={selectedLead}
@@ -1165,7 +1165,7 @@ export function LeadsView() {
                             className="h-8 gap-1 text-xs bg-background hover:bg-secondary hover:text-secondary-foreground transition-all duration-200"
                             onClick={() => setIsSequenceDialogOpen(true)}
                         >
-                            <Zap className="h-3.5 w-3.5 text-amber-500 fill-amber-500" />
+                            <Zap className="h-3.5 w-3.5 text-primary fill-primary" />
                             Sequence Add
                         </Button>
 
@@ -1262,7 +1262,7 @@ export function LeadsView() {
                                         <td className="px-4 py-3">
                                             <div className="flex items-center gap-3">
                                                 <Avatar className="h-8 w-8">
-                                                    <AvatarFallback className="bg-gradient-to-br from-blue-500 to-cyan-500 text-white text-xs">
+                                                    <AvatarFallback className="bg-primary/80 from-blue-500 to-cyan-500 text-white text-xs">
                                                         {getLeadInitials(lead)}
                                                     </AvatarFallback>
                                                 </Avatar>
@@ -2072,7 +2072,7 @@ export function LeadsView() {
                         <div className="grid gap-2">
                             <Label htmlFor="sequence-select">Email Sequence</Label>
                             <Select onValueChange={setSelectedSequenceId} value={selectedSequenceId}>
-                                <SelectTrigger id="sequence-select">
+                                <SelectTrigger className="w-full border border-primary" id="sequence-select">
                                     <SelectValue placeholder="Choose an active/paused sequence..." />
                                 </SelectTrigger>
                                 <SelectContent>

@@ -106,7 +106,7 @@ export function CreateLeadForm({ onSubmit, onCancel, sourceOptions, isPending }:
             {/* Section 1: Basic Information */}
             <section className="space-y-6">
                 <div className="flex items-center gap-3 pb-3 border-b border-muted/50">
-                    <div className="h-8 w-8 rounded-lg bg-blue-500/10 flex items-center justify-center text-blue-600">
+                    <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
                         <User className="h-4 w-4" />
                     </div>
                     <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground/80">Basic Information</h3>
@@ -121,7 +121,7 @@ export function CreateLeadForm({ onSubmit, onCancel, sourceOptions, isPending }:
                             <Input
                                 id="first_name"
                                 className={cn(
-                                    "focus-visible:ring-blue-500 transition-all bg-muted/5 border-muted-foreground/20",
+                                    "focus-visible:ring-primary transition-all bg-muted/5 border-muted-foreground/20",
                                     errors.first_name && "border-destructive focus-visible:ring-destructive"
                                 )}
                                 value={formData.first_name}
@@ -142,7 +142,7 @@ export function CreateLeadForm({ onSubmit, onCancel, sourceOptions, isPending }:
                             <Input
                                 id="last_name"
                                 className={cn(
-                                    "focus-visible:ring-blue-500 transition-all bg-muted/5 border-muted-foreground/20",
+                                    "focus-visible:ring-primary transition-all bg-muted/5 border-muted-foreground/20",
                                     errors.last_name && "border-destructive focus-visible:ring-destructive"
                                 )}
                                 value={formData.last_name}
@@ -165,12 +165,12 @@ export function CreateLeadForm({ onSubmit, onCancel, sourceOptions, isPending }:
                                 <span className="text-[10px] text-muted-foreground font-normal">Either Email or Phone required</span>
                             </Label>
                             <div className="relative group">
-                                <Mail className="absolute left-3.5 top-3 h-4 w-4 text-muted-foreground/50 group-focus-within:text-blue-500 transition-colors" />
+                                <Mail className="absolute left-3.5 top-3 h-4 w-4 text-muted-foreground/50 group-focus-within:text-primary transition-colors" />
                                 <Input
                                     id="email"
                                     type="email"
                                     className={cn(
-                                        "pl-11 focus-visible:ring-blue-500 transition-all bg-muted/5 border-muted-foreground/20",
+                                        "pl-11 focus-visible:ring-primary transition-all bg-muted/5 border-muted-foreground/20",
                                         errors.email && "border-destructive focus-visible:ring-destructive"
                                     )}
                                     value={formData.email}
@@ -191,12 +191,12 @@ export function CreateLeadForm({ onSubmit, onCancel, sourceOptions, isPending }:
                                 <span className="text-[10px] text-muted-foreground font-normal">Either Email or Phone required</span>
                             </Label>
                             <div className="relative group">
-                                <Phone className="absolute left-3.5 top-3 h-4 w-4 text-muted-foreground/50 group-focus-within:text-blue-500 transition-colors" />
+                                <Phone className="absolute left-3.5 top-3 h-4 w-4 text-muted-foreground/50 group-focus-within:text-primary transition-colors" />
                                 <Input
                                     id="phone"
                                     type="tel"
                                     className={cn(
-                                        "pl-11 focus-visible:ring-blue-500 transition-all bg-muted/5 border-muted-foreground/20",
+                                        "pl-11 focus-visible:ring-primary transition-all bg-muted/5 border-muted-foreground/20",
                                         errors.phone && "border-destructive focus-visible:ring-destructive"
                                     )}
                                     value={formData.phone}
@@ -218,7 +218,7 @@ export function CreateLeadForm({ onSubmit, onCancel, sourceOptions, isPending }:
             {/* Section 2: Professional Details */}
             <section className="space-y-6">
                 <div className="flex items-center gap-3 pb-3 border-b border-muted/50">
-                    <div className="h-8 w-8 rounded-lg bg-purple-500/10 flex items-center justify-center text-purple-600">
+                    <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
                         <Briefcase className="h-4 w-4" />
                     </div>
                     <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground/80">Professional Details</h3>
@@ -229,7 +229,7 @@ export function CreateLeadForm({ onSubmit, onCancel, sourceOptions, isPending }:
                         <Label htmlFor="job_title" className="text-sm font-medium">Job Title</Label>
                         <Input
                             id="job_title"
-                            className="focus-visible:ring-purple-500 transition-all bg-muted/5 border-muted-foreground/20"
+                            className="focus-visible:ring-primary transition-all bg-muted/5 border-muted-foreground/20"
                             value={formData.job_title}
                             onChange={(e) => handleChange("job_title", e.target.value)}
                             placeholder="e.g. Sales Manager"
@@ -245,7 +245,7 @@ export function CreateLeadForm({ onSubmit, onCancel, sourceOptions, isPending }:
                                 onValueChange={(value) => handleChange("source", value)}
                                 disabled={isPending}
                             >
-                                <SelectTrigger className="w-full focus:ring-purple-500 bg-muted/5 border-muted-foreground/20 transition-all">
+                                <SelectTrigger className="w-full focus:ring-primary bg-muted/5 border-muted-foreground/20 transition-all">
                                     <SelectValue placeholder="Select source" />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -261,7 +261,7 @@ export function CreateLeadForm({ onSubmit, onCancel, sourceOptions, isPending }:
                             <Label htmlFor="industry" className="text-sm font-medium">Industry</Label>
                             <Input
                                 id="industry"
-                                className="focus-visible:ring-purple-500 transition-all bg-muted/5 border-muted-foreground/20"
+                                className="focus-visible:ring-primary transition-all bg-muted/5 border-muted-foreground/20"
                                 value={formData.industry}
                                 onChange={(e) => handleChange("industry", e.target.value)}
                                 placeholder="e.g. Technology"
@@ -275,7 +275,7 @@ export function CreateLeadForm({ onSubmit, onCancel, sourceOptions, isPending }:
             {/* Section 3: Company Insights */}
             <section className="space-y-6">
                 <div className="flex items-center gap-3 pb-3 border-b border-muted/50">
-                    <div className="h-8 w-8 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-600">
+                    <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
                         <Building2 className="h-4 w-4" />
                     </div>
                     <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground/80">Company Insights</h3>
@@ -285,10 +285,10 @@ export function CreateLeadForm({ onSubmit, onCancel, sourceOptions, isPending }:
                     <div className="space-y-2.5">
                         <Label htmlFor="company_name" className="text-sm font-medium">Company Name</Label>
                         <div className="relative group">
-                            <Building2 className="absolute left-3.5 top-3 h-4 w-4 text-muted-foreground/50 group-focus-within:text-emerald-500 transition-colors" />
+                            <Building2 className="absolute left-3.5 top-3 h-4 w-4 text-muted-foreground/50 group-focus-within:text-primary transition-colors" />
                             <Input
                                 id="company_name"
-                                className="pl-11 focus-visible:ring-emerald-500 transition-all bg-muted/5 border-muted-foreground/20"
+                                className="pl-11 focus-visible:ring-primary transition-all bg-muted/5 border-muted-foreground/20"
                                 value={formData.company_name}
                                 onChange={(e) => handleChange("company_name", e.target.value)}
                                 placeholder="Enter company name"
@@ -301,10 +301,10 @@ export function CreateLeadForm({ onSubmit, onCancel, sourceOptions, isPending }:
                         <div className="space-y-2.5">
                             <Label htmlFor="country" className="text-sm font-medium">Country / Region</Label>
                             <div className="relative group">
-                                <Globe className="absolute left-3.5 top-3 h-4 w-4 text-muted-foreground/50 group-focus-within:text-emerald-500 transition-colors" />
+                                <Globe className="absolute left-3.5 top-3 h-4 w-4 text-muted-foreground/50 group-focus-within:text-primary transition-colors" />
                                 <Input
                                     id="country"
-                                    className="pl-11 focus-visible:ring-emerald-500 transition-all bg-muted/5 border-muted-foreground/20"
+                                    className="pl-11 focus-visible:ring-primary transition-all bg-muted/5 border-muted-foreground/20"
                                     value={formData.country}
                                     onChange={(e) => handleChange("country", e.target.value)}
                                     placeholder="e.g. United States"
@@ -316,7 +316,7 @@ export function CreateLeadForm({ onSubmit, onCancel, sourceOptions, isPending }:
                             <Label htmlFor="website" className="text-sm font-medium">Company Website</Label>
                             <Input
                                 id="website"
-                                className="focus-visible:ring-emerald-500 transition-all font-mono text-xs bg-muted/5 border-muted-foreground/20"
+                                className="focus-visible:ring-primary transition-all font-mono text-xs bg-muted/5 border-muted-foreground/20"
                                 value={formData.website}
                                 onChange={(e) => handleChange("website", e.target.value)}
                                 placeholder="https://example.com"
@@ -333,7 +333,7 @@ export function CreateLeadForm({ onSubmit, onCancel, sourceOptions, isPending }:
                                 onValueChange={(value) => handleChange("company_size", value)}
                                 disabled={isPending}
                             >
-                                <SelectTrigger className="w-full focus:ring-emerald-500 bg-muted/5 border-muted-foreground/20 transition-all">
+                                <SelectTrigger className="w-full focus:ring-primary bg-muted/5 border-muted-foreground/20 transition-all">
                                     <div className="flex items-center gap-2">
                                         <Hash className="h-3.5 w-3.5 text-muted-foreground/50" />
                                         <SelectValue placeholder="Select size" />
@@ -351,10 +351,10 @@ export function CreateLeadForm({ onSubmit, onCancel, sourceOptions, isPending }:
                         <div className="space-y-2.5">
                             <Label htmlFor="annual_revenue" className="text-sm font-medium">Annual Revenue</Label>
                             <div className="relative group">
-                                <DollarSign className="absolute left-3.5 top-3 h-4 w-4 text-muted-foreground/50 group-focus-within:text-emerald-500 transition-colors" />
+                                <DollarSign className="absolute left-3.5 top-3 h-4 w-4 text-muted-foreground/50 group-focus-within:text-primary transition-colors" />
                                 <Input
                                     id="annual_revenue"
-                                    className="pl-11 focus-visible:ring-emerald-500 transition-all bg-muted/5 border-muted-foreground/20"
+                                    className="pl-11 focus-visible:ring-primary transition-all bg-muted/5 border-muted-foreground/20"
                                     value={formData.annual_revenue}
                                     onChange={(e) => handleChange("annual_revenue", e.target.value)}
                                     placeholder="e.g. $1M - $5M"
@@ -369,7 +369,7 @@ export function CreateLeadForm({ onSubmit, onCancel, sourceOptions, isPending }:
             {/* Section 4: Assignment */}
             <section className="space-y-6">
                 <div className="flex items-center gap-3 pb-3 border-b border-muted/50">
-                    <div className="h-8 w-8 rounded-lg bg-blue-500/10 flex items-center justify-center text-blue-600">
+                    <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
                         <User className="h-4 w-4" />
                     </div>
                     <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground/80">Lead Assignment</h3>
@@ -383,7 +383,7 @@ export function CreateLeadForm({ onSubmit, onCancel, sourceOptions, isPending }:
                             onValueChange={(value) => handleChange("owner_id", value)}
                             disabled={isPending}
                         >
-                            <SelectTrigger className="w-full focus:ring-emerald-500 bg-muted/5 border-muted-foreground/20 transition-all">
+                            <SelectTrigger className="w-full focus:ring-primary bg-muted/5 border-muted-foreground/20 transition-all">
                                 <SelectValue placeholder="Select user to assign..." />
                             </SelectTrigger>
                             <SelectContent>

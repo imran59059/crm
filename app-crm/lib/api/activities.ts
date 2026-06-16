@@ -28,9 +28,21 @@ export interface CreateActivityInput {
     next_follow_up?: string | Date;
 }
 
+export interface SendEmailInput {
+    to: string;
+    subject: string;
+    body: string;
+    lead_id?: string;
+    contact_id?: string;
+    customer_id?: string;
+}
+
 export const activitiesApi = {
     log: (data: CreateActivityInput) =>
         apiClient.post<{ success: boolean; data: { activity_id: string } }>('/activities', data),
+
+    sendEmail: (data: SendEmailInput) =>
+        apiClient.post<{ success: boolean; data: Activity }>('/activities/send-email', data),
 
     getByLead: (leadId: string) =>
         apiClient.get<{ success: boolean; data: Activity[] }>(`/activities/lead/${leadId}`),
