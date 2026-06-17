@@ -53,7 +53,10 @@ const checkDuplicateLead = async (client, tenant_id, email, phone) => {
 const getLeads = async (req, res, next) => {
     try {
         const { tenant_id, id: user_id } = req.user;
-        const { status, source, search, lead_quality, list_id, owner_id } = req.query;
+        const { status, source, search, lead_quality, list_id, owner_id, sortBy, sortOrder } = req.query;
+        const page = parseInt(req.query.page) || 1;
+        const limit = parseInt(req.query.limit) || 50;
+        const offset = (page - 1) * limit;
 
         let query = `
       SELECT l.*, 
@@ -62,7 +65,8 @@ const getLeads = async (req, res, next) => {
              COALESCE(
                (SELECT array_agg(list_id) FROM lead_list_members WHERE lead_id = l.id),
                ARRAY[]::uuid[]
-             ) as list_ids
+             ) as list_ids,
+             COUNT(*) OVER() as total_count
       FROM leads l
       LEFT JOIN users u ON l.owner_id = u.id
       LEFT JOIN users c ON l.created_by = c.id
@@ -128,14 +132,40 @@ const getLeads = async (req, res, next) => {
             paramIndex++;
         }
 
-        query += ` ORDER BY l.created_at DESC`;
+        const validSortColumns = {
+            name: 'l.first_name',
+            email: 'l.email',
+            company_name: 'l.company_name',
+            current_score: 'l.current_score',
+            phone: 'l.phone',
+            created_at: 'l.created_at',
+            status: 'l.status',
+            creator_name: 'c.first_name'
+        };
+        const order = sortOrder === 'asc' ? 'ASC' : 'DESC';
+        const sortColumn = validSortColumns[sortBy] || 'l.created_at';
+
+        query += ` ORDER BY ${sortColumn} ${order} LIMIT $${paramIndex} OFFSET $${paramIndex + 1}`;
+        params.push(limit, offset);
 
         const result = await pool.query(query, params);
 
+        const totalCount = result.rows.length > 0 ? parseInt(result.rows[0].total_count) : 0;
+        const totalPages = Math.ceil(totalCount / limit);
+
+        // Remove total_count from each row object before sending to client
+        const cleanData = result.rows.map(row => {
+            const { total_count, ...rest } = row;
+            return rest;
+        });
+
         res.json({
             success: true,
-            count: result.rows.length,
-            data: result.rows
+            count: cleanData.length,
+            total: totalCount,
+            page,
+            totalPages,
+            data: cleanData
         });
     } catch (error) {
         next(error);

@@ -16,7 +16,7 @@ router.use(setTenantContext);
 router.get('/', rbacMiddleware('view_leads'), leadController.getLeads);
 
 // Export leads
-router.get('/export', rbacMiddleware('export_leads'), leadController.exportLeads);
+router.get('/export', rbacMiddleware('export_lead'), leadController.exportLeads);
 
 // Lead Lists static routes (Must be above /:id)
 router.get('/lists', rbacMiddleware('view_leads'), leadController.getLeadLists);

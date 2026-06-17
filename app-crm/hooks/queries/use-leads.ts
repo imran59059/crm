@@ -4,12 +4,12 @@ import { queryKeys } from "@/lib/constants/query-keys"
 import { toast } from "sonner"
 import type { CreateLeadInput, UpdateLeadInput, ConvertLeadInput, LeadList } from "@/lib/types/leads"
 
-export function useLeads(params?: { status?: string; source?: string; search?: string; owner_id?: string; list_id?: string }) {
+export function useLeads(params?: { status?: string; source?: string; search?: string; owner_id?: string; list_id?: string; page?: number; limit?: number; lead_quality?: string; sortBy?: string; sortOrder?: string }) {
   return useQuery({
     queryKey: queryKeys.leads.list(params || {}),
     queryFn: async () => {
       const response = await leadsApi.getAll(params)
-      return response.data
+      return response
     },
   })
 }

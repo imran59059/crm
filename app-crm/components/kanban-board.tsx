@@ -76,9 +76,10 @@ export function KanbanBoard() {
     return uniqueStatuses.join(',')
   }, [statuses])
 
-  const { data: availableLeads = [] } = useLeads({
+  const { data: leadsResponse } = useLeads({
     status: leadFilterStatus
   })
+  const availableLeads = leadsResponse?.data || []
   const { data: availableUsers = [] } = useDealOwners()
   
   const isAdmin = user?.role === 'Admin' || user?.is_super_admin

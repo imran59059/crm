@@ -73,6 +73,9 @@ export interface LeadsResponse {
     success: boolean
     count: number
     data: Lead[]
+    total?: number
+    page?: number
+    totalPages?: number
 }
 
 export interface LeadResponse {
