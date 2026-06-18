@@ -29,10 +29,7 @@ import { reportsApi } from "@/lib/api/reports"
 import { usersApi } from "@/lib/api/users"
 import { toast } from "sonner"
 
-const savedViews = ["Default View", "Top Industries", "Revenue Focus", "Deal Volume"]
-
-export function CompanyPortfolioReport() {
-  const [currentView, setCurrentView] = useState("Default View")
+export function CustomerPortfolioReport() {
   const [dateRange, setDateRange] = useState("This Year")
   const [metricType, setMetricType] = useState<"revenue" | "deals">("revenue")
   const [selectedOwner, setSelectedOwner] = useState("All Owners")
@@ -43,7 +40,7 @@ export function CompanyPortfolioReport() {
   const [loading, setLoading] = useState(true)
   const [industryData, setIndustryData] = useState<any[]>([])
   const [totalRevenue, setTotalRevenue] = useState(0)
-  const [totalCompanies, setTotalCompanies] = useState(0)
+  const [totalCustomers, setTotalCustomers] = useState(0)
   const [totalDeals, setTotalDeals] = useState(0)
   const [availableOwners, setAvailableOwners] = useState<any[]>([])
 
@@ -66,14 +63,14 @@ export function CompanyPortfolioReport() {
       setLoading(true)
       try {
         const res = await reportsApi.getSalesReport({
-          type: 'company-portfolio' as any,
+          type: 'customer-portfolio' as any,
           dateRange: dateRange,
           owner: selectedOwner === "All Owners" ? undefined : selectedOwner
         })
         if (res.success) {
           setIndustryData(res.data.industryData)
           setTotalRevenue(res.data.totalRevenue)
-          setTotalCompanies(res.data.totalCompanies)
+          setTotalCustomers(res.data.totalCustomers)
           setTotalDeals(res.data.totalDeals)
 
           // Reset selected industry if it doesn't exist in new data
@@ -381,7 +378,7 @@ export function CompanyPortfolioReport() {
                       <div className="w-4 h-4 rounded-sm" style={{ backgroundColor: slice.color }} />
                       <div>
                         <p className="text-sm font-medium text-slate-800">{slice.industry}</p>
-                        <p className="text-xs text-slate-500">{slice.companies} companies</p>
+                        <p className="text-xs text-slate-500">{slice.customers} customers</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-3">
@@ -462,9 +459,9 @@ export function CompanyPortfolioReport() {
           <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
             <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between" style={{ borderLeftColor: selectedIndustryData.color, borderLeftWidth: 4 }}>
               <div>
-                <h3 className="text-base font-semibold text-slate-900">{selectedIndustryData.industry} Companies</h3>
+                <h3 className="text-base font-semibold text-slate-900">{selectedIndustryData.industry} Customers</h3>
                 <p className="text-sm text-slate-500 mt-0.5">
-                  {selectedIndustryData.companies} companies · {formatValue(getMetricValue(selectedIndustryData))} · {selectedIndustryData.deals} deals
+                  {selectedIndustryData.customers} customers · {formatValue(getMetricValue(selectedIndustryData))} · {selectedIndustryData.deals} deals
                 </p>
               </div>
               <button
@@ -476,9 +473,9 @@ export function CompanyPortfolioReport() {
             </div>
             <div className="p-4 sm:p-6">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                {selectedIndustryData.companyList.map((company: any, index: number) => (
+                {selectedIndustryData.customerList.map((customer: any, index: number) => (
                   <div
-                    key={`${company.id}-${index}`}
+                    key={`${customer.id}-${index}`}
                     className="p-4 rounded-lg border border-slate-200 hover:border-slate-300 hover:shadow-sm transition-all"
                   >
                     <div className="flex items-start justify-between mb-3">
@@ -487,8 +484,8 @@ export function CompanyPortfolioReport() {
                           <Building2 size={16} className="text-slate-600" />
                         </div>
                         <div>
-                          <p className="text-sm font-medium text-slate-900 truncate max-w-[140px]">{company.name}</p>
-                          <p className="text-xs text-slate-500">{company.owner}</p>
+                          <p className="text-sm font-medium text-slate-900 truncate max-w-[140px]">{customer.name}</p>
+                          <p className="text-xs text-slate-500">{customer.owner}</p>
                         </div>
                       </div>
                       {index === 0 && (
@@ -499,11 +496,11 @@ export function CompanyPortfolioReport() {
                     </div>
                     <div className="flex items-center justify-between text-sm">
                       <span className="text-slate-500">Revenue</span>
-                      <span className="font-semibold text-slate-900">${(company.revenue / 1000).toFixed(0)}K</span>
+                      <span className="font-semibold text-slate-900">${(customer.revenue / 1000).toFixed(0)}K</span>
                     </div>
                     <div className="flex items-center justify-between text-sm mt-1">
                       <span className="text-slate-500">Deals</span>
-                      <span className="font-medium text-slate-700">{company.deals}</span>
+                      <span className="font-medium text-slate-700">{customer.deals}</span>
                     </div>
                   </div>
                 ))}
@@ -528,7 +525,7 @@ export function CompanyPortfolioReport() {
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium text-slate-900 truncate">{industry.industry}</p>
                 <p className="text-lg font-semibold text-slate-900">{formatValue(getMetricValue(industry))}</p>
-                <p className="text-xs text-slate-500">{industry.companies} companies · {industry.deals} deals</p>
+                <p className="text-xs text-slate-500">{industry.customers} customers · {industry.deals} deals</p>
               </div>
             </div>
           ))}
@@ -553,7 +550,7 @@ export function CompanyPortfolioReport() {
                 <thead className="bg-slate-50">
                   <tr>
                     <th className="px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">Industry</th>
-                    <th className="px-6 py-3 text-right text-xs font-semibold text-slate-600 uppercase tracking-wider">Companies</th>
+                    <th className="px-6 py-3 text-right text-xs font-semibold text-slate-600 uppercase tracking-wider">Customers</th>
                     <th className="px-6 py-3 text-right text-xs font-semibold text-slate-600 uppercase tracking-wider">Deals</th>
                     <th className="px-6 py-3 text-right text-xs font-semibold text-slate-600 uppercase tracking-wider">Revenue</th>
                     <th className="px-6 py-3 text-right text-xs font-semibold text-slate-600 uppercase tracking-wider">Avg Deal Size</th>
@@ -572,7 +569,7 @@ export function CompanyPortfolioReport() {
                           <span className="text-sm font-medium text-slate-900">{industry.industry}</span>
                         </div>
                       </td>
-                      <td className="px-6 py-4 text-right text-sm text-slate-700">{industry.companies}</td>
+                      <td className="px-6 py-4 text-right text-sm text-slate-700">{industry.customers}</td>
                       <td className="px-6 py-4 text-right text-sm text-slate-700">{industry.deals}</td>
                       <td className="px-6 py-4 text-right text-sm font-semibold text-slate-900">
                         ${(industry.revenue / 1000).toFixed(0)}K
@@ -586,7 +583,7 @@ export function CompanyPortfolioReport() {
                 <tfoot className="bg-slate-50 border-t-2 border-slate-200">
                   <tr>
                     <td className="px-6 py-3 text-sm font-semibold text-slate-900">Total</td>
-                    <td className="px-6 py-3 text-right text-sm font-semibold text-slate-900">{totalCompanies}</td>
+                    <td className="px-6 py-3 text-right text-sm font-semibold text-slate-900">{totalCustomers}</td>
                     <td className="px-6 py-3 text-right text-sm font-semibold text-slate-900">{totalDeals}</td>
                     <td className="px-6 py-3 text-right text-sm font-semibold text-slate-900">
                       ${(totalRevenue / 1000000).toFixed(2)}M

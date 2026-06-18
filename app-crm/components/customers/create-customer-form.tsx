@@ -1,64 +1,43 @@
 "use client"
 
-import { useEffect } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { createCompanySchema, type CreateCompanyFormData } from "@/lib/validations/companies"
-import type { Company } from "@/lib/types/companies"
+import { createCustomerSchema, type CreateCustomerFormData } from "@/lib/validations/customers"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Building2, Globe, Users, DollarSign, MapPin, Briefcase } from "lucide-react"
 
-interface EditCompanyFormProps {
-    company: Company;
-    onSubmit: (data: CreateCompanyFormData) => void;
+interface CreateCustomerFormProps {
+    onSubmit: (data: CreateCustomerFormData) => void;
     onCancel: () => void;
     isPending: boolean;
 }
 
-export function EditCompanyForm({
-    company,
+export function CreateCustomerForm({
     onSubmit,
     onCancel,
     isPending
-}: EditCompanyFormProps) {
+}: CreateCustomerFormProps) {
     const {
         register,
         handleSubmit,
         formState: { errors },
-        reset
-    } = useForm<CreateCompanyFormData>({
-        resolver: zodResolver(createCompanySchema),
+    } = useForm<CreateCustomerFormData>({
+        resolver: zodResolver(createCustomerSchema),
         defaultValues: {
-            name: company.name || '',
-            industry: company.industry || '',
-            website: company.website || '',
-            employees: company.employees ?? undefined,
-            revenue: company.revenue ?? undefined,
-            address: company.address || '',
-            city: company.city || '',
-            country: company.country || '',
+            name: '',
+            industry: '',
+            website: '',
+            employees: undefined,
+            revenue: undefined,
+            address: '',
+            city: '',
+            country: '',
         },
     })
 
-    // Sync form with company data if it changes
-    useEffect(() => {
-        if (company) {
-            reset({
-                name: company.name || '',
-                industry: company.industry || '',
-                website: company.website || '',
-                employees: company.employees ?? undefined,
-                revenue: company.revenue ?? undefined,
-                address: company.address || '',
-                city: company.city || '',
-                country: company.country || '',
-            })
-        }
-    }, [company, reset])
-
     return (
-        <form id="edit-company-form" onSubmit={handleSubmit(onSubmit)} className="space-y-8 pb-10">
+        <form id="create-customer-form" onSubmit={handleSubmit(onSubmit)} className="space-y-8 pb-10">
             {/* Section 1: Basic Information */}
             <section className="space-y-6">
                 <div className="flex items-center gap-3 pb-3 border-b border-muted/50">
@@ -70,14 +49,14 @@ export function EditCompanyForm({
 
                 <div className="grid gap-6">
                     <div className="space-y-2.5">
-                        <Label htmlFor="edit_name" className="text-sm font-medium">
-                            Company Name <span className="text-destructive">*</span>
+                        <Label htmlFor="name" className="text-sm font-medium">
+                            Customer Name <span className="text-destructive">*</span>
                         </Label>
                         <Input
-                            id="edit_name"
+                            id="name"
                             {...register("name")}
                             className="focus-visible:ring-blue-500 transition-all bg-muted/5 border-muted-foreground/20"
-                            placeholder="Enter company name"
+                            placeholder="Enter customer name"
                             disabled={isPending}
                         />
                         {errors.name && (
@@ -87,11 +66,11 @@ export function EditCompanyForm({
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                         <div className="space-y-2.5">
-                            <Label htmlFor="edit_website" className="text-sm font-medium">Website URL</Label>
+                            <Label htmlFor="website" className="text-sm font-medium">Website URL</Label>
                             <div className="relative group">
                                 <Globe className="absolute left-3.5 top-3 h-4 w-4 text-muted-foreground/50 group-focus-within:text-blue-500 transition-colors" />
                                 <Input
-                                    id="edit_website"
+                                    id="website"
                                     {...register("website")}
                                     className="pl-11 focus-visible:ring-blue-500 transition-all bg-muted/5 border-muted-foreground/20"
                                     placeholder="https://example.com"
@@ -100,11 +79,11 @@ export function EditCompanyForm({
                             </div>
                         </div>
                         <div className="space-y-2.5">
-                            <Label htmlFor="edit_industry" className="text-sm font-medium">Industry</Label>
+                            <Label htmlFor="industry" className="text-sm font-medium">Industry</Label>
                             <div className="relative group">
                                 <Briefcase className="absolute left-3.5 top-3 h-4 w-4 text-muted-foreground/50 group-focus-within:text-blue-500 transition-colors" />
                                 <Input
-                                    id="edit_industry"
+                                    id="industry"
                                     {...register("industry")}
                                     className="pl-11 focus-visible:ring-blue-500 transition-all bg-muted/5 border-muted-foreground/20"
                                     placeholder="e.g. Technology"
@@ -127,11 +106,11 @@ export function EditCompanyForm({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                     <div className="space-y-2.5">
-                        <Label htmlFor="edit_employees" className="text-sm font-medium">Number of Employees</Label>
+                        <Label htmlFor="employees" className="text-sm font-medium">Number of Employees</Label>
                         <div className="relative group">
                             <Users className="absolute left-3.5 top-3 h-4 w-4 text-muted-foreground/50 group-focus-within:text-emerald-500 transition-colors" />
                             <Input
-                                id="edit_employees"
+                                id="employees"
                                 type="number"
                                 {...register("employees", { valueAsNumber: true })}
                                 className="pl-11 focus-visible:ring-emerald-500 transition-all bg-muted/5 border-muted-foreground/20"
@@ -141,11 +120,11 @@ export function EditCompanyForm({
                         </div>
                     </div>
                     <div className="space-y-2.5">
-                        <Label htmlFor="edit_revenue" className="text-sm font-medium">Annual Revenue ($)</Label>
+                        <Label htmlFor="revenue" className="text-sm font-medium">Annual Revenue ($)</Label>
                         <div className="relative group">
                             <DollarSign className="absolute left-3.5 top-3 h-4 w-4 text-muted-foreground/50 group-focus-within:text-emerald-500 transition-colors" />
                             <Input
-                                id="edit_revenue"
+                                id="revenue"
                                 type="number"
                                 {...register("revenue", { valueAsNumber: true })}
                                 className="pl-11 focus-visible:ring-emerald-500 transition-all bg-muted/5 border-muted-foreground/20"
@@ -168,9 +147,9 @@ export function EditCompanyForm({
 
                 <div className="grid gap-6">
                     <div className="space-y-2.5">
-                        <Label htmlFor="edit_address" className="text-sm font-medium">Street Address</Label>
+                        <Label htmlFor="address" className="text-sm font-medium">Street Address</Label>
                         <Input
-                            id="edit_address"
+                            id="address"
                             {...register("address")}
                             className="focus-visible:ring-red-500 transition-all bg-muted/5 border-muted-foreground/20"
                             placeholder="123 Business Way"
@@ -179,9 +158,9 @@ export function EditCompanyForm({
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                         <div className="space-y-2.5">
-                            <Label htmlFor="edit_city" className="text-sm font-medium">City</Label>
+                            <Label htmlFor="city" className="text-sm font-medium">City</Label>
                             <Input
-                                id="edit_city"
+                                id="city"
                                 {...register("city")}
                                 className="focus-visible:ring-red-500 transition-all bg-muted/5 border-muted-foreground/20"
                                 placeholder="San Francisco"
@@ -189,9 +168,9 @@ export function EditCompanyForm({
                             />
                         </div>
                         <div className="space-y-2.5">
-                            <Label htmlFor="edit_country" className="text-sm font-medium">Country</Label>
+                            <Label htmlFor="country" className="text-sm font-medium">Country</Label>
                             <Input
-                                id="edit_country"
+                                id="country"
                                 {...register("country")}
                                 className="focus-visible:ring-red-500 transition-all bg-muted/5 border-muted-foreground/20"
                                 placeholder="USA"

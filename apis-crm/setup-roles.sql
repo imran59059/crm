@@ -40,9 +40,10 @@ WHERE slug IN (
   
   -- Deals Management
   'view_deals', 'create_deal', 'edit_deal', 'delete_deal', 'move_deal_stage', 'view_others_deals',
+  'view_all_deals', 'create_all_deals', 'edit_all_deals', 'delete_all_deals', 'manage_all_deals', 'assign_all_deals',
   
   -- Leads Management
-  'view_lead', 'create_lead', 'edit_lead', 'delete_lead', 'assign_lead', 'convert_lead', 'import_leads',
+  'view_leads', 'create_lead', 'edit_lead', 'delete_lead', 'assign_lead', 'convert_lead', 'import_leads',
   
   -- Activities
   'view_activities', 'edit_activity', 'log_activity',
@@ -72,7 +73,7 @@ SELECT
 FROM permissions
 WHERE slug IN (
   -- View access
-  'view_deals', 'view_contacts', 'view_companies', 'view_lead',
+  'view_deals', 'view_contacts', 'view_companies', 'view_leads',
   
   -- Contacts
   'create_contact', 'edit_contact',
@@ -111,7 +112,7 @@ SELECT
 FROM permissions
 WHERE slug IN (
   -- Dashboard
-  'view_contacts', 'view_lead', 'view_reports',
+  'view_contacts', 'view_leads', 'view_reports',
   
   -- Campaigns
   'manage_campaigns',
@@ -120,7 +121,7 @@ WHERE slug IN (
   'view_contacts', 'create_contact', 'edit_contact',
   
   -- Leads
-  'view_lead', 'create_lead', 'edit_lead', 'import_leads', 'assign_lead',
+  'view_leads', 'create_lead', 'edit_lead', 'import_leads', 'assign_lead',
   
   -- Activities
   'view_activities', 'log_activity',
@@ -167,7 +168,7 @@ SELECT
   id
 FROM permissions
 WHERE slug IN (
-  'view_deals', 'view_contacts', 'view_companies', 'view_lead', 
+  'view_deals', 'view_contacts', 'view_companies', 'view_leads', 
   'view_activities', 'view_products', 'view_tickets', 'view_reports'
 )
 ON CONFLICT DO NOTHING;

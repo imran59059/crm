@@ -1,8 +1,8 @@
 const pool = require('../config/database');
 const auditLogger = require('../utils/auditLogger');
 
-// Create Company
-exports.createCompany = async (req, res, next) => {
+// Create Customer
+exports.createCustomer = async (req, res, next) => {
   try {
     const {
       name,
@@ -16,22 +16,22 @@ exports.createCompany = async (req, res, next) => {
     } = req.body;
     const { tenant_id, id: user_id } = req.user;
 
-    // Check if company already exists
-    const existingCompany = await pool.query(
-      'SELECT id, name FROM companies WHERE name ILIKE $1 AND tenant_id = $2',
+    // Check if customer already exists
+    const existingCustomer = await pool.query(
+      'SELECT id, name FROM customers WHERE name ILIKE $1 AND tenant_id = $2',
       [name, tenant_id]
     );
 
-    if (existingCompany.rows.length > 0) {
+    if (existingCustomer.rows.length > 0) {
       return res.status(409).json({
         success: false,
-        message: 'Company with this name already exists',
-        data: existingCompany.rows[0],
+        message: 'Customer with this name already exists',
+        data: existingCustomer.rows[0],
       });
     }
 
     const result = await pool.query(
-      `INSERT INTO companies 
+      `INSERT INTO customers 
        (tenant_id, name, industry, employees, website, revenue, address, city, country, owner_id)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
        RETURNING id, name, industry, website, city, country, created_at`,
@@ -42,14 +42,14 @@ exports.createCompany = async (req, res, next) => {
       tenant_id,
       user_id,
       action: 'CREATE',
-      entity_table: 'companies',
+      entity_table: 'customers',
       entity_id: result.rows[0].id,
       new_values: result.rows[0],
     });
 
     return res.status(201).json({
       success: true,
-      message: 'Company created successfully',
+      message: 'Customer created successfully',
       data: result.rows[0],
     });
   } catch (error) {
@@ -57,16 +57,16 @@ exports.createCompany = async (req, res, next) => {
   }
 };
 
-// Get all companies
-exports.getCompanies = async (req, res, next) => {
+// Get all customers
+exports.getCustomers = async (req, res, next) => {
   try {
     const { tenant_id } = req.user;
     const { search, limit = 50, offset = 0 } = req.query;
 
     let query = `
       SELECT c.*, u.first_name, u.last_name,
-             (SELECT COUNT(*) FROM contacts WHERE company_id = c.id) as contact_count
-      FROM companies c
+             (SELECT COUNT(*) FROM contacts WHERE customer_id = c.id) as contact_count
+      FROM customers c
       LEFT JOIN users u ON c.owner_id = u.id
       WHERE c.tenant_id = $1
     `;
@@ -94,16 +94,16 @@ exports.getCompanies = async (req, res, next) => {
   }
 };
 
-// Get single company
-exports.getCompanyById = async (req, res, next) => {
+// Get single customer
+exports.getCustomerById = async (req, res, next) => {
   try {
     const { id } = req.params;
     const { tenant_id } = req.user;
 
     const result = await pool.query(
       `SELECT c.*, u.first_name, u.last_name,
-              (SELECT COUNT(*) FROM contacts WHERE company_id = c.id) as contact_count
-       FROM companies c
+              (SELECT COUNT(*) FROM contacts WHERE customer_id = c.id) as contact_count
+       FROM customers c
        LEFT JOIN users u ON c.owner_id = u.id
        WHERE c.id = $1 AND c.tenant_id = $2`,
       [id, tenant_id]
@@ -112,7 +112,7 @@ exports.getCompanyById = async (req, res, next) => {
     if (result.rows.length === 0) {
       return res.status(404).json({
         success: false,
-        message: 'Company not found',
+        message: 'Customer not found',
       });
     }
 
@@ -125,8 +125,8 @@ exports.getCompanyById = async (req, res, next) => {
   }
 };
 
-// Update Company
-exports.updateCompany = async (req, res, next) => {
+// Update Customer
+exports.updateCustomer = async (req, res, next) => {
   try {
     const { id } = req.params;
     const {
@@ -141,36 +141,36 @@ exports.updateCompany = async (req, res, next) => {
     } = req.body;
     const { tenant_id, id: user_id } = req.user;
 
-    // Check if company exists
-    const existingCompany = await pool.query(
-      'SELECT * FROM companies WHERE id = $1 AND tenant_id = $2',
+    // Check if customer exists
+    const existingCustomer = await pool.query(
+      'SELECT * FROM customers WHERE id = $1 AND tenant_id = $2',
       [id, tenant_id]
     );
 
-    if (existingCompany.rows.length === 0) {
+    if (existingCustomer.rows.length === 0) {
       return res.status(404).json({
         success: false,
-        message: 'Company not found',
+        message: 'Customer not found',
       });
     }
 
     // Check if name is being changed to an existing name
-    if (name && name !== existingCompany.rows[0].name) {
+    if (name && name !== existingCustomer.rows[0].name) {
       const nameCheck = await pool.query(
-        'SELECT id FROM companies WHERE name ILIKE $1 AND tenant_id = $2 AND id != $3',
+        'SELECT id FROM customers WHERE name ILIKE $1 AND tenant_id = $2 AND id != $3',
         [name, tenant_id, id]
       );
 
       if (nameCheck.rows.length > 0) {
         return res.status(409).json({
           success: false,
-          message: 'Company with this name already exists',
+          message: 'Customer with this name already exists',
         });
       }
     }
 
     const result = await pool.query(
-      `UPDATE companies 
+      `UPDATE customers 
        SET name = $1, industry = $2, employees = $3, website = $4, 
            revenue = $5, address = $6, city = $7, country = $8, updated_at = CURRENT_TIMESTAMP
        WHERE id = $9 AND tenant_id = $10
@@ -182,15 +182,15 @@ exports.updateCompany = async (req, res, next) => {
       tenant_id,
       user_id,
       action: 'UPDATE',
-      entity_table: 'companies',
+      entity_table: 'customers',
       entity_id: id,
-      old_values: existingCompany.rows[0],
+      old_values: existingCustomer.rows[0],
       new_values: result.rows[0],
     });
 
     return res.json({
       success: true,
-      message: 'Company updated successfully',
+      message: 'Customer updated successfully',
       data: result.rows[0],
     });
   } catch (error) {
@@ -198,40 +198,40 @@ exports.updateCompany = async (req, res, next) => {
   }
 };
 
-// Delete Company
-exports.deleteCompany = async (req, res, next) => {
+// Delete Customer
+exports.deleteCustomer = async (req, res, next) => {
   try {
     const { id } = req.params;
     const { tenant_id, id: user_id } = req.user;
 
-    // Check if company exists
-    const existingCompany = await pool.query(
-      'SELECT * FROM companies WHERE id = $1 AND tenant_id = $2',
+    // Check if customer exists
+    const existingCustomer = await pool.query(
+      'SELECT * FROM customers WHERE id = $1 AND tenant_id = $2',
       [id, tenant_id]
     );
 
-    if (existingCompany.rows.length === 0) {
+    if (existingCustomer.rows.length === 0) {
       return res.status(404).json({
         success: false,
-        message: 'Company not found',
+        message: 'Customer not found',
       });
     }
 
-    // Check if company has contacts
+    // Check if customer has contacts
     const contactCount = await pool.query(
-      'SELECT COUNT(*) as count FROM contacts WHERE company_id = $1',
+      'SELECT COUNT(*) as count FROM contacts WHERE customer_id = $1',
       [id]
     );
 
     if (parseInt(contactCount.rows[0].count) > 0) {
       return res.status(400).json({
         success: false,
-        message: 'Cannot delete company with existing contacts. Please remove or reassign contacts first.',
+        message: 'Cannot delete customer with existing contacts. Please remove or reassign contacts first.',
       });
     }
 
     await pool.query(
-      'DELETE FROM companies WHERE id = $1 AND tenant_id = $2',
+      'DELETE FROM customers WHERE id = $1 AND tenant_id = $2',
       [id, tenant_id]
     );
 
@@ -239,19 +239,20 @@ exports.deleteCompany = async (req, res, next) => {
       tenant_id,
       user_id,
       action: 'DELETE',
-      entity_table: 'companies',
+      entity_table: 'customers',
       entity_id: id,
-      old_values: existingCompany.rows[0],
+      old_values: existingCustomer.rows[0],
     });
 
     return res.json({
       success: true,
-      message: 'Company deleted successfully',
+      message: 'Customer deleted successfully',
     });
   } catch (error) {
     next(error);
   }
 };
+
 // Get unique industries for a tenant
 exports.getIndustries = async (req, res, next) => {
   try {
@@ -259,7 +260,7 @@ exports.getIndustries = async (req, res, next) => {
 
     const result = await pool.query(
       `SELECT DISTINCT industry 
-       FROM companies 
+       FROM customers 
        WHERE tenant_id = $1 AND industry IS NOT NULL AND industry != ''
        ORDER BY industry ASC`,
       [tenant_id]

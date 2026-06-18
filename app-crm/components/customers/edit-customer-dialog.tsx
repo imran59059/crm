@@ -5,8 +5,8 @@ import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { toast } from "sonner"
 import { Loader2, Building2, Globe, Users, DollarSign, MapPin } from "lucide-react"
-import { createCompanySchema, type CreateCompanyFormData } from "@/lib/validations/companies"
-import { useUpdateCompany } from "@/hooks/queries/use-companies"
+import { createCustomerSchema, type CreateCustomerFormData } from "@/lib/validations/customers"
+import { useUpdateCustomer } from "@/hooks/queries/use-customers"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -17,28 +17,28 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@/components/ui/dialog"
-import type { Company } from "@/lib/types/companies"
+import type { Customer } from "@/lib/types/customers"
 
-interface EditCompanyDialogProps {
+interface EditCustomerDialogProps {
     open: boolean
     onClose: () => void
-    company: Company | null
+    customer: Customer | null
 }
 
-export function EditCompanyDialog({
+export function EditCustomerDialog({
     open,
     onClose,
-    company
-}: EditCompanyDialogProps) {
-    const updateCompanyMutation = useUpdateCompany()
+    customer
+}: EditCustomerDialogProps) {
+    const updateCustomerMutation = useUpdateCustomer()
 
     const {
         register,
         handleSubmit,
         formState: { errors },
         reset,
-    } = useForm<CreateCompanyFormData>({
-        resolver: zodResolver(createCompanySchema),
+    } = useForm<CreateCustomerFormData>({
+        resolver: zodResolver(createCustomerSchema),
         defaultValues: {
             name: '',
             industry: '',
@@ -51,24 +51,24 @@ export function EditCompanyDialog({
         },
     })
 
-    // Populate form when company/open changes
+    // Populate form when customer/open changes
     useEffect(() => {
-        if (open && company) {
+        if (open && customer) {
             reset({
-                name: company.name || '',
-                industry: company.industry || '',
-                website: company.website || '',
-                employees: company.employees || undefined,
-                revenue: company.revenue || undefined,
-                address: company.address || '',
-                city: company.city || '',
-                country: company.country || '',
+                name: customer.name || '',
+                industry: customer.industry || '',
+                website: customer.website || '',
+                employees: customer.employees || undefined,
+                revenue: customer.revenue || undefined,
+                address: customer.address || '',
+                city: customer.city || '',
+                country: customer.country || '',
             })
         }
-    }, [open, company, reset])
+    }, [open, customer, reset])
 
-    const onSubmit = async (data: CreateCompanyFormData) => {
-        if (!company) return
+    const onSubmit = async (data: CreateCustomerFormData) => {
+        if (!customer) return
 
         // Clean data for API
         const cleanData = {
@@ -82,7 +82,7 @@ export function EditCompanyDialog({
             revenue: (data.revenue !== undefined && !isNaN(data.revenue)) ? data.revenue : undefined,
         }
 
-        updateCompanyMutation.mutate({ id: company.id, data: cleanData as any }, {
+        updateCustomerMutation.mutate({ id: customer.id, data: cleanData as any }, {
             onSuccess: () => {
                 onClose()
             }
@@ -99,24 +99,24 @@ export function EditCompanyDialog({
                 <DialogHeader>
                     <DialogTitle className="text-2xl font-bold bg-gradient-to-r from-blue-600 to-pink-600 bg-clip-text text-transparent flex items-center gap-2">
                         <Building2 className="text-blue-600" size={24} />
-                        Edit Company
+                        Edit Customer
                     </DialogTitle>
-                    <DialogDescription>Update company profile information</DialogDescription>
+                    <DialogDescription>Update customer profile information</DialogDescription>
                 </DialogHeader>
 
                 <form onSubmit={handleSubmit(onSubmit)} className="space-y-6 mt-4">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                        {/* Company Name */}
+                        {/* Customer Name */}
                         <div className="space-y-2 col-span-1 md:col-span-2">
                             <Label htmlFor="edit_name" className="text-sm font-semibold flex items-center gap-2">
                                 <Building2 size={14} className="text-muted-foreground" />
-                                Company Name <span className="text-destructive">*</span>
+                                Customer Name <span className="text-destructive">*</span>
                             </Label>
                             <Input
                                 id="edit_name"
                                 {...register("name")}
                                 placeholder="Acme Corporation"
-                                disabled={updateCompanyMutation.isPending}
+                                disabled={updateCustomerMutation.isPending}
                                 className="rounded-xl border-slate-200 focus:ring-blue-500/20 py-5"
                             />
                             {errors.name && (
@@ -134,7 +134,7 @@ export function EditCompanyDialog({
                                 id="edit_website"
                                 {...register("website")}
                                 placeholder="https://example.com"
-                                disabled={updateCompanyMutation.isPending}
+                                disabled={updateCustomerMutation.isPending}
                                 className="rounded-xl border-slate-200 focus:ring-blue-500/20"
                             />
                             {errors.website && (
@@ -152,7 +152,7 @@ export function EditCompanyDialog({
                                 id="edit_industry"
                                 {...register("industry")}
                                 placeholder="Technology, Finance, etc."
-                                disabled={updateCompanyMutation.isPending}
+                                disabled={updateCustomerMutation.isPending}
                                 className="rounded-xl border-slate-200 focus:ring-blue-500/20"
                             />
                         </div>
@@ -168,7 +168,7 @@ export function EditCompanyDialog({
                                 type="number"
                                 {...register("employees", { valueAsNumber: true })}
                                 placeholder="100"
-                                disabled={updateCompanyMutation.isPending}
+                                disabled={updateCustomerMutation.isPending}
                                 className="rounded-xl border-slate-200 focus:ring-blue-500/20"
                             />
                         </div>
@@ -184,7 +184,7 @@ export function EditCompanyDialog({
                                 type="number"
                                 {...register("revenue", { valueAsNumber: true })}
                                 placeholder="1000000"
-                                disabled={updateCompanyMutation.isPending}
+                                disabled={updateCustomerMutation.isPending}
                                 className="rounded-xl border-slate-200 focus:ring-blue-500/20"
                             />
                         </div>
@@ -199,7 +199,7 @@ export function EditCompanyDialog({
                                 id="edit_city"
                                 {...register("city")}
                                 placeholder="San Francisco"
-                                disabled={updateCompanyMutation.isPending}
+                                disabled={updateCustomerMutation.isPending}
                                 className="rounded-xl border-slate-200 focus:ring-blue-500/20"
                             />
                         </div>
@@ -214,7 +214,7 @@ export function EditCompanyDialog({
                                 id="edit_country"
                                 {...register("country")}
                                 placeholder="USA"
-                                disabled={updateCompanyMutation.isPending}
+                                disabled={updateCustomerMutation.isPending}
                                 className="rounded-xl border-slate-200 focus:ring-blue-500/20"
                             />
                         </div>
@@ -229,7 +229,7 @@ export function EditCompanyDialog({
                                 id="edit_address"
                                 {...register("address")}
                                 placeholder="123 Business Way, Suite 100"
-                                disabled={updateCompanyMutation.isPending}
+                                disabled={updateCustomerMutation.isPending}
                                 className="rounded-xl border-slate-200 focus:ring-blue-500/20"
                             />
                         </div>
@@ -240,23 +240,23 @@ export function EditCompanyDialog({
                             type="button"
                             variant="ghost"
                             onClick={handleClose}
-                            disabled={updateCompanyMutation.isPending}
+                            disabled={updateCustomerMutation.isPending}
                             className="rounded-xl hover:bg-slate-100 font-semibold"
                         >
                             Cancel
                         </Button>
                         <Button
                             type="submit"
-                            disabled={updateCompanyMutation.isPending}
+                            disabled={updateCustomerMutation.isPending}
                             className="rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-600/20 px-8 py-6 h-auto"
                         >
-                            {updateCompanyMutation.isPending ? (
+                            {updateCustomerMutation.isPending ? (
                                 <>
                                     <Loader2 className="mr-2 h-5 w-5 animate-spin" />
                                     Updating...
                                 </>
                             ) : (
-                                "Update Company"
+                                "Update Customer"
                             )}
                         </Button>
                     </div>

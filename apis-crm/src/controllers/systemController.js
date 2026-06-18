@@ -9,7 +9,7 @@ exports.seedPermissions = async (req, res, next) => {
       { slug: 'create_lead', description: 'Create new leads' },
       { slug: 'edit_lead', description: 'Edit existing leads' },
       { slug: 'delete_lead', description: 'Delete leads' },
-      { slug: 'convert_lead', description: 'Convert leads to contacts/companies' },
+      { slug: 'convert_lead', description: 'Convert leads to contacts/customers' },
       { slug: 'import_leads', description: 'Import leads from CSV/Excel' },
       { slug: 'assign_lead', description: 'Assign leads to other users' },
 
@@ -19,11 +19,11 @@ exports.seedPermissions = async (req, res, next) => {
       { slug: 'edit_contact', description: 'Edit contact details' },
       { slug: 'delete_contact', description: 'Delete contact' },
 
-      // 3. Companies Management
-      { slug: 'view_companies', description: 'View companies list' },
-      { slug: 'create_company', description: 'Create new company' },
-      { slug: 'edit_company', description: 'Edit company details' },
-      { slug: 'delete_company', description: 'Delete company' },
+      // 3. Customers Management
+      { slug: 'view_customers', description: 'View customers list' },
+      { slug: 'create_customer', description: 'Create new customer' },
+      { slug: 'edit_customer', description: 'Edit customer details' },
+      { slug: 'delete_customer', description: 'Delete customer' },
 
       // 4. Sales & Deals (Pipeline)
       { slug: 'view_deals', description: 'View deals pipeline' },
@@ -32,6 +32,12 @@ exports.seedPermissions = async (req, res, next) => {
       { slug: 'delete_deal', description: 'Delete deals' },
       { slug: 'move_deal_stage', description: 'Change deal stage (drag & drop)' },
       { slug: 'view_others_deals', description: 'View deals assigned to other users' },
+      { slug: 'view_all_deals', description: 'View all deals across the system' },
+      { slug: 'create_all_deals', description: 'Create deals for any user' },
+      { slug: 'edit_all_deals', description: 'Edit any deal in the system' },
+      { slug: 'delete_all_deals', description: 'Delete any deal in the system' },
+      { slug: 'manage_all_deals', description: 'Manage/move any deal in the system' },
+      { slug: 'assign_all_deals', description: 'Assign any deal to other users' },
 
       // 5. Activities & Tasks
       { slug: 'view_activities', description: 'View activity logs' },

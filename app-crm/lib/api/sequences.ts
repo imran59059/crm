@@ -49,5 +49,11 @@ export const sequenceApi = {
         api.post<any>("/sequences/enroll", { sequence_id, lead_id }),
 
     bulkEnroll: (data: { sequence_id: string, target_type: 'lead' | 'contact', filters: any }) =>
-        api.post<any>("/sequences/bulk-enroll", data)
+        api.post<any>("/sequences/bulk-enroll", data),
+
+    getLeadEnrollments: (leadId: string | number) =>
+        api.get<any>(`/sequences/leads/${leadId}/enrollments`),
+
+    unenroll: (enrollmentId: string | number) =>
+        api.delete<any>(`/sequences/enrollments/${enrollmentId}`)
 };

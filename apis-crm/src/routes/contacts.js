@@ -26,7 +26,7 @@ const createContactSchema = Joi.object({
   email: Joi.string().email().required(),
   phone: Joi.string().max(50).optional().allow('', null),
   position: Joi.string().max(100).optional().allow('', null),
-  company_id: Joi.string().uuid().optional().allow(null),
+  customer_id: Joi.string().uuid().optional().allow(null),
   is_vip: Joi.boolean().optional(),
   list_ids: Joi.array().items(Joi.string().uuid()).optional(),
 });
@@ -37,7 +37,7 @@ const updateContactSchema = Joi.object({
   email: Joi.string().email().optional().allow('', null),
   phone: Joi.string().max(50).optional().allow('', null),
   position: Joi.string().max(100).optional().allow('', null),
-  company_id: Joi.string().uuid().optional().allow(null),
+  customer_id: Joi.string().uuid().optional().allow(null),
   is_vip: Joi.boolean().optional(),
   list_ids: Joi.array().items(Joi.string().uuid()).optional(),
 });

@@ -10,6 +10,7 @@ router.use(setTenantContext);
 
 // STEP 15: Log Activities
 router.post('/', validate(logActivitySchema), activityController.logActivity);
+router.post('/send-email', activityController.sendEmailActivity);
 router.get('/lead/:lead_id', activityController.getActivitiesByLead);
 router.put('/:id', activityController.updateActivity);
 router.delete('/:id', activityController.deleteActivity);

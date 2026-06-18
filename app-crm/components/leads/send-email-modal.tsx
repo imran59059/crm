@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useRef, useEffect } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -54,6 +54,47 @@ export function SendEmailModal({ isOpen, onClose, lead, onSuccess }: SendEmailMo
         subject: '',
         body: ''
     })
+    const textareaRef = useRef<HTMLTextAreaElement>(null)
+
+    useEffect(() => {
+        if (isOpen) {
+            setFormData({
+                to: lead.email || '',
+                subject: '',
+                body: ''
+            })
+            setSelectedTemplate('none')
+        }
+    }, [isOpen, lead.id, lead.email])
+
+    const insertVariable = () => {
+        const name = `${lead.first_name} ${lead.last_name}`.trim()
+        const textarea = textareaRef.current
+
+        if (textarea) {
+            const start = textarea.selectionStart
+            const end = textarea.selectionEnd
+            const text = formData.body
+            const before = text.substring(0, start)
+            const after = text.substring(end, text.length)
+
+            setFormData({
+                ...formData,
+                body: before + name + after
+            })
+
+            // Reset cursor position after React re-render
+            setTimeout(() => {
+                textarea.focus()
+                textarea.setSelectionRange(start + name.length, start + name.length)
+            }, 0)
+        } else {
+            setFormData({
+                ...formData,
+                body: formData.body + name
+            })
+        }
+    }
 
     const handleTemplateChange = (templateId: string) => {
         setSelectedTemplate(templateId)
@@ -72,21 +113,19 @@ export function SendEmailModal({ isOpen, onClose, lead, onSuccess }: SendEmailMo
         e.preventDefault()
         try {
             setIsLoading(true)
-            // Simulating Activity Logging
-            await activitiesApi.log({
-                type: "Email",
-                lead_id: lead.id,
+            await activitiesApi.sendEmail({
+                to: formData.to,
                 subject: formData.subject || "Sent Email",
-                description: formData.body,
-                occurred_at: new Date()
+                body: formData.body,
+                lead_id: lead.id
             })
 
-            toast.success("Email sent successfully (UI Simulation)")
+            toast.success("Email sent successfully")
             onSuccess()
             onClose()
         } catch (error) {
-            console.error("Failed to log email activity:", error)
-            toast.error("Failed to process email")
+            console.error("Failed to send email:", error)
+            toast.error("Failed to send email")
         } finally {
             setIsLoading(false)
         }
@@ -99,7 +138,7 @@ export function SendEmailModal({ isOpen, onClose, lead, onSuccess }: SendEmailMo
                 onClick={(e) => e.stopPropagation()}
             >
                 <form onSubmit={handleSubmit}>
-                    <DialogHeader className="p-6 bg-gradient-to-r from-emerald-600 to-teal-700 text-white">
+                    <DialogHeader className="p-6 bg-primary/80 text-white">
                         <div className="flex items-center gap-3">
                             <div className="p-2 bg-white/20 rounded-lg backdrop-blur-sm">
                                 <Mail size={20} className="text-white" />
@@ -124,6 +163,7 @@ export function SendEmailModal({ isOpen, onClose, lead, onSuccess }: SendEmailMo
                                     className="border-slate-200 bg-slate-50/50 font-medium"
                                     placeholder="email@example.com"
                                     required
+                                    disabled={true}
                                 />
                             </div>
                             <div className="flex-1 space-y-2">
@@ -162,7 +202,7 @@ export function SendEmailModal({ isOpen, onClose, lead, onSuccess }: SendEmailMo
                             <div className="border border-slate-200 rounded-xl overflow-hidden focus-within:ring-2 focus-within:ring-emerald-500/20 transition-all">
                                 {/* Toolbar Placeholder */}
                                 <div className="bg-muted border-b border-border p-2 flex items-center gap-1">
-                                    <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:bg-card hover:text-primary transition-colors">
+                                    {/* <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:bg-card hover:text-primary transition-colors">
                                         <Bold size={16} />
                                     </Button>
                                     <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:bg-card hover:text-primary transition-colors">
@@ -174,12 +214,13 @@ export function SendEmailModal({ isOpen, onClose, lead, onSuccess }: SendEmailMo
                                     <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:bg-card hover:text-primary transition-colors">
                                         <LinkIcon size={16} />
                                     </Button>
-                                    <div className="w-px h-4 bg-border mx-1" />
-                                    <Button type="button" variant="ghost" size="sm" className="h-8 text-[11px] font-bold text-muted-foreground uppercase tracking-tight">
-                                        Variable: [Lead Name]
+                                    <div className="w-px h-4 bg-border mx-1" /> */}
+                                    <Button type="button" variant="ghost" size="sm" onClick={insertVariable} className="h-8 text-[11px] font-bold text-muted-foreground uppercase tracking-tight">
+                                        [Lead Name]
                                     </Button>
                                 </div>
                                 <Textarea
+                                    ref={textareaRef}
                                     value={formData.body}
                                     onChange={(e) => setFormData({ ...formData, body: e.target.value })}
                                     className="min-h-[250px] border-none rounded-none focus-visible:ring-0 text-sm leading-relaxed p-4"
@@ -191,15 +232,15 @@ export function SendEmailModal({ isOpen, onClose, lead, onSuccess }: SendEmailMo
                     </div>
 
                     <DialogFooter className="p-6 bg-muted/30 border-t border-border flex items-center justify-between gap-3">
-                        <Button type="button" variant="ghost" className="text-muted-foreground hover:text-foreground hover:bg-muted">
+                        {/* <Button type="button" variant="ghost" className="text-muted-foreground hover:text-foreground hover:bg-muted">
                             <Paperclip size={18} className="mr-2" />
                             Attach File
-                        </Button>
+                        </Button> */}
                         <div className="flex items-center gap-3">
-                            <Button type="button" variant="outline" onClick={onClose} disabled={isLoading} className="border-slate-300">
+                            {/* <Button type="button" variant="outline" onClick={onClose} disabled={isLoading} className="border-slate-300">
                                 Save as Draft
-                            </Button>
-                            <Button type="submit" disabled={isLoading} className="bg-emerald-600 hover:bg-emerald-700 text-white px-8 font-bold shadow-lg shadow-emerald-200 group">
+                            </Button> */}
+                            <Button type="submit" disabled={isLoading} className="bg-primary/80 hover:bg-primary/50 text-white px-8 font-bold group">
                                 {isLoading ? (
                                     <>
                                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react"
-import { X, ArrowLeft, ArrowRight, Mail, Phone, PhoneIncoming, PhoneOutgoing, MessageSquare, CheckCircle2, ChevronDown, ChevronUp, UserCheck, User, Zap, Target, Loader2, Clock, Calendar, Briefcase, Building2, Globe, DollarSign } from "lucide-react"
+import { X, ArrowLeft, ArrowRight, Mail, Phone, PhoneIncoming, PhoneOutgoing, MessageSquare, CheckCircle2, ChevronDown, ChevronUp, UserCheck, User, Zap, Target, Loader2, Clock, Calendar, Briefcase, Building2, Globe, DollarSign, Trash2, Play, AlertCircle } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -12,6 +12,7 @@ import { LogCallModal } from "./leads/log-call-modal"
 import { SendEmailModal } from "./leads/send-email-modal"
 import { ScheduleModal } from "./leads/schedule-modal"
 import { AddNoteModal } from "./leads/add-note-modal"
+import { sequenceApi } from "@/lib/api/sequences"
 
 interface LeadDetailsProps {
     lead: Lead | null
@@ -165,6 +166,7 @@ export function LeadDetails({ lead, onClose, allLeads, currentIndex, onNavigate,
                     {[
                         { id: "overview", label: "Overview", icon: Target },
                         { id: "scoring", label: "Lead Scoring", icon: Zap },
+                        { id: "sequences", label: "Sequences", icon: Clock },
                         { id: "activity", label: "Activity", icon: MessageSquare }
                     ].map((tab) => (
                         <button
@@ -216,7 +218,7 @@ export function LeadDetails({ lead, onClose, allLeads, currentIndex, onNavigate,
                                         ))}
                                     </div>
                                 </div>
-                                
+
                                 {/* Activity Card */}
                                 <Card className="overflow-hidden border-border">
                                     <CardHeader className="bg-muted/30 pb-3 border-b border-border/50">
@@ -253,11 +255,11 @@ export function LeadDetails({ lead, onClose, allLeads, currentIndex, onNavigate,
                                     </CardContent>
                                 </Card>
                             </div>
-                            
+
                             {/* Side Info */}
                             <div className="space-y-6">
                                 <div className="border border-border rounded-xl overflow-hidden">
-                                     <div className="p-4 space-y-4 bg-card">
+                                    <div className="p-4 space-y-4 bg-card">
                                         {[
                                             { label: "Phone", value: lead.phone, icon: Phone, color: "text-blue-500" },
                                             { label: "Email", value: lead.email, icon: Mail, color: "text-indigo-500" },
@@ -270,7 +272,7 @@ export function LeadDetails({ lead, onClose, allLeads, currentIndex, onNavigate,
                                                 <p className="text-sm font-medium">{item.value || "—"}</p>
                                             </div>
                                         ))}
-                                     </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -278,15 +280,18 @@ export function LeadDetails({ lead, onClose, allLeads, currentIndex, onNavigate,
                     {activeTab === "scoring" && (
                         <LeadScoringTab leadId={lead.id} onScoreUpdate={onUpdate} />
                     )}
+                    {activeTab === "sequences" && (
+                        <LeadSequencesTab leadId={lead.id} onUpdate={onUpdate} />
+                    )}
                     {activeTab === "activity" && (
-                         <div className="max-w-3xl mx-auto">
+                        <div className="max-w-3xl mx-auto">
                             {/* Full Activity View Simplified */}
                             <p className="text-sm text-muted-foreground mb-4">Full activity history for {getLeadFullName()}</p>
                             {/* ... more simplified view ... */}
-                         </div>
+                        </div>
                     )}
                 </div>
-                
+
                 {/* Modals needed specifically for lead details */}
                 <LogCallModal
                     isOpen={isLogCallModalOpen}
@@ -402,13 +407,12 @@ export function LeadDetails({ lead, onClose, allLeads, currentIndex, onNavigate,
                                 <span className="text-xl">⋯</span>
                             </button>
                         </div>
-                    </div>
-
-                    {/* Tabs */}
+                    </div>                    {/* Tabs */}
                     <div className="border-b border-border px-4 md:px-6 flex gap-4 md:gap-6 flex-shrink-0 overflow-x-auto bg-muted/20">
                         {[
                             { id: "overview", label: "Overview", icon: Target },
                             { id: "scoring", label: "Lead Scoring", icon: Zap },
+                            { id: "sequences", label: "Sequences", icon: Clock },
                             { id: "activity", label: "Activity", icon: MessageSquare }
                         ].map((tab) => (
                             <button
@@ -481,7 +485,7 @@ export function LeadDetails({ lead, onClose, allLeads, currentIndex, onNavigate,
                                                                     <div className="flex items-center justify-between mb-0.5">
                                                                         <p className="text-sm font-bold text-foreground truncate">{activity.subject}</p>
                                                                         <span className="text-[10px] font-medium text-slate-400 whitespace-nowrap">
-                                                                            {format(new Date(activity.occurred_at), "MMM d, HH:mm")}
+                                                                            {format(new Date(activity.occurred_at), "MMM d, yyyy · HH:mm")}
                                                                         </span>
                                                                     </div>
                                                                     {activity.description && (activity.description.startsWith('status_flow:') || activity.description.includes('status was changed to')) ? (
@@ -660,6 +664,12 @@ export function LeadDetails({ lead, onClose, allLeads, currentIndex, onNavigate,
 
                         {activeTab === "scoring" && (
                             <LeadScoringTab leadId={lead.id} onScoreUpdate={onUpdate} />
+                        )}
+
+                        {activeTab === "sequences" && (
+                            <div className="p-4 md:p-6 max-w-3xl mx-auto">
+                                <LeadSequencesTab leadId={lead.id} onUpdate={onUpdate} />
+                            </div>
                         )}
 
                         {activeTab === "activity" && (
@@ -860,3 +870,209 @@ export function LeadDetails({ lead, onClose, allLeads, currentIndex, onNavigate,
         </>
     )
 }
+
+interface LeadSequencesTabProps {
+    leadId: string | number
+    onUpdate?: () => void
+}
+
+import { Sequence } from "@/lib/api/sequences"
+
+export function LeadSequencesTab({ leadId, onUpdate }: LeadSequencesTabProps) {
+    const [enrollments, setEnrollments] = useState<any[]>([])
+    const [activeSequences, setActiveSequences] = useState<Sequence[]>([])
+    const [selectedSequenceId, setSelectedSequenceId] = useState<string>("")
+    const [isLoading, setIsLoading] = useState(true)
+    const [isEnrolling, setIsEnrolling] = useState(false)
+    const [isUnenrollingId, setIsUnenrollingId] = useState<string | null>(null)
+
+    const fetchData = useCallback(async () => {
+        try {
+            setIsLoading(true)
+            const [enrollmentsRes, sequencesRes] = await Promise.all([
+                sequenceApi.getLeadEnrollments(leadId),
+                sequenceApi.getAll()
+            ])
+
+            if (enrollmentsRes.success) {
+                setEnrollments(enrollmentsRes.data)
+            }
+            if (sequencesRes.success) {
+                // Only show active or paused sequences that the lead is NOT already enrolled in
+                const enrolledSeqIds = new Set(enrollmentsRes.data.map((e: any) => e.sequence_id.toString()))
+                const active = sequencesRes.data.filter((s: Sequence) =>
+                    (s.status === 'active' || s.status === 'paused') && !enrolledSeqIds.has(s.id.toString())
+                )
+                setActiveSequences(active)
+            }
+        } catch (error) {
+            console.error("Failed to load sequence details:", error)
+            toast.error("Failed to load sequence details")
+        } finally {
+            setIsLoading(false)
+        }
+    }, [leadId])
+
+    useEffect(() => {
+        fetchData()
+    }, [fetchData])
+
+    const handleEnroll = async () => {
+        if (!selectedSequenceId) return
+        try {
+            setIsEnrolling(true)
+            const res = await sequenceApi.enroll(selectedSequenceId, leadId)
+            if (res.success) {
+                toast.success("Successfully enrolled in sequence")
+                setSelectedSequenceId("")
+                fetchData()
+                if (onUpdate) onUpdate()
+            } else {
+                toast.error(res.message || "Failed to enroll lead")
+            }
+        } catch (error: any) {
+            toast.error(error.message || "Failed to enroll lead")
+        } finally {
+            setIsEnrolling(false)
+        }
+    }
+
+    const handleUnenroll = async (enrollmentId: string | number) => {
+        if (!confirm("Are you sure you want to unenroll this lead from the sequence?")) return
+        try {
+            setIsUnenrollingId(enrollmentId.toString())
+            const res = await sequenceApi.unenroll(enrollmentId)
+            if (res.success) {
+                toast.success("Successfully unenrolled from sequence")
+                fetchData()
+                if (onUpdate) onUpdate()
+            } else {
+                toast.error(res.message || "Failed to unenroll lead")
+            }
+        } catch (error: any) {
+            toast.error(error.message || "Failed to unenroll lead")
+        } finally {
+            setIsUnenrollingId(null)
+        }
+    }
+
+    if (isLoading) {
+        return (
+            <div className="flex flex-col items-center justify-center py-12 gap-3 text-muted-foreground animate-pulse">
+                <Loader2 size={24} className="animate-spin text-primary" />
+                <p className="text-xs italic">Loading sequence enrollments...</p>
+            </div>
+        )
+    }
+
+    return (
+        <div className="space-y-6">
+            {/* Quick Enroll Section */}
+            {/* <div className="border border-border rounded-xl p-5 bg-primary/5">
+                <h3 className="font-bold text-foreground mb-3 text-sm flex items-center gap-2">
+                    <Zap className="h-4 w-4 text-primary" />
+                    Quick Enroll
+                </h3>
+                <div className="flex flex-col sm:flex-row gap-3 items-end sm:items-center">
+                    <div className="flex-1 w-full space-y-1.5">
+                        <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Select Active/Paused Sequence</label>
+                        <select
+                            value={selectedSequenceId}
+                            onChange={(e) => setSelectedSequenceId(e.target.value)}
+                            className="w-full rounded-lg border border-border bg-card px-3 py-2.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all appearance-none pr-8"
+                        >
+                            <option value="">Choose a sequence...</option>
+                            {activeSequences.map((seq) => (
+                                <option key={seq.id} value={seq.id}>
+                                    {seq.name} ({seq.status}) - {seq.step_count || 0} steps
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+                    <button
+                        onClick={handleEnroll}
+                        disabled={isEnrolling || !selectedSequenceId}
+                        className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-primary text-primary-foreground px-5 py-2.5 rounded-lg text-sm font-bold shadow-md hover:bg-primary/95 transition-all disabled:opacity-50 h-[38px] whitespace-nowrap"
+                    >
+                        {isEnrolling ? <Loader2 size={16} className="animate-spin" /> : <Play size={14} fill="currentColor" />}
+                        Enroll Lead
+                    </button>
+                </div>
+                {activeSequences.length === 0 && (
+                    <p className="text-[10px] text-muted-foreground mt-2">
+                        No additional active sequences available for enrollment.
+                    </p>
+                )}
+            </div> */}
+
+            {/* Enrolled Sequences List */}
+            <div className="space-y-3">
+                <h3 className="font-bold text-foreground text-sm uppercase tracking-wider">Sequence Enrollments ({enrollments.length})</h3>
+                {enrollments.length > 0 ? (
+                    <div className="border border-border rounded-xl overflow-hidden divide-y divide-border bg-card shadow-sm">
+                        {enrollments.map((item) => {
+                            const isEnrolled = item.status === 'enrolled' || item.status === 'active';
+                            return (
+                                <div key={item.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-muted/10 transition-colors">
+                                    <div className="space-y-1">
+                                        <div className="flex items-center gap-2 flex-wrap">
+                                            <span className="font-bold text-sm text-foreground">{item.sequence_name}</span>
+                                            <span className={cn(
+                                                "px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-wider border",
+                                                item.status === 'completed' ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20" :
+                                                    isEnrolled ? "bg-blue-500/10 text-blue-600 border-blue-500/20" :
+                                                        "bg-slate-500/10 text-slate-600 border-slate-500/20"
+                                            )}>
+                                                {item.status}
+                                            </span>
+                                        </div>
+                                        <div className="flex items-center gap-x-4 gap-y-1 flex-wrap text-xs text-muted-foreground">
+                                            <span className="flex items-center gap-1">
+                                                <Clock size={12} />
+                                                Enrolled: {format(new Date(item.created_at), "MMM d, yyyy")}
+                                            </span>
+                                            {isEnrolled && (
+                                                <span className="flex items-center gap-1 font-medium text-primary">
+                                                    <Zap size={12} />
+                                                    Current step: {item.current_step_order !== null && item.current_step_order !== undefined ? item.current_step_order + 1 : 1} of {item.step_count || 1}
+                                                </span>
+                                            )}
+                                            {isEnrolled && item.next_run_at && (
+                                                <span className="flex items-center gap-1 text-amber-600">
+                                                    <Calendar size={12} />
+                                                    Next Run: {format(new Date(item.next_run_at), "MMM d, HH:mm")}
+                                                </span>
+                                            )}
+                                        </div>
+                                    </div>
+                                    <div className="flex items-center gap-2 self-end sm:self-center">
+                                        {isEnrolled && (
+                                            <button
+                                                onClick={() => handleUnenroll(item.id)}
+                                                disabled={isUnenrollingId === item.id.toString()}
+                                                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-destructive/20 text-destructive hover:bg-destructive/5 px-3 py-1.5 text-xs font-bold transition-all disabled:opacity-50"
+                                            >
+                                                {isUnenrollingId === item.id.toString() ? (
+                                                    <Loader2 size={12} className="animate-spin" />
+                                                ) : (
+                                                    <Trash2 size={12} />
+                                                )}
+                                                Unenroll
+                                            </button>
+                                        )}
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+                ) : (
+                    <div className="text-center py-12 bg-muted/20 rounded-xl border border-dashed border-border">
+                        <AlertCircle className="h-8 w-8 text-muted-foreground/30 mx-auto mb-3" />
+                        <p className="text-sm text-muted-foreground font-medium">This lead is not enrolled in any sequences.</p>
+                    </div>
+                )}
+            </div>
+        </div>
+    )
+}
+

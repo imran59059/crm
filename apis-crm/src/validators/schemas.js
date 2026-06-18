@@ -76,7 +76,7 @@ const addProductSchema = Joi.object({
 
 // STEP 8: Custom Field
 const createCustomFieldSchema = Joi.object({
-  module: Joi.string().valid('leads', 'deals', 'contacts', 'companies').required(),
+  module: Joi.string().valid('leads', 'deals', 'contacts', 'customers').required(),
   field_name: Joi.string().min(2).max(100).required(),
   field_label: Joi.string().min(2).max(100).required(),
   field_type: Joi.string().valid('text', 'number', 'date', 'select', 'boolean').required(),
@@ -135,6 +135,7 @@ const createLeadSchema = Joi.object({
   country: Joi.string().max(100).allow('', null).optional(),
   website: Joi.string().max(255).allow('', null).optional(),
   campaign_id: Joi.string().uuid().allow('', null).optional(),
+  owner_id: Joi.string().uuid().allow('', null).optional(),
   custom_values: Joi.object().allow(null).optional(),
 }).custom((value, helpers) => {
   const hasEmail = value.email && value.email.trim().length > 0;
@@ -160,10 +161,12 @@ const createDealSchema = Joi.object({
   title: Joi.string().min(2).max(255).required(),
   amount: Joi.number().min(0).optional(),
   contact_id: Joi.string().uuid().optional(),
-  company_id: Joi.string().uuid().optional(),
+  customer_id: Joi.string().uuid().optional(),
+  lead_id: Joi.string().uuid().optional(),
   pipeline_id: Joi.string().uuid().required(),
   stage_id: Joi.string().uuid().required(),
   expected_close_date: Joi.date().optional(),
+  priority: Joi.string().valid('low', 'medium', 'high').optional(),
 });
 
 // STEP 14: Add Deal Product
@@ -184,7 +187,7 @@ const logActivitySchema = Joi.object({
   deal_id: Joi.string().uuid().optional(),
   contact_id: Joi.string().uuid().optional(),
   lead_id: Joi.string().uuid().optional(),
-  company_id: Joi.string().uuid().optional(),
+  customer_id: Joi.string().uuid().optional(),
   call_direction: Joi.string().valid('Inbound', 'Outbound').optional(),
   call_outcome: Joi.string().valid('Connected', 'Busy', 'Voicemail', 'Wrong Number', 'Left Message', 'No Answer').optional(),
   next_follow_up: Joi.date().optional(),

@@ -14,7 +14,6 @@ import {
   Calendar,
   User,
   Briefcase,
-  Bookmark,
   AlertCircle,
   Lightbulb,
   RefreshCw,
@@ -55,7 +54,7 @@ const generateInsights = (data: any) => {
     insights.push({
       type: "warning" as const,
       title: `${percent90}% of accounts inactive 90+ days`,
-      description: `${data.inactive90Plus} companies have had no interaction for over 90 days. Consider prioritizing these for re-engagement.`,
+      description: `${data.inactive90Plus} customers have had no interaction for over 90 days. Consider prioritizing these for re-engagement.`,
     })
   }
 
@@ -76,8 +75,7 @@ const generateInsights = (data: any) => {
   return insights
 }
 
-export function CompanyAgingReport() {
-  const [currentView, setCurrentView] = useState("Default View")
+export function CustomerAgingReport() {
   const [dateRange, setDateRange] = useState("Last 90 Days")
   const [selectedOwners, setSelectedOwners] = useState<string[]>([])
   const [selectedIndustries, setSelectedIndustries] = useState<string[]>([])
@@ -92,8 +90,8 @@ export function CompanyAgingReport() {
   const fetchFilters = useCallback(async () => {
     try {
       const [ownersRes, industriesRes] = await Promise.all([
-        reportsApi.getSalesReport({ type: 'company-owners' }),
-        reportsApi.getSalesReport({ type: 'company-industries' })
+        reportsApi.getSalesReport({ type: 'customer-owners' }),
+        reportsApi.getSalesReport({ type: 'customer-industries' })
       ])
       if (ownersRes.success) setAvailableOwners(ownersRes.data)
       if (industriesRes.success) setAvailableIndustries(industriesRes.data)
@@ -106,7 +104,7 @@ export function CompanyAgingReport() {
     setLoading(true)
     try {
       const response = await reportsApi.getSalesReport({
-        type: 'company-aging',
+        type: 'customer-aging',
         owner: selectedOwners,
         industries: selectedIndustries,
         dateRange: dateRange,
@@ -162,11 +160,10 @@ export function CompanyAgingReport() {
   const inactivityData = data?.buckets || []
   const ownerInactivityData = data?.byOwner || []
   const inactivityTrendData = data?.trend || []
-  const inactiveCompanies = data?.companies || []
+  const inactiveCustomers = data?.customers || data?.companies || []
   const insights = generateInsights(data)
   const maxOwnerCount = Math.max(...ownerInactivityData.map((o: any) => o.count), 1)
 
-  const savedViews = ["Default View", "High Risk Accounts", "My Accounts", "Enterprise Tier"]
   const dateRanges = ["Last 30 Days", "Last 60 Days", "Last 90 Days", "Last 6 Months", "Last Year", "Custom"]
   const owners = availableOwners.map(o => o.name)
   const industries = availableIndustries
@@ -371,7 +368,7 @@ export function CompanyAgingReport() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="bg-white rounded-xl border border-slate-200 p-4">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-sm text-slate-500">Total Active Companies</span>
+              <span className="text-sm text-slate-500">Total Active Customers</span>
               <div className="p-2 bg-slate-100 rounded-lg">
                 <Building2 size={18} className="text-slate-600" />
               </div>
@@ -422,9 +419,9 @@ export function CompanyAgingReport() {
 
         {/* Primary Chart + Insights */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Company Inactivity Distribution Bar Chart */}
+          {/* Customer Inactivity Distribution Bar Chart */}
           <div className="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-5">
-            <h3 className="text-sm font-semibold text-slate-900 mb-4">Company Inactivity Distribution</h3>
+            <h3 className="text-sm font-semibold text-slate-900 mb-4">Customer Inactivity Distribution</h3>
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={inactivityData} layout="horizontal">
@@ -433,7 +430,7 @@ export function CompanyAgingReport() {
                   <YAxis tick={{ fontSize: 12, fill: "#64748b" }} axisLine={false} tickLine={false} />
                   <Tooltip
                     contentStyle={{ backgroundColor: "#fff", border: "1px solid #e2e8f0", borderRadius: "8px", fontSize: "12px" }}
-                    formatter={(value: number) => [`${value} companies`, "Count"]}
+                    formatter={(value: number) => [`${value} customers`, "Count"]}
                   />
                   <Bar dataKey="count" radius={[4, 4, 0, 0]}>
                     {inactivityData.map((entry: any, index: number) => (
@@ -558,9 +555,9 @@ export function CompanyAgingReport() {
           >
             <div className="flex items-center gap-2">
               <RefreshCw size={18} className="text-slate-400" />
-              <span className="text-sm font-semibold text-slate-900">Inactive Companies</span>
+              <span className="text-sm font-semibold text-slate-900">Inactive Customers</span>
               <span className="text-xs text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
-                {inactiveCompanies.length} companies
+                {inactiveCustomers.length} customers
               </span>
             </div>
             {tableExpanded ? <ChevronUp size={18} className="text-slate-400" /> : <ChevronDown size={18} className="text-slate-400" />}
@@ -571,7 +568,7 @@ export function CompanyAgingReport() {
               <table className="w-full min-w-[700px]">
                 <thead className="bg-slate-50">
                   <tr>
-                    <th className="text-left text-xs font-medium text-slate-500 uppercase tracking-wider px-4 py-3">Company</th>
+                    <th className="text-left text-xs font-medium text-slate-500 uppercase tracking-wider px-4 py-3">Customer</th>
                     <th className="text-left text-xs font-medium text-slate-500 uppercase tracking-wider px-4 py-3">Industry</th>
                     <th className="text-left text-xs font-medium text-slate-500 uppercase tracking-wider px-4 py-3">Account Owner</th>
                     <th className="text-left text-xs font-medium text-slate-500 uppercase tracking-wider px-4 py-3">Last Interaction</th>
@@ -580,41 +577,44 @@ export function CompanyAgingReport() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {inactiveCompanies.map((company: any) => (
-                    <tr
-                      key={company.id}
-                      className={cn(
-                        "hover:bg-slate-50 transition-colors",
-                        company.daysInactive >= 90 && "bg-red-50/50"
-                      )}
-                    >
-                      <td className="px-4 py-3">
-                        <span className="text-sm font-medium text-slate-900">{company.company}</span>
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className="text-sm text-slate-600">{company.industry}</span>
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className="text-sm text-slate-600">{company.owner}</span>
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className="text-xs px-2 py-1 bg-slate-100 text-slate-600 rounded">{company.lastType}</span>
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className="text-sm text-slate-500">{company.lastDate}</span>
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <span className={cn(
-                          "text-sm font-medium px-2 py-1 rounded",
-                          company.daysInactive >= 90 ? "bg-red-100 text-red-700" :
-                            company.daysInactive >= 61 ? "bg-amber-100 text-amber-700" :
-                              "bg-slate-100 text-slate-700"
-                        )}>
-                          {company.daysInactive} days
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
+                  {inactiveCustomers.map((customerObj: any) => {
+                    const customerName = customerObj.customer || customerObj.company;
+                    return (
+                      <tr
+                        key={customerObj.id}
+                        className={cn(
+                          "hover:bg-slate-50 transition-colors",
+                          customerObj.daysInactive >= 90 && "bg-red-50/50"
+                        )}
+                      >
+                        <td className="px-4 py-3">
+                          <span className="text-sm font-medium text-slate-900">{customerName}</span>
+                        </td>
+                        <td className="px-4 py-3">
+                          <span className="text-sm text-slate-600">{customerObj.industry}</span>
+                        </td>
+                        <td className="px-4 py-3">
+                          <span className="text-sm text-slate-600">{customerObj.owner}</span>
+                        </td>
+                        <td className="px-4 py-3">
+                          <span className="text-xs px-2 py-1 bg-slate-100 text-slate-600 rounded">{customerObj.lastType}</span>
+                        </td>
+                        <td className="px-4 py-3">
+                          <span className="text-sm text-slate-500">{customerObj.lastDate}</span>
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <span className={cn(
+                            "text-sm font-medium px-2 py-1 rounded",
+                            customerObj.daysInactive >= 90 ? "bg-red-100 text-red-700" :
+                              customerObj.daysInactive >= 61 ? "bg-amber-100 text-amber-700" :
+                                "bg-slate-100 text-slate-700"
+                          )}>
+                            {customerObj.daysInactive} days
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

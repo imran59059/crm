@@ -17,7 +17,7 @@ const contactRoutes = require('./routes/contacts'); // NEW
 const activityRoutes = require('./routes/activities');
 const supportRoutes = require('./routes/support');
 const adminRoutes = require('./routes/admin');
-const companyRoutes = require('./routes/companies');
+const customerRoutes = require('./routes/customers');
 const scoringRoutes = require('./routes/scoring');
 const statusRoutes = require('./routes/statuses');
 const auditRoutes = require('./routes/audit');
@@ -72,7 +72,7 @@ app.use('/api/contacts', contactRoutes); // NEW
 app.use('/api/activities', activityRoutes);
 app.use('/api/support', supportRoutes);
 app.use('/api/admin', adminRoutes);
-app.use('/api/companies', companyRoutes);
+app.use('/api/customers', customerRoutes);
 app.use('/api/scoring', scoringRoutes);
 app.use('/api/statuses', statusRoutes);
 app.use('/api/tasks', require('./routes/tasks'));

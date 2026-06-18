@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { ChevronLeft, ChevronRight, X, Loader2, Calendar, CheckCircle2 } from "lucide-react"
+import { ChevronLeft, ChevronRight, X, Loader2, Calendar, CheckCircle2, TrendingUp, Users } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { useTasks, useUpdateTask } from "@/hooks/queries/use-tasks"
@@ -11,11 +11,11 @@ import { cn } from "@/lib/utils"
 export function HomeDashboard() {
   const [removedWidgets, setRemovedWidgets] = useState<string[]>([])
   const [currentMonth, setCurrentMonth] = useState(new Date(2025, 10)) // November 2025
-  
+
   const { data: tasks = [], isLoading: isLoadingTasks } = useTasks({ status: 'pending', limit: 5 })
   const { data: contactStatsData } = useContactStats()
   const contactStats = contactStatsData || { total_contacts: 0, new_contacts: 0 }
-  
+
   const updateTaskMutation = useUpdateTask()
 
   const handleMarkDone = (id: string) => {
@@ -107,8 +107,8 @@ export function HomeDashboard() {
                   className={cn(
                     "h-8 text-sm font-medium rounded flex items-center justify-center transition-all",
                     !dayObj.isCurrentMonth ? "text-muted-foreground/30" : "text-foreground",
-                    dayObj.isCurrentMonth && dayObj.day === today 
-                      ? "bg-primary text-primary-foreground shadow-sm scale-110 z-10" 
+                    dayObj.isCurrentMonth && dayObj.day === today
+                      ? "bg-primary text-primary-foreground shadow-sm scale-110 z-10"
                       : "hover:bg-muted"
                   )}
                 >
@@ -156,9 +156,9 @@ export function HomeDashboard() {
                               <Calendar className="w-3 h-3" />
                               <span>{task.date ? new Date(task.date).toLocaleDateString() : 'No date'}</span>
                             </div>
-                            {task.company && (
+                            {task.customer && (
                               <span className="bg-primary/5 text-primary px-2 py-0.5 rounded border border-primary/10 font-medium">
-                                {task.company}
+                                {task.customer}
                               </span>
                             )}
                             {task.owner && (
@@ -167,7 +167,7 @@ export function HomeDashboard() {
                           </div>
                         </div>
                         <div className="ml-4 flex items-center">
-                          <button 
+                          <button
                             onClick={() => handleMarkDone(task.id)}
                             disabled={updateTaskMutation.isPending}
                             className="text-xs border border-border px-2 py-1 rounded hover:bg-muted text-muted-foreground font-medium flex items-center gap-1 transition-colors"
@@ -190,102 +190,65 @@ export function HomeDashboard() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
         {/* Your Contacts Widget */}
         {isWidgetVisible("contacts") && (
-          <Card className="p-6 bg-card border-border relative">
+          <Card className="p-6 self-start">
             <div className="flex items-center justify-between mb-6">
-              <h2 className="text-lg font-semibold text-foreground">Your contacts</h2>
+              <div>
+                <h2 className="text-lg font-semibold">Contacts Overview</h2>
+                <p className="text-sm text-muted-foreground">
+                  Contact statistics and growth
+                </p>
+              </div>
+
               <Button
-                variant="outline"
-                size="sm"
+                variant="ghost"
+                size="icon"
                 onClick={() => toggleWidget("contacts")}
-                className="flex items-center gap-2 border-border"
               >
                 <X className="w-4 h-4" />
-                Remove widget
               </Button>
             </div>
 
-            <div className="space-y-8">
-              <div>
-                <p className="text-4xl font-bold text-foreground">{contactStats.total_contacts}</p>
-                <p className="text-muted-foreground mt-1">Total contacts</p>
-                <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mt-4 text-primary text-xl">
-                  👥
+            <div className="grid gap-4">
+              <div className="rounded-xl border p-4 bg-muted/20">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm text-muted-foreground">
+                      Total Contacts
+                    </p>
+                    <p className="text-3xl font-bold mt-1">
+                      {contactStats.total_contacts}
+                    </p>
+                  </div>
+
+                  <div className="h-12 w-12 rounded-xl bg-primary/10 flex items-center justify-center">
+                    <Users className="h-6 w-6 text-primary" />
+                  </div>
                 </div>
               </div>
 
-              <div>
-                <p className="text-3xl font-bold text-foreground">{contactStats.new_contacts}</p>
-                <p className="text-muted-foreground mt-1">New contacts over the last 30 days</p>
-                <div className="w-12 h-12 rounded-full bg-emerald-500/10 flex items-center justify-center mt-4 text-emerald-600 dark:text-emerald-400 text-xl">
-                  👥
+              <div className="rounded-xl border p-4 bg-muted/20">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm text-muted-foreground">
+                      New Contacts
+                    </p>
+                    <p className="text-3xl font-bold mt-1">
+                      {contactStats.new_contacts}
+                    </p>
+                    <p className="text-xs text-emerald-600 mt-1">
+                      Last 30 days
+                    </p>
+                  </div>
+
+                  <div className="h-12 w-12 rounded-xl bg-emerald-500/10 flex items-center justify-center">
+                    <TrendingUp className="h-6 w-6 text-emerald-600" />
+                  </div>
                 </div>
               </div>
             </div>
           </Card>
         )}
 
-        {/* Your Plan Usage Widget */}
-        {isWidgetVisible("planUsage") && (
-          <Card className="p-6 bg-card border-border">
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-lg font-semibold text-foreground">Your plan usage</h2>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => toggleWidget("planUsage")}
-                className="flex items-center gap-2 border-border"
-              >
-                <X className="w-4 h-4" />
-                Remove widget
-              </Button>
-            </div>
-
-            <div className="space-y-6">
-              {/* Emails */}
-              <div>
-                <p className="font-semibold text-foreground mb-2">Emails</p>
-                <div className="w-full bg-muted rounded-full h-2 overflow-hidden">
-                  <div className="bg-primary h-full" style={{ width: "50%" }}></div>
-                </div>
-                <p className="text-sm text-muted-foreground mt-1">5,264 left out of 10,000 until 07/02/2025</p>
-              </div>
-
-              {/* Contacts */}
-              <div>
-                <p className="font-semibold text-foreground mb-2">Contacts</p>
-                <div className="w-full bg-muted rounded-full h-2 overflow-hidden">
-                  <div className="bg-primary h-full" style={{ width: "75%" }}></div>
-                </div>
-                <p className="text-sm text-muted-foreground mt-1">375 left out of 1,500</p>
-              </div>
-
-              {/* Prepaid Credits */}
-              <div>
-                <p className="font-semibold text-foreground mb-2">Prepaid credits</p>
-                <p className="text-sm text-muted-foreground">43 credits left</p>
-              </div>
-
-              {/* WhatsApp and SMS */}
-              <div>
-                <p className="font-semibold text-foreground mb-2">WhatsApp and SMS</p>
-                <p className="text-sm text-muted-foreground">126 credits left</p>
-              </div>
-
-              {/* Webpush */}
-              <div>
-                <p className="font-semibold text-foreground mb-2">Webpush</p>
-                <div className="w-full bg-muted rounded-full h-2 overflow-hidden">
-                  <div className="bg-primary h-full" style={{ width: "23%" }}></div>
-                </div>
-                <p className="text-sm text-muted-foreground mt-1">15,421 left out of 20,000</p>
-              </div>
-            </div>
-          </Card>
-        )}
-      </div>
-
-      {/* Third Row: Your Last Campaigns and Workflow Activity */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Your Last Campaigns Widget */}
         {isWidgetVisible("campaigns") && (
           <Card className="p-6 bg-card border-border">
@@ -378,59 +341,6 @@ export function HomeDashboard() {
                     <div className="mt-2">₹1.00</div>
                     <p className="text-xs text-muted-foreground font-normal">Conversions</p>
                   </div>
-                </div>
-              </div>
-            </div>
-          </Card>
-        )}
-
-        {/* Your Workflow and Transactional Emails Activity */}
-        {isWidgetVisible("workflows") && (
-          <Card className="p-6 bg-card border-border">
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-lg font-semibold text-foreground">Your workflow and transactional emails activity</h2>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => toggleWidget("workflows")}
-                className="flex items-center gap-2 border-border"
-              >
-                <X className="w-4 h-4" />
-                Remove widget
-              </Button>
-            </div>
-
-            <div className="space-y-8">
-              {/* Main metric */}
-              <div>
-                <p className="text-5xl font-bold text-foreground">64</p>
-                <p className="text-muted-foreground mt-1">Emails sent last 7 days</p>
-              </div>
-
-              {/* Metrics Grid */}
-              <div className="grid grid-cols-2 gap-6">
-                <div>
-                  <p className="text-3xl font-bold text-foreground">100.0%</p>
-                  <p className="text-muted-foreground mt-1">Delivered</p>
-                </div>
-                <div>
-                  <p className="text-3xl font-bold text-foreground">36.0%</p>
-                  <p className="text-muted-foreground mt-1">Estimated openers</p>
-                </div>
-                <div>
-                  <p className="text-3xl font-bold text-foreground">2.0%</p>
-                  <p className="text-muted-foreground mt-1">Hard bounced</p>
-                </div>
-                <div>
-                  <p className="text-3xl font-bold text-foreground">1.0%</p>
-                  <p className="text-muted-foreground mt-1">Blocked</p>
-                </div>
-              </div>
-
-              {/* Decorative element */}
-              <div className="flex justify-end">
-                <div className="w-24 h-24 rounded-full bg-primary/5 flex items-center justify-center text-3xl opacity-50">
-                  📧
                 </div>
               </div>
             </div>

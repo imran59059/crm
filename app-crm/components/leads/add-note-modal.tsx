@@ -55,29 +55,29 @@ export function AddNoteModal({ isOpen, onClose, leadId, onSuccess }: AddNoteModa
                 onClick={(e) => e.stopPropagation()}
             >
                 <form onSubmit={handleSubmit}>
-                    <DialogHeader className="p-6 bg-gradient-to-r from-amber-500 to-orange-600 text-white">
+                    <DialogHeader className="p-6 bg-primary/80 text-white">
                         <div className="flex items-center gap-3">
                             <div className="p-2 bg-white/20 rounded-lg backdrop-blur-sm">
                                 <StickyNote size={20} className="text-white" />
                             </div>
                             <div>
                                 <DialogTitle className="text-xl font-bold">Add Internal Note</DialogTitle>
-                                <p className="text-amber-100 text-xs mt-1">Store important information about this lead</p>
+                                <p className="text-primary-foreground/80 text-xs mt-1">Store important information about this lead</p>
                             </div>
                         </div>
                     </DialogHeader>
 
                     <div className="p-6 space-y-4 bg-card">
-                        <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-3 flex gap-3">
-                            <Info className="h-5 w-5 text-amber-500 flex-shrink-0" />
-                            <p className="text-[11px] text-amber-600 dark:text-amber-400 leading-relaxed font-medium">
+                        <div className="bg-primary/10 border border-primary/20 rounded-xl p-3 flex gap-3">
+                            <Info className="h-5 w-5 text-primary flex-shrink-0" />
+                            <p className="text-[11px] text-primary leading-relaxed font-medium">
                                 Notes are internal and will only be visible to your team members in the activity timeline.
                             </p>
                         </div>
 
                         <div className="space-y-2">
                             <Label htmlFor="note" className="text-xs font-bold uppercase text-muted-foreground tracking-wider flex items-center gap-1">
-                                <MessageSquare size={12} className="text-amber-500" />
+                                <MessageSquare size={12} className="text-primary" />
                                 Your Note
                             </Label>
                             <Textarea
@@ -85,17 +85,17 @@ export function AddNoteModal({ isOpen, onClose, leadId, onSuccess }: AddNoteModa
                                 value={note}
                                 onChange={(e) => setNote(e.target.value)}
                                 placeholder="Type any important details, follow-up points, or lead context here..."
-                                className="min-h-[150px] border-border focus:ring-amber-500/20 text-sm leading-relaxed"
+                                className="min-h-[150px] border-border focus:ring-primary/20 text-sm leading-relaxed"
                                 required
                             />
                         </div>
                     </div>
 
                     <DialogFooter className="p-6 bg-muted/30 border-t border-border flex items-center justify-end gap-3">
-                        <Button type="button" variant="outline" onClick={onClose} disabled={isLoading} className="border-slate-300">
+                        <Button type="button" variant="outline" onClick={onClose} disabled={isLoading} className="border-border">
                             Cancel
                         </Button>
-                        <Button type="submit" disabled={isLoading} className="bg-amber-600 hover:bg-amber-700 text-white px-8 font-bold shadow-lg shadow-amber-100">
+                        <Button type="submit" disabled={isLoading} className="bg-primary/80 hover:bg-primary/50 text-white px-8 font-bold group">
                             {isLoading ? (
                                 <>
                                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
