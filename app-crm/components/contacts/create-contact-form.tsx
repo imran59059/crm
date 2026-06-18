@@ -4,7 +4,7 @@ import { useEffect } from "react"
 import { useForm, Controller } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { createContactSchema, type CreateContactFormData } from "@/lib/validations/contacts"
-import { useCompanies } from "@/hooks/queries/use-companies"
+import { useCustomers } from "@/hooks/queries/use-customers"
 import type { ContactList } from "@/lib/types/contacts"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -34,7 +34,7 @@ export function CreateContactForm({
     availableLists,
     isPending
 }: CreateContactFormProps) {
-    const { data: companies = [], isLoading: isLoadingCompanies } = useCompanies()
+    const { data: customers = [], isLoading: isLoadingCustomers } = useCustomers()
 
     const {
         register,
@@ -48,7 +48,7 @@ export function CreateContactForm({
         defaultValues: {
             is_vip: false,
             list_ids: selectedListId && selectedListId !== "all" ? [selectedListId] : [],
-            company_id: '',
+            customer_id: '',
         },
     })
 
@@ -172,27 +172,27 @@ export function CreateContactForm({
                         </div>
 
                         <div className="space-y-2.5">
-                            <Label htmlFor="company_id" className="text-sm font-medium">Company</Label>
+                            <Label htmlFor="customer_id" className="text-sm font-medium">Customer</Label>
                             <Controller
-                                name="company_id"
+                                name="customer_id"
                                 control={control}
                                 render={({ field }) => (
                                     <Select
                                         value={field.value || "none"}
                                         onValueChange={(value) => field.onChange(value === "none" ? "" : value)}
-                                        disabled={isPending || isLoadingCompanies}
+                                        disabled={isPending || isLoadingCustomers}
                                     >
                                         <SelectTrigger className="focus:ring-emerald-500 bg-muted/5 border-muted-foreground/20 transition-all">
                                             <div className="flex items-center gap-2">
                                                 <Building2 className="h-3.5 w-3.5 text-muted-foreground/50" />
-                                                <SelectValue placeholder={isLoadingCompanies ? "Loading..." : "Select company"} />
+                                                <SelectValue placeholder={isLoadingCustomers ? "Loading..." : "Select customer"} />
                                             </div>
                                         </SelectTrigger>
                                         <SelectContent>
                                             <SelectItem value="none">None</SelectItem>
-                                            {companies.map((company) => (
-                                                <SelectItem key={company.id} value={company.id}>
-                                                    {company.name}
+                                            {customers.map((customer) => (
+                                                <SelectItem key={customer.id} value={customer.id}>
+                                                    {customer.name}
                                                 </SelectItem>
                                             ))}
                                         </SelectContent>

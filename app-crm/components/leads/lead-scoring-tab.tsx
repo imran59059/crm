@@ -117,7 +117,7 @@ export function LeadScoringTab({ leadId, onScoreUpdate }: LeadScoringTabProps) {
                             onValueChange={(val) => setData({ ...data, [item.field]: val[0] })}
                             className="py-0.5"
                         />
-                         <input 
+                        <input
                             value={data[`${item.field}_note`] || ""}
                             onChange={(e) => setData({ ...data, [`${item.field}_note`]: e.target.value })}
                             placeholder="Note..."
@@ -159,7 +159,7 @@ export function LeadScoringTab({ leadId, onScoreUpdate }: LeadScoringTabProps) {
                             onValueChange={(val) => setData({ ...data, [item.field]: val[0] })}
                             className="py-0.5"
                         />
-                         <input 
+                        <input
                             value={data[`${item.field}_note`] || ""}
                             onChange={(e) => setData({ ...data, [`${item.field}_note`]: e.target.value })}
                             placeholder="Note..."
@@ -201,18 +201,18 @@ export function LeadScoringTab({ leadId, onScoreUpdate }: LeadScoringTabProps) {
         if (pieData.length === 0) pieData.push({ name: 'None', value: 1, raw: "0", fill: '#e5e7eb' });
         return (
             <div className="space-y-4">
-                <Card className="overflow-hidden border-none shadow-sm bg-gradient-to-br from-background to-muted/20">
+                <Card className="overflow-hidden border border-primary/20 shadow-sm bg-gradient-to-br from-background to-muted/20">
                     <CardContent className="p-0">
-                        <div className={cn(
+                        {/* <div className={cn(
                             "h-1 w-full",
                             avgScore >= 80 ? "bg-red-500" : avgScore >= 40 ? "bg-yellow-500" : "bg-cyan-500"
-                        )} />
+                        )} /> */}
                         <div className="p-4">
                             <div className="flex flex-col items-center text-center space-y-3">
                                 <div className="relative w-36 h-36 flex items-center justify-center">
                                     <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
                                         <span className="text-3xl font-black text-foreground">{avgScore}%</span>
-                                        <span className="text-[8px] uppercase text-muted-foreground font-bold tracking-widest leading-tight">Avg<br/>Score</span>
+                                        <span className="text-[8px] uppercase text-muted-foreground font-bold tracking-widest leading-tight">Avg<br />Score</span>
                                     </div>
                                     <ResponsiveContainer width="100%" height="100%">
                                         <PieChart>
@@ -300,16 +300,16 @@ export function LeadScoringTab({ leadId, onScoreUpdate }: LeadScoringTabProps) {
                                     return (
                                         <div className="h-[180px] w-full mt-2">
                                             <ResponsiveContainer width="100%" height="100%">
-                                                <BarChart 
-                                                    data={bd} 
-                                                    layout="vertical" 
+                                                <BarChart
+                                                    data={bd}
+                                                    layout="vertical"
                                                     margin={{ top: 0, right: 20, left: -25, bottom: 0 }}
                                                     barSize={12}
                                                 >
                                                     <XAxis type="number" hide domain={[0, 10]} />
                                                     <YAxis dataKey="k" type="category" width={80} axisLine={false} tickLine={false} tick={{ fontSize: 8, fontWeight: 700, fill: '#64748b' }} />
-                                                    <Tooltip 
-                                                        cursor={{ fill: 'transparent' }} 
+                                                    <Tooltip
+                                                        cursor={{ fill: 'transparent' }}
                                                         content={({ active, payload }) => {
                                                             if (active && payload?.[0]) {
                                                                 return (
@@ -319,7 +319,7 @@ export function LeadScoringTab({ leadId, onScoreUpdate }: LeadScoringTabProps) {
                                                                 );
                                                             }
                                                             return null;
-                                                        }} 
+                                                        }}
                                                     />
                                                     <Bar dataKey="v" radius={[0, 4, 4, 0]}>
                                                         {bd.map((entry, index) => (
@@ -351,7 +351,7 @@ export function LeadScoringTab({ leadId, onScoreUpdate }: LeadScoringTabProps) {
                 {/* Center Column: Active Framework Form */}
                 <div className="xl:col-span-5 h-full overflow-y-auto pr-1 custom-scrollbar">
                     <h4 className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-3 px-1">Framework</h4>
-                    <Card className="border-none shadow-sm overflow-hidden bg-card/40 backdrop-blur-sm">
+                    <Card className="border border-primary/20 shadow-sm overflow-hidden bg-card/40 backdrop-blur-sm">
                         <CardHeader className="bg-primary/[0.03] border-b border-primary/5 py-3 px-4">
                             <div className="flex items-center justify-between">
                                 <div className="space-y-0.5">
@@ -374,10 +374,10 @@ export function LeadScoringTab({ leadId, onScoreUpdate }: LeadScoringTabProps) {
                         <CardContent className="p-4">
                             {framework === 'BANT' && renderBANTForm()}
                             {framework === 'CHAMP' && renderCHAMPForm()}
-                            
+
                             <Button
                                 onClick={handleScoreSubmit}
-                                className="w-full h-10 mt-6 text-sm font-bold bg-blue-600 hover:bg-blue-700 shadow-md"
+                                className="w-full h-10 mt-6 text-sm font-bold bg-primary/80 hover:bg-primary/50 text-white group shadow-none"
                                 disabled={isSubmitting}
                             >
                                 {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Zap className="mr-2 h-4 w-4" />}
@@ -390,9 +390,9 @@ export function LeadScoringTab({ leadId, onScoreUpdate }: LeadScoringTabProps) {
                 {/* Right Column: History Timeline */}
                 <div className="xl:col-span-4 h-full overflow-y-auto pr-1 custom-scrollbar">
                     <h4 className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-3 px-1 flex items-center gap-2">
-                         <History className="h-3 w-3" /> History
+                        <History className="h-3 w-3" /> History
                     </h4>
-                    <Card className="border-none shadow-sm bg-card/30 overflow-hidden flex flex-col">
+                    <Card className="border border-primary/20 shadow-sm bg-card/30 overflow-hidden flex flex-col">
                         <CardContent className="p-0 flex-1">
                             {isLoading ? (
                                 <div className="flex flex-col items-center justify-center py-20 space-y-3">
@@ -433,14 +433,14 @@ function ScoringHistoryItem({ item, isLatest }: { item: any, isLatest?: boolean 
                     <div className={cn(
                         "mt-1 p-2 rounded-lg",
                         item.framework_type === 'AUTOMATED' ? "bg-cyan-50 text-cyan-600" :
-                        item.framework_type === 'BANT' ? "bg-blue-50 text-blue-600" : "bg-red-50 text-red-600"
+                            item.framework_type === 'BANT' ? "bg-blue-50 text-blue-600" : "bg-red-50 text-red-600"
                     )}>
-                        {item.framework_type === 'AUTOMATED' ? <Zap className="h-4 w-4" /> : 
-                         item.framework_type === 'BANT' ? <Target className="h-4 w-4" /> : <Award className="h-4 w-4" />}
+                        {item.framework_type === 'AUTOMATED' ? <Zap className="h-4 w-4" /> :
+                            item.framework_type === 'BANT' ? <Target className="h-4 w-4" /> : <Award className="h-4 w-4" />}
                     </div>
                     <div>
                         <div className="flex items-center gap-2">
-                             <span className="text-sm font-bold text-foreground">
+                            <span className="text-sm font-bold text-foreground">
                                 {item.framework_type === 'AUTOMATED' ? 'ICP Rules' : `${item.framework_type} Qualification`}
                             </span>
                             {isLatest && <Badge className="h-4 px-1.5 text-[8px] bg-primary/10 text-primary border-none">Latest</Badge>}
@@ -502,7 +502,7 @@ function ScoringHistoryItem({ item, isLatest }: { item: any, isLatest?: boolean 
                     }
                 </div>
             )}
-            
+
             <p className="ml-11 text-[9px] text-muted-foreground/60 mt-3">
                 {new Date(item.created_at).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
             </p>

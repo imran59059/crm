@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
-export const createCompanySchema = z.object({
-    name: z.string().min(1, 'Company name is required').max(100),
+export const createCustomerSchema = z.object({
+    name: z.string().min(1, 'Customer name is required').max(100),
     industry: z.string().max(100).optional().or(z.literal('')),
     website: z.string().regex(/^(https?:\/\/)?([\da-z\.-]+)\.([a-z\.]{2,6})([\/\w \.-]*)*\/?$/, 'Invalid website URL').optional().or(z.literal('')),
     employees: z.number().int().min(0).optional(),
@@ -11,4 +11,4 @@ export const createCompanySchema = z.object({
     country: z.string().max(100).optional().or(z.literal('')),
 })
 
-export type CreateCompanyFormData = z.infer<typeof createCompanySchema>
+export type CreateCustomerFormData = z.infer<typeof createCustomerSchema>

@@ -1,21 +1,23 @@
 "use client"
 
-import { useState, useEffect, useRef } from "react"
+import { useState, useEffect, useRef, useMemo } from "react"
 import { DealColumn } from "./deal-column"
 import { DealDetails } from "./deal-details"
 import { Plus, Shield, X, Loader2 } from "lucide-react"
 import { useDeals, useCreateDeal, useUpdateDealStage, useDeleteDeal, useUpdateDeal, useDealOwners } from "@/hooks/queries/use-deals"
 import { usePipelines, useCreateStage } from "@/hooks/queries/use-pipelines"
-import { useCompanies } from "@/hooks/queries/use-companies"
+import { useCustomers } from "@/hooks/queries/use-customers"
+import { useLeads } from "@/hooks/queries/use-leads"
+import { useStatuses } from "@/hooks/queries/use-statuses"
 import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import type { Deal, Pipeline } from "@/lib/api/deals"
 import { useAuthStore } from "@/lib/store/auth-store"
@@ -57,14 +59,33 @@ const stageColors = [
 export function KanbanBoard() {
   const { user } = useAuthStore()
   const queryClient = useQueryClient()
-  
+
   const [selectedOwners, setSelectedOwners] = useState<string[]>([])
   const [selectedPipeline, setSelectedPipeline] = useState<string | null>(null)
-  
+
   const { data: pipelines = [], isLoading: isLoadingPipelines } = usePipelines()
-  const { data: availableCompanies = [] } = useCompanies()
+  const { data: availableCustomers = [] } = useCustomers()
+  const { data: statuses = [] } = useStatuses()
+
+  const leadFilterStatus = useMemo(() => {
+    const convertedValues = statuses
+      .filter(s => s.category === 'CONVERTED')
+      .map(s => s.value)
+    const defaults = ['qualified', 'won', 'converted']
+    const uniqueStatuses = Array.from(new Set([...defaults, ...convertedValues]))
+    return uniqueStatuses.join(',')
+  }, [statuses])
+
+  const { data: leadsResponse } = useLeads({
+    status: leadFilterStatus
+  })
+  const availableLeads = leadsResponse?.data || []
   const { data: availableUsers = [] } = useDealOwners()
   
+  const isAdmin = user?.role === 'Admin' || user?.is_super_admin
+  const { hasPermission } = useAuthStore.getState()
+  const canViewAll = isAdmin || hasPermission('view_all_deals') || hasPermission('view_others_deals')
+
   // Set default pipeline if none selected
   useEffect(() => {
     if (!selectedPipeline && pipelines.length > 0) {
@@ -147,7 +168,7 @@ export function KanbanBoard() {
     if (!draggedDeal) return
 
     const { deal, fromStage } = draggedDeal
-    
+
     // Permission checks
     const isAdmin = user?.role === 'Admin' || user?.is_super_admin
     const { hasPermission } = useAuthStore.getState()
@@ -252,16 +273,17 @@ export function KanbanBoard() {
       ),
       content: (
         <CreateDealForm
-          availableCompanies={availableCompanies}
+          availableLeads={availableLeads}
           isPending={createDealMutation.isPending}
           onSubmit={(data) => {
             createDealMutation.mutate({
               title: data.title,
-              company_id: data.company_id || undefined,
+              lead_id: data.lead_id || undefined,
               amount: Number.parseFloat(data.amount) || 0,
               pipeline_id: selectedPipeline!,
               stage_id: stageId,
               expected_close_date: data.dueDate || undefined,
+              priority: data.priority,
             }, {
               onSuccess: () => {
                 closeDrawer()
@@ -331,139 +353,139 @@ export function KanbanBoard() {
             <p className="text-sm text-muted-foreground">Total Pipeline Value</p>
             <p className="text-3xl font-bold text-foreground">${(getTotalValue() / 1000).toFixed(0)}K</p>
           </div>
-
           {/* User Filter (Jira style) */}
-          <div className="flex items-center gap-2 flex-1 max-w-xl">
-            <div className="flex -space-x-2 items-center p-2">
-              {(() => {
-                // Sort users: selected ones first
-                const sortedUsers = [...availableUsers].sort((a, b) => {
-                  const aSelected = selectedOwners.includes(String(a.id))
-                  const bSelected = selectedOwners.includes(String(b.id))
-                  if (aSelected && !bSelected) return -1
-                  if (!aSelected && bSelected) return 1
-                  return 0
-                })
+          {canViewAll && (
+            <div className="flex items-center gap-2 flex-1 max-w-xl">
+              <div className="flex -space-x-2 items-center p-2">
+                {(() => {
+                  // Sort users: selected ones first
+                  const sortedUsers = [...availableUsers].sort((a, b) => {
+                    const aSelected = selectedOwners.includes(String(a.id))
+                    const bSelected = selectedOwners.includes(String(b.id))
+                    if (aSelected && !bSelected) return -1
+                    if (!aSelected && bSelected) return 1
+                    return 0
+                  })
 
-                const displayedUsers = sortedUsers.slice(0, 5)
-                const overflowCount = sortedUsers.length - 5
+                  const displayedUsers = sortedUsers.slice(0, 5)
+                  const overflowCount = sortedUsers.length - 5
 
-                return (
-                  <>
-                    {displayedUsers.map((u) => {
-                      const userIdStr = String(u.id)
-                      const isSelected = selectedOwners.includes(userIdStr)
-                      const isMe = userIdStr === (user ? String(user.id) : null)
-                      const initials = `${u.first_name?.[0] || ""}${u.last_name?.[0] || ""}`.toUpperCase() || u.email[0].toUpperCase()
+                  return (
+                    <>
+                      {displayedUsers.map((u) => {
+                        const userIdStr = String(u.id)
+                        const isSelected = selectedOwners.includes(userIdStr)
+                        const isMe = userIdStr === (user ? String(user.id) : null)
+                        const initials = `${u.first_name?.[0] || ""}${u.last_name?.[0] || ""}`.toUpperCase() || u.email[0].toUpperCase()
 
-                      return (
-                        <button
-                          type="button"
-                          key={u.id}
-                          onClick={() => {
-                            setSelectedOwners(prev =>
-                              prev.includes(userIdStr)
-                                ? prev.filter(id => id !== userIdStr)
-                                : [...prev, userIdStr]
-                            )
-                          }}
-                          className={cn(
-                            "relative inline-block transition-all focus:outline-none z-10 hover:z-20",
-                            isSelected ? "scale-110 z-30 ring-2 ring-primary rounded-full shadow-lg" : "opacity-60 grayscale hover:opacity-100 hover:grayscale-0 shadow-sm"
-                          )}
-                          title={`${u.first_name} ${u.last_name}${isMe ? " (You)" : ""}`}
-                        >
-                          <Avatar className={cn(
-                            "h-10 w-10 border-2 border-background shadow-sm transition-all duration-200",
-                            isMe && "ring-1 ring-primary/40"
-                          )}>
-                            {u.avatar ? <AvatarImage src={u.avatar} /> : null}
-                            <AvatarFallback className={cn(
-                              "text-xs font-bold text-white",
-                              isMe ? "bg-primary" : "bg-muted-foreground"
+                        return (
+                          <button
+                            type="button"
+                            key={u.id}
+                            onClick={() => {
+                              setSelectedOwners(prev =>
+                                prev.includes(userIdStr)
+                                  ? prev.filter(id => id !== userIdStr)
+                                  : [...prev, userIdStr]
+                              )
+                            }}
+                            className={cn(
+                              "relative inline-block transition-all focus:outline-none z-10 hover:z-20",
+                              isSelected ? "scale-110 z-30 ring-2 ring-primary rounded-full shadow-lg" : "opacity-60 grayscale hover:opacity-100 hover:grayscale-0 shadow-sm"
+                            )}
+                            title={`${u.first_name} ${u.last_name}${isMe ? " (You)" : ""}`}
+                          >
+                            <Avatar className={cn(
+                              "h-10 w-10 border-2 border-background shadow-sm transition-all duration-200",
+                              isMe && "ring-1 ring-primary/40"
                             )}>
-                              {initials}
-                            </AvatarFallback>
-                          </Avatar>
-                          {isMe && (
-                            <div className="absolute -top-1 -right-1 bg-primary rounded-full p-0.5 border border-background shadow-sm z-40">
-                              <Shield size={10} className="text-primary-foreground" />
-                            </div>
-                          )}
-                        </button>
-                      )
-                    })}
-
-                    {overflowCount > 0 && (
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <button type="button" className="z-10 h-10 w-10 rounded-full bg-muted border-2 border-primary-foreground flex items-center justify-center text-xs font-bold text-muted-foreground hover:bg-accent transition-colors">
-                            +{overflowCount}
+                              {u.avatar ? <AvatarImage src={u.avatar} /> : null}
+                              <AvatarFallback className={cn(
+                                "text-xs font-bold text-white",
+                                isMe ? "bg-primary" : "bg-muted-foreground"
+                              )}>
+                                {initials}
+                              </AvatarFallback>
+                            </Avatar>
+                            {isMe && (
+                              <div className="absolute -top-1 -right-1 bg-primary rounded-full p-0.5 border border-background shadow-sm z-40">
+                                <Shield size={10} className="text-primary-foreground" />
+                              </div>
+                            )}
                           </button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="start" className="w-56 max-h-[400px] overflow-y-auto">
-                          <DropdownMenuLabel>All Team Members</DropdownMenuLabel>
-                          <DropdownMenuSeparator />
-                          {sortedUsers.map((u) => {
-                            const userIdStr = String(u.id)
-                            const isSelected = selectedOwners.includes(userIdStr)
-                            const initials = `${u.first_name?.[0] || ""}${u.last_name?.[0] || ""}`.toUpperCase() || u.email[0].toUpperCase()
+                        )
+                      })}
 
-                            return (
-                              <DropdownMenuCheckboxItem
-                                key={u.id}
-                                checked={isSelected}
-                                onCheckedChange={() => {
-                                  setSelectedOwners(prev =>
-                                    prev.includes(userIdStr)
-                                      ? prev.filter(id => id !== userIdStr)
-                                      : [...prev, userIdStr]
-                                  )
-                                }}
-                                className="flex items-center gap-2"
-                              >
-                                <Avatar className="h-6 w-6">
-                                  {u.avatar ? <AvatarImage src={u.avatar} /> : null}
-                                  <AvatarFallback className="text-[10px] bg-muted-foreground text-white">
-                                    {initials}
-                                  </AvatarFallback>
-                                </Avatar>
-                                <span className="text-sm truncate">{u.first_name} {u.last_name}</span>
-                              </DropdownMenuCheckboxItem>
-                            )
-                          })}
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    )}
-                  </>
-                )
-              })()}
+                      {overflowCount > 0 && (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <button type="button" className="z-10 h-10 w-10 rounded-full bg-muted border-2 border-primary-foreground flex items-center justify-center text-xs font-bold text-muted-foreground hover:bg-accent transition-colors">
+                              +{overflowCount}
+                            </button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="start" className="w-56 max-h-[400px] overflow-y-auto">
+                            <DropdownMenuLabel>All Team Members</DropdownMenuLabel>
+                            <DropdownMenuSeparator />
+                            {sortedUsers.map((u) => {
+                              const userIdStr = String(u.id)
+                              const isSelected = selectedOwners.includes(userIdStr)
+                              const initials = `${u.first_name?.[0] || ""}${u.last_name?.[0] || ""}`.toUpperCase() || u.email[0].toUpperCase()
 
-              <div className="flex items-center gap-2 ml-4 border-l border-border pl-4">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const allIds = availableUsers.map(u => String(u.id))
-                    setSelectedOwners(allIds)
-                  }}
-                  className="group flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-primary hover:bg-primary/10 rounded-lg transition-all active:scale-95 whitespace-nowrap"
-                >
-                  <Plus size={14} className="group-hover:rotate-90 transition-transform" />
-                  Select all
-                </button>
+                              return (
+                                <DropdownMenuCheckboxItem
+                                  key={u.id}
+                                  checked={isSelected}
+                                  onCheckedChange={() => {
+                                    setSelectedOwners(prev =>
+                                      prev.includes(userIdStr)
+                                        ? prev.filter(id => id !== userIdStr)
+                                        : [...prev, userIdStr]
+                                    )
+                                  }}
+                                  className="flex items-center gap-2"
+                                >
+                                  <Avatar className="h-6 w-6">
+                                    {u.avatar ? <AvatarImage src={u.avatar} /> : null}
+                                    <AvatarFallback className="text-[10px] bg-muted-foreground text-white">
+                                      {initials}
+                                    </AvatarFallback>
+                                  </Avatar>
+                                  <span className="text-sm truncate">{u.first_name} {u.last_name}</span>
+                                </DropdownMenuCheckboxItem>
+                              )
+                            })}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      )}
+                    </>
+                  )
+                })()}
 
-                <button
-                  type="button"
-                  onClick={() => setSelectedOwners([])}
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground hover:text-destructive hover:bg-destructive/5 rounded-lg transition-all active:scale-95 whitespace-nowrap"
-                >
-                  <X size={14} />
-                  Clear all
-                </button>
+                <div className="flex items-center gap-2 ml-4 border-l border-border pl-4">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const allIds = availableUsers.map(u => String(u.id))
+                      setSelectedOwners(allIds)
+                    }}
+                    className="group flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-primary hover:bg-primary/10 rounded-lg transition-all active:scale-95 whitespace-nowrap"
+                  >
+                    <Plus size={14} className="group-hover:rotate-90 transition-transform" />
+                    Select all
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setSelectedOwners([])}
+                    className="flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground hover:text-destructive hover:bg-destructive/5 rounded-lg transition-all active:scale-95 whitespace-nowrap"
+                  >
+                    <X size={14} />
+                    Clear all
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
-
+          )}
           {/* Right: Pipeline Selector */}
           <div className="flex items-center gap-2">
             <label className="text-sm font-medium text-muted-foreground">Pipeline:</label>
@@ -509,7 +531,8 @@ export function KanbanBoard() {
               color={stage.color}
               deals={deals[stage.id] || []}
               availableUsers={availableUsers}
-              availableCompanies={availableCompanies}
+              availableCustomers={availableCustomers}
+              availableLeads={availableLeads}
               onDragStart={handleDragStart}
               onDragOver={handleDragOver}
               onDrop={handleDrop}
@@ -559,7 +582,6 @@ export function KanbanBoard() {
       <AlertDialog open={false}>
         {/* Placeholder for legacy modal removal */}
       </AlertDialog>
-
       {/* Add Stage Modal */}
       {showAddStageModal && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">

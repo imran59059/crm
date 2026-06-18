@@ -1,11 +1,12 @@
 const pool = require('../config/database');
 const auditLogger = require('../utils/auditLogger');
+const { sendDynamicEmail } = require('../utils/mailer');
 
 const logActivity = async (req, res, next) => {
   try {
     const {
       type, subject, description, occurred_at, duration_minutes,
-      deal_id, contact_id, lead_id, company_id,
+      deal_id, contact_id, lead_id, customer_id,
       call_direction, call_outcome, next_follow_up
     } = req.body;
     const { tenant_id, id: user_id } = req.user;
@@ -13,12 +14,12 @@ const logActivity = async (req, res, next) => {
     const result = await pool.query(
       `INSERT INTO activities 
        (tenant_id, type, subject, description, occurred_at, duration_minutes, 
-        deal_id, contact_id, lead_id, company_id, created_by,
+        deal_id, contact_id, lead_id, customer_id, created_by,
         call_direction, call_outcome, next_follow_up)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING *`,
       [
         tenant_id, type, subject, description, occurred_at || new Date(), duration_minutes,
-        deal_id, contact_id, lead_id, company_id, user_id,
+        deal_id, contact_id, lead_id, customer_id, user_id,
         call_direction, call_outcome, next_follow_up
       ]
     );
@@ -116,7 +117,7 @@ const createActivity = async ({
   duration_minutes,
   lead_id,
   contact_id,
-  company_id,
+  customer_id,
   deal_id,
   ticket_id,
   call_direction,
@@ -128,7 +129,7 @@ const createActivity = async ({
   const result = await db.query(
     `INSERT INTO activities (
        tenant_id, type, subject, description, occurred_at, 
-       duration_minutes, lead_id, contact_id, company_id, deal_id, ticket_id, created_by,
+       duration_minutes, lead_id, contact_id, customer_id, deal_id, ticket_id, created_by,
        call_direction, call_outcome, next_follow_up
      )
      VALUES ($1,$2,$3,$4,COALESCE($5, CURRENT_TIMESTAMP),$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
@@ -142,7 +143,7 @@ const createActivity = async ({
       duration_minutes || null,
       lead_id || null,
       contact_id || null,
-      company_id || null,
+      customer_id || null,
       deal_id || null,
       ticket_id || null,
       user_id,
@@ -182,10 +183,54 @@ const getActivitiesByLead = async (req, res, next) => {
   }
 };
 
+const sendEmailActivity = async (req, res, next) => {
+  try {
+    const { to, subject, body, lead_id, contact_id, customer_id } = req.body;
+    const { tenant_id, id: user_id } = req.user;
+
+    // Send email using dynamic mailer
+    await sendDynamicEmail({
+      tenant_id,
+      to,
+      subject,
+      html: body
+    });
+
+    // Log the activity
+    const activityResult = await pool.query(
+      `INSERT INTO activities 
+       (tenant_id, type, subject, description, occurred_at, 
+        lead_id, contact_id, customer_id, created_by)
+       VALUES ($1, 'Email', $2, $3, CURRENT_TIMESTAMP, $4, $5, $6, $7) RETURNING *`,
+      [tenant_id, subject, body, lead_id || null, contact_id || null, customer_id || null, user_id]
+    );
+
+    const activity = activityResult.rows[0];
+
+    await auditLogger({
+      tenant_id,
+      user_id,
+      action: 'CREATE',
+      entity_table: 'activities',
+      entity_id: activity.id,
+      new_values: activity
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: 'Email sent successfully',
+      data: activity
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   logActivity,
   createActivity,
   getActivitiesByLead,
   updateActivity,
-  deleteActivity
+  deleteActivity,
+  sendEmailActivity
 };

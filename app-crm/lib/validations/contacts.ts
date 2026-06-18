@@ -6,7 +6,7 @@ export const createContactSchema = z.object({
     email: z.string().email('Invalid email address'),
     phone: z.string().max(50).optional().or(z.literal('')),
     position: z.string().max(100).optional().or(z.literal('')),
-    company_id: z.string().uuid().optional().or(z.literal('')),
+    customer_id: z.string().uuid().optional().or(z.literal('')),
     is_vip: z.boolean().optional(),
     list_ids: z.array(z.string().uuid()).optional(),
 })

@@ -27,14 +27,64 @@ const setSalesGoal = async (req, res, next) => {
 // ========== STEP 13: Create Deal ==========
 const createDeal = async (req, res, next) => {
   try {
-    const { title, amount, contact_id, company_id, pipeline_id, stage_id, expected_close_date } = req.body;
+    const { title, amount, contact_id, customer_id, pipeline_id, stage_id, expected_close_date, lead_id, priority } = req.body;
     const { tenant_id, id: user_id } = req.user;
+
+    let resolved_customer_id = customer_id;
+    let resolved_contact_id = contact_id;
+
+    if (lead_id) {
+      // Fetch lead details
+      const leadRes = await pool.query(
+        'SELECT * FROM leads WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL',
+        [lead_id, tenant_id]
+      );
+      if (leadRes.rows.length > 0) {
+        const lead = leadRes.rows[0];
+        
+        // 1. Resolve Customer
+        if (lead.company_name) {
+          const compCheck = await pool.query(
+            'SELECT id FROM customers WHERE name = $1 AND tenant_id = $2',
+            [lead.company_name, tenant_id]
+          );
+          if (compCheck.rows.length > 0) {
+            resolved_customer_id = compCheck.rows[0].id;
+          } else {
+            const compRes = await pool.query(
+              `INSERT INTO customers (tenant_id, name, industry, website, owner_id)
+               VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+              [tenant_id, lead.company_name, lead.industry, lead.website, lead.owner_id || user_id]
+            );
+            resolved_customer_id = compRes.rows[0].id;
+          }
+        }
+
+        // 2. Resolve Contact
+        if (lead.email) {
+          const contactCheck = await pool.query(
+            'SELECT id FROM contacts WHERE email = $1 AND tenant_id = $2',
+            [lead.email, tenant_id]
+          );
+          if (contactCheck.rows.length > 0) {
+            resolved_contact_id = contactCheck.rows[0].id;
+          } else {
+            const contactRes = await pool.query(
+              `INSERT INTO contacts (tenant_id, first_name, last_name, email, phone, customer_id, owner_id, position)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+              [tenant_id, lead.first_name, lead.last_name, lead.email, lead.phone, resolved_customer_id, lead.owner_id || user_id, lead.job_title]
+            );
+            resolved_contact_id = contactRes.rows[0].id;
+          }
+        }
+      }
+    }
 
     const result = await pool.query(
       `INSERT INTO deals 
-       (tenant_id, title, amount, contact_id, company_id, pipeline_id, stage_id, owner_id, expected_close_date, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'open') RETURNING id, title, amount`,
-      [tenant_id, title, amount || 0, contact_id, company_id, pipeline_id, stage_id, user_id, expected_close_date]
+       (tenant_id, title, amount, contact_id, customer_id, pipeline_id, stage_id, owner_id, expected_close_date, status, lead_id, priority)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'open', $10, $11) RETURNING id, title, amount`,
+      [tenant_id, title, amount || 0, resolved_contact_id, resolved_customer_id, pipeline_id, stage_id, user_id, expected_close_date, lead_id, priority || 'medium']
     );
 
     const deal = result.rows[0];
@@ -55,8 +105,8 @@ const createDeal = async (req, res, next) => {
       subject: 'Deal created',
       description: `Deal "${deal.title}" created with amount ${deal.amount}.`,
       deal_id: deal.id,
-      contact_id: deal.contact_id,
-      company_id: deal.company_id,
+      contact_id: resolved_contact_id,
+      customer_id: resolved_customer_id,
     });
 
 
@@ -355,16 +405,16 @@ const getDeals = async (req, res, next) => {
       `SELECT 
         d.id, d.title, d.amount, d.currency, d.priority, d.status,
         d.expected_close_date, d.created_at, d.updated_at,
-        d.stage_id, d.owner_id,
+        d.stage_id, d.owner_id, d.lead_id, d.customer_id,
         ps.name as stage_name,
         ps.position as stage_position,
-        c.name as company_name,
+        c.name as customer_name,
         co.first_name || ' ' || co.last_name as contact_name,
         u.first_name || ' ' || u.last_name as owner_name,
         u.avatar as owner_avatar
       FROM deals d
       LEFT JOIN pipeline_stages ps ON d.stage_id = ps.id
-      LEFT JOIN companies c ON d.company_id = c.id
+      LEFT JOIN customers c ON d.customer_id = c.id
       LEFT JOIN contacts co ON d.contact_id = co.id
       LEFT JOIN users u ON d.owner_id = u.id
       WHERE d.tenant_id = $1 ${pipelineFilter} ${ownerFilter}
@@ -382,8 +432,9 @@ const getDeals = async (req, res, next) => {
       dealsByStage[stageId].push({
         id: deal.id,
         title: deal.title,
-        company: deal.company_name || 'No Company',
-        company_id: deal.company_id,
+        customer: deal.customer_name || 'No Customer',
+        customer_id: deal.customer_id,
+        lead_id: deal.lead_id,
         amount: parseFloat(deal.amount) || 0,
         currency: deal.currency,
         owner: deal.owner_name || 'Unassigned',
@@ -416,8 +467,8 @@ const getDealById = async (req, res, next) => {
         d.*,
         ps.name as stage_name,
         p.name as pipeline_name,
-        c.name as company_name,
-        c.id as company_id,
+        c.name as customer_name,
+        c.id as customer_id,
         co.first_name || ' ' || co.last_name as contact_name,
         co.id as contact_id,
         u.first_name || ' ' || u.last_name as owner_name,
@@ -425,7 +476,7 @@ const getDealById = async (req, res, next) => {
       FROM deals d
       LEFT JOIN pipeline_stages ps ON d.stage_id = ps.id
       LEFT JOIN pipelines p ON d.pipeline_id = p.id
-      LEFT JOIN companies c ON d.company_id = c.id
+      LEFT JOIN customers c ON d.customer_id = c.id
       LEFT JOIN contacts co ON d.contact_id = co.id
       LEFT JOIN users u ON d.owner_id = u.id
       WHERE d.id = $1 AND d.tenant_id = $2`,
@@ -449,7 +500,7 @@ const getDealById = async (req, res, next) => {
 const updateDeal = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { title, amount, priority, expected_close_date, contact_id, company_id, status, loss_reason, owner_id } = req.body;
+    const { title, amount, priority, expected_close_date, contact_id, customer_id, status, loss_reason, owner_id, lead_id } = req.body;
     const { tenant_id, id: user_id } = req.user;
 
     // Fetch old record first for audit and ownership check
@@ -471,6 +522,61 @@ const updateDeal = async (req, res, next) => {
       values.push(owner_id);
     }
 
+    let resolved_customer_id = customer_id;
+    let resolved_contact_id = contact_id;
+
+    if (lead_id !== undefined && String(lead_id) !== String(oldDeal.lead_id)) {
+      updates.push(`lead_id = $${paramCount++}`);
+      values.push(lead_id);
+
+      if (lead_id) {
+        // Fetch lead details and resolve company and contact
+        const leadRes = await pool.query(
+          'SELECT * FROM leads WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL',
+          [lead_id, tenant_id]
+        );
+        if (leadRes.rows.length > 0) {
+          const lead = leadRes.rows[0];
+          
+          // 1. Resolve Customer
+          if (lead.company_name) {
+            const compCheck = await pool.query(
+              'SELECT id FROM customers WHERE name = $1 AND tenant_id = $2',
+              [lead.company_name, tenant_id]
+            );
+            if (compCheck.rows.length > 0) {
+              resolved_customer_id = compCheck.rows[0].id;
+            } else {
+              const compRes = await pool.query(
+                `INSERT INTO customers (tenant_id, name, industry, website, owner_id)
+                 VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+                [tenant_id, lead.company_name, lead.industry, lead.website, lead.owner_id || user_id]
+              );
+              resolved_customer_id = compRes.rows[0].id;
+            }
+          }
+
+          // 2. Resolve Contact
+          if (lead.email) {
+            const contactCheck = await pool.query(
+              'SELECT id FROM contacts WHERE email = $1 AND tenant_id = $2',
+              [lead.email, tenant_id]
+            );
+            if (contactCheck.rows.length > 0) {
+              resolved_contact_id = contactCheck.rows[0].id;
+            } else {
+              const contactRes = await pool.query(
+                `INSERT INTO contacts (tenant_id, first_name, last_name, email, phone, customer_id, owner_id, position)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+                [tenant_id, lead.first_name, lead.last_name, lead.email, lead.phone, resolved_customer_id, lead.owner_id || user_id, lead.job_title]
+              );
+              resolved_contact_id = contactRes.rows[0].id;
+            }
+          }
+        }
+      }
+    }
+
     if (title !== undefined) {
       updates.push(`title = $${paramCount++}`);
       values.push(title);
@@ -490,10 +596,16 @@ const updateDeal = async (req, res, next) => {
     if (contact_id !== undefined) {
       updates.push(`contact_id = $${paramCount++}`);
       values.push(contact_id);
+    } else if (resolved_contact_id !== undefined) {
+      updates.push(`contact_id = $${paramCount++}`);
+      values.push(resolved_contact_id);
     }
-    if (company_id !== undefined) {
-      updates.push(`company_id = $${paramCount++}`);
-      values.push(company_id);
+    if (customer_id !== undefined) {
+      updates.push(`customer_id = $${paramCount++}`);
+      values.push(customer_id);
+    } else if (resolved_customer_id !== undefined) {
+      updates.push(`customer_id = $${paramCount++}`);
+      values.push(resolved_customer_id);
     }
     if (status !== undefined) {
       updates.push(`status = $${paramCount++}`);

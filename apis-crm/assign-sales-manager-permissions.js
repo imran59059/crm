@@ -25,6 +25,7 @@ async function assignSalesManagerPermissions() {
 
             // Deals - Full access
             'view_deals', 'create_deal', 'edit_deal', 'delete_deal', 'import_deal', 'export_deal',
+            'view_all_deals', 'create_all_deals', 'edit_all_deals', 'delete_all_deals', 'manage_all_deals', 'assign_all_deals',
 
             // Leads - Full access
             'view_leads', 'create_lead', 'edit_lead', 'delete_lead', 'assign_lead', 'convert_lead', 'import_lead', 'export_lead',

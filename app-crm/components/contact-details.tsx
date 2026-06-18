@@ -173,16 +173,16 @@ export function ContactDetails({ contact: initialContact, onClose, allContacts, 
                   )}
                 </div>
 
-                {/* Companies */}
+                {/* Customers */}
                 <div className="border border-border rounded-lg">
                   <div className="p-4 border-b border-border">
-                    <h3 className="font-semibold text-foreground">Company</h3>
+                    <h3 className="font-semibold text-foreground">Customer</h3>
                   </div>
                   <div className="p-4">
-                    {contact.company_name ? (
-                      <p className="text-sm text-foreground">{contact.company_name}</p>
+                    {contact.customer_name ? (
+                      <p className="text-sm text-foreground">{contact.customer_name}</p>
                     ) : (
-                      <p className="text-sm text-muted-foreground">No company associated</p>
+                      <p className="text-sm text-muted-foreground">No customer associated</p>
                     )}
                   </div>
                 </div>

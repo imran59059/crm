@@ -4,8 +4,9 @@ import { apiClient } from './client';
 export interface Deal {
     id: string;
     title: string;
-    company: string;
-    company_id?: string;
+    customer: string;
+    customer_id?: string;
+    lead_id?: string;
     amount: number;
     currency?: string;
     owner: string;
@@ -58,10 +59,12 @@ export const dealsApi = {
         title: string;
         amount?: number;
         contact_id?: string;
-        company_id?: string;
+        customer_id?: string;
+        lead_id?: string;
         pipeline_id: string;
         stage_id: string;
         expected_close_date?: string;
+        priority?: 'low' | 'medium' | 'high';
     }) => {
         return apiClient.post<{ success: boolean; data: any }>('/sales/deals', data);
     },
@@ -73,7 +76,8 @@ export const dealsApi = {
         priority?: 'low' | 'medium' | 'high';
         expected_close_date?: string;
         contact_id?: string;
-        company_id?: string;
+        customer_id?: string;
+        lead_id?: string;
         owner_id?: string;
     }) => {
         return apiClient.put<{ success: boolean; data: any }>(`/sales/deals/${id}`, data);

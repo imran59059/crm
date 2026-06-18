@@ -46,7 +46,7 @@ export function LoginForm() {
                         id="email"
                         type="email"
                         placeholder="USERNAME"
-                        className="h-12 border-none text-primary-foreground placeholder:text-gray-400 placeholder:tracking-widest rounded-none focus-visible:ring-0 focus-visible:ring-offset-0 text-[11px]"
+                        className="h-12 border border-primary/10 rounded-sm text-black placeholder:text-gray-400 placeholder:tracking-widest focus-visible:ring-0 focus-visible:ring-offset-0 text-[11px]"
                         {...register("email")}
                         disabled={isSubmitting}
                     />
@@ -60,7 +60,7 @@ export function LoginForm() {
                         id="password"
                         type="password"
                         placeholder="PASSWORD"
-                        className="h-12 border-none text-black placeholder:text-gray-400 placeholder:tracking-widest rounded-none focus-visible:ring-0 focus-visible:ring-offset-0 text-[11px] uppercase"
+                        className="h-12 border border-primary/10 rounded-sm text-black placeholder:text-gray-400 placeholder:tracking-widest focus-visible:ring-0 focus-visible:ring-offset-0 text-[11px]"
                         {...register("password")}
                         disabled={isSubmitting}
                     />
@@ -70,9 +70,9 @@ export function LoginForm() {
                 </div>
 
                 <div className="pt-6">
-                    <Button 
-                        type="submit" 
-                        className="h-12 w-full rounded-md bg-primary text-primary-foreground font-medium uppercase tracking-[0.2em] text-white hover:bg-primary/80 transition-all disabled:opacity-70" 
+                    <Button
+                        type="submit"
+                        className="h-12 w-full rounded-md bg-primary text-primary-foreground font-medium uppercase tracking-[0.2em] text-white hover:bg-primary/80 transition-all disabled:opacity-70"
                         disabled={isSubmitting}
                     >
                         {isSubmitting ? (
@@ -85,9 +85,9 @@ export function LoginForm() {
             </form>
 
             <div className="mt-8">
-                <Link 
-                    href="#" 
-                    className="text-[10px] uppercase tracking-[0.2em] text-white/70 hover:text-white transition-colors"
+                <Link
+                    href="#"
+                    className="text-[10px] uppercase tracking-[0.2em] text-primary hover:text-primary transition-colors"
                 >
                     Forgotten Your Password?
                 </Link>

@@ -2,10 +2,12 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
+import { useQueryClient } from "@tanstack/react-query"
 import { Home, Users, Settings, Zap, Send, BarChart3, MessageSquare, ShoppingBag, ChevronDown, LogOut, Shield } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useAuthStore } from "@/lib/store/auth-store"
 import { Button } from "@/components/ui/button"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,6 +27,7 @@ interface SidebarProps {
 
 export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps) {
   const router = useRouter()
+  const queryClient = useQueryClient()
   const [expandedMenu, setExpandedMenu] = useState<string | null>("crm")
   const user = useAuthStore((state) => state.user)
   const logout = useAuthStore((state) => state.logout)
@@ -44,14 +47,15 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
   }
 
   const handleLogout = () => {
+    queryClient.clear()
     logout()
     router.push("/login")
   }
 
   // Permission checks for menu visibility (strict - requires view permission)
-  const canViewDashboard = hasAnyPermission(["view_deals", "view_contacts", "view_companies"]) // Dashboard if can view any data
+  const canViewDashboard = hasAnyPermission(["view_deals", "view_contacts", "view_customers"]) // Dashboard if can view any data
   const canViewContacts = hasPermission("view_contacts")
-  const canViewCompanies = hasPermission("view_companies")
+  const canViewCustomers = hasPermission("view_customers")
   const canViewDeals = hasPermission("view_deals")
   const canViewLeads = hasPermission("view_leads")
   const canViewTasks = hasPermission("view_tasks")
@@ -66,7 +70,7 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
   const isAdmin = user?.role === "Admin" || user?.role === "super_admin"
 
   // Show CRM menu if user has any CRM view permissions
-  const showCrmMenu = canViewContacts || canViewCompanies || canViewDeals || canViewLeads || isAdmin
+  const showCrmMenu = canViewContacts || canViewCustomers || canViewDeals || canViewLeads || isAdmin
 
   // Show Marketing menu if user has marketing permissions
   const showMarketingMenu = canViewCampaigns || isAdmin
@@ -102,12 +106,22 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
 
           {!isCollapsed && (
             <div className="flex flex-col overflow-hidden">
-              <span className="font-bold text-lg truncate">
-                {user?.tenant_name || "CRM"}
-              </span>
-              <span className="text-xs text-muted-foreground truncate">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="font-bold text-lg truncate">
+                    {user?.tenant_name ? (user.tenant_name.length > 20 ? `${user.tenant_name.substring(0, 20)}...` : user.tenant_name) : "CRM"}
+                  </span>
+                </TooltipTrigger>
+
+                <TooltipContent>
+                  {user?.tenant_name}
+                </TooltipContent>
+              </Tooltip>
+              <span className="text-xs text-muted-foreground truncate" title={user?.first_name ? `${user.first_name} ${user.last_name || ""}` : "User"}>
                 {user?.first_name
-                  ? `${user.first_name} ${user.last_name || ""}`
+                  ? (`${user.first_name} ${user.last_name || ""}`.length > 20
+                    ? `${`${user.first_name} ${user.last_name || ""}`.substring(0, 20)}...`
+                    : `${user.first_name} ${user.last_name || ""}`)
                   : "User"}{" "}
                 <span className="opacity-75">({user?.role})</span>
               </span>
@@ -168,11 +182,11 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
                     onClick={() => handleNavClick("contacts")}
                   />
                 )}
-                {canViewCompanies && (
+                {canViewCustomers && (
                   <MenuItemSub
-                    label="Companies"
-                    active={activeView === "companies"}
-                    onClick={() => handleNavClick("companies")}
+                    label="Customers"
+                    active={activeView === "customers"}
+                    onClick={() => handleNavClick("customers")}
                   />
                 )}
                 {canViewDeals && (
@@ -294,8 +308,8 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
                 <MenuItemSub label="Team / Agent Performance" active={activeView === "team-agent-performance"} onClick={() => handleNavClick("team-agent-performance")} />
                 <MenuItemSub label="Audit Logs" active={activeView === "audit-logs"} onClick={() => handleNavClick("audit-logs")} />
                 <MenuItemSub label="Revenue Tracking" active={activeView === "revenue-tracking"} onClick={() => handleNavClick("revenue-tracking")} />
-                <MenuItemSub label="Company Portfolio" active={activeView === "company-portfolio"} onClick={() => handleNavClick("company-portfolio")} />
-                <MenuItemSub label="Company Aging" active={activeView === "company-aging"} onClick={() => handleNavClick("company-aging")} />
+                <MenuItemSub label="Customer Portfolio" active={activeView === "customer-portfolio"} onClick={() => handleNavClick("customer-portfolio")} />
+                <MenuItemSub label="Customer Aging" active={activeView === "customer-aging"} onClick={() => handleNavClick("customer-aging")} />
                 <MenuItemSub label="Deal Funnel Tracking" active={activeView === "deal-funnel-tracking"} onClick={() => handleNavClick("deal-funnel-tracking")} />
               </div>
             )}
@@ -376,7 +390,7 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
 
       {/* User Profile & Settings */}
       <div className={cn("p-4 border-t border-sidebar-border space-y-2", isCollapsed && "p-2")}>
-        <button
+        {/* <button
           onClick={() => handleNavClick("settings")}
           className={cn(
             "w-full px-4 py-3 flex items-center gap-3 text-sm font-medium transition-colors rounded-md",
@@ -389,7 +403,7 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
         >
           <Settings size={18} />
           {!isCollapsed && "Settings"}
-        </button>
+        </button> */}
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -411,8 +425,8 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56">
-            <DropdownMenuLabel>My Account</DropdownMenuLabel>
-            <DropdownMenuSeparator />
+            {/* <DropdownMenuLabel>My Account</DropdownMenuLabel>
+            <DropdownMenuSeparator /> */}
             <DropdownMenuItem onClick={handleLogout} className="text-destructive cursor-pointer">
               <LogOut className="mr-2 h-4 w-4" />
               Logout

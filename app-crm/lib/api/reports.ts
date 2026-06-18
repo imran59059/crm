@@ -1,6 +1,6 @@
 import { apiClient } from './client';
 
-export type LeadReportType = 'source-performance' | 'aging' | 'status-distribution' | 'trend' | 'summary' | 'lead-sources' | 'lead-owners' | 'funnel' | 'funnel-trend' | 'conversion-performance' | 'conversion-trend' | 'aging-performance' | 'aging-stale' | 'aging-trend' | 'operational-summary' | 'mql-sql-summary' | 'team-performance' | 'revenue-tracking' | 'company-aging' | 'company-owners' | 'company-industries';
+export type LeadReportType = 'source-performance' | 'aging' | 'status-distribution' | 'trend' | 'summary' | 'lead-sources' | 'lead-owners' | 'funnel' | 'funnel-trend' | 'conversion-performance' | 'conversion-trend' | 'aging-performance' | 'aging-stale' | 'aging-trend' | 'operational-summary' | 'mql-sql-summary' | 'team-performance' | 'revenue-tracking' | 'company-aging' | 'company-owners' | 'company-industries' | 'customer-aging' | 'customer-owners' | 'customer-industries' | 'customer-portfolio';
 
 export interface LeadReportParams {
     type: LeadReportType;

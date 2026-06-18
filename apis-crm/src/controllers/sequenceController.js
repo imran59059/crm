@@ -259,8 +259,8 @@ const enrollLead = async (req, res, next) => {
             return res.status(404).json({ success: false, message: 'Sequence not found' });
         }
 
-        if (seqRes.rows[0].status !== 'active') {
-            return res.status(400).json({ success: false, message: 'Sequence is not active' });
+        if (seqRes.rows[0].status === 'draft') {
+            return res.status(400).json({ success: false, message: 'Sequence is in draft status' });
         }
 
         // 2. Check if lead already enrolled
@@ -308,7 +308,7 @@ const bulkEnroll = async (req, res, next) => {
     const client = await pool.connect();
     try {
         const { tenant_id, id: user_id } = req.user;
-        const { sequence_id, target_type, filters } = req.body;
+        const { sequence_id, target_type, filters = {} } = req.body;
 
         // 1. Validate sequence
         const seqRes = await client.query(
@@ -320,8 +320,8 @@ const bulkEnroll = async (req, res, next) => {
             return res.status(404).json({ success: false, message: 'Sequence not found' });
         }
 
-        if (seqRes.rows[0].status !== 'active') {
-            return res.status(400).json({ success: false, message: 'Sequence is not active' });
+        if (seqRes.rows[0].status === 'draft') {
+            return res.status(400).json({ success: false, message: 'Sequence is in draft status' });
         }
 
         await client.query('BEGIN');
@@ -332,6 +332,11 @@ const bulkEnroll = async (req, res, next) => {
             let query = `SELECT id FROM leads WHERE tenant_id = $1 AND deleted_at IS NULL`;
             const params = [tenant_id];
             let paramIdx = 2;
+            if (filters.lead_ids && Array.isArray(filters.lead_ids)) {
+                query += ` AND id = ANY($${paramIdx})`;
+                params.push(filters.lead_ids);
+                paramIdx++;
+            }
             if (filters.lead_quality && filters.lead_quality !== 'all') {
                 query += ` AND lead_quality ILIKE $${paramIdx}`;
                 params.push(filters.lead_quality);
@@ -347,9 +352,16 @@ const bulkEnroll = async (req, res, next) => {
         } else if (target_type === 'contact') {
             let query = `SELECT id FROM contacts WHERE tenant_id = $1`;
             const params = [tenant_id];
+            let paramIdx = 2;
+            if (filters.contact_ids && Array.isArray(filters.contact_ids)) {
+                query += ` AND id = ANY($${paramIdx})`;
+                params.push(filters.contact_ids);
+                paramIdx++;
+            }
             if (filters.list_id) {
-                query += ` AND EXISTS (SELECT 1 FROM contact_list_members WHERE contact_id = contacts.id AND list_id = $2)`;
+                query += ` AND EXISTS (SELECT 1 FROM contact_list_members WHERE contact_id = contacts.id AND list_id = $${paramIdx})`;
                 params.push(filters.list_id);
+                paramIdx++;
             }
             const result = await client.query(query, params);
             entityIds = result.rows.map(r => r.id);
@@ -480,6 +492,63 @@ const getSequenceAnalytics = async (req, res, next) => {
     }
 };
 
+/**
+ * Get all sequences a lead is enrolled in
+ */
+const getLeadEnrollments = async (req, res, next) => {
+    try {
+        const { leadId } = req.params;
+        const { tenant_id } = req.user;
+
+        const result = await pool.query(
+            `SELECT se.*, s.name as sequence_name, s.status as sequence_status,
+             (SELECT COUNT(*) FROM sequence_steps WHERE sequence_id = s.id) AS step_count,
+             (SELECT order_index FROM sequence_steps WHERE id = se.current_step_id) AS current_step_order
+             FROM sequence_enrollments se
+             JOIN email_sequences s ON se.sequence_id = s.id
+             WHERE se.lead_id = $1 AND se.tenant_id = $2
+             ORDER BY se.created_at DESC`,
+            [leadId, tenant_id]
+        );
+
+        res.json({ success: true, data: result.rows });
+    } catch (error) {
+        next(error);
+    }
+};
+
+/**
+ * Delete/Unenroll a lead from a sequence
+ */
+const deleteEnrollment = async (req, res, next) => {
+    try {
+        const { enrollmentId } = req.params;
+        const { tenant_id } = req.user;
+
+        const result = await pool.query(
+            'DELETE FROM sequence_enrollments WHERE id = $1 AND tenant_id = $2 RETURNING *',
+            [enrollmentId, tenant_id]
+        );
+
+        if (result.rows.length === 0) {
+            return res.status(404).json({ success: false, message: 'Enrollment not found' });
+        }
+
+        await auditLogger({
+            tenant_id,
+            user_id: req.user.id,
+            action: 'UNENROLL',
+            entity_table: 'sequence_enrollments',
+            entity_id: enrollmentId,
+            old_values: result.rows[0]
+        });
+
+        res.json({ success: true, message: 'Lead unenrolled from sequence' });
+    } catch (error) {
+        next(error);
+    }
+};
+
 module.exports = {
 
     getSequences,
@@ -489,6 +558,8 @@ module.exports = {
     deleteSequence,
     enrollLead,
     bulkEnroll,
-    getSequenceAnalytics
+    getSequenceAnalytics,
+    getLeadEnrollments,
+    deleteEnrollment
 };
 

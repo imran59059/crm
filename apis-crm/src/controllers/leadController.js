@@ -4,6 +4,26 @@ const { getLeadQuality, evaluateLeadRules, logScoringHistory } = require('./scor
 const { createActivity } = require('./activityController');
 
 /**
+ * Helper to check if a user is an Admin, Sales Manager, or Marketing Manager
+ */
+const checkIsManagerOrAdmin = async (user) => {
+    const { role_id, is_super_admin } = user;
+    if (is_super_admin) return true;
+    if (!role_id) return false;
+
+    try {
+        const roleRes = await pool.query('SELECT name FROM roles WHERE id = $1', [role_id]);
+        if (roleRes.rows.length > 0) {
+            const roleName = roleRes.rows[0].name;
+            return roleName === 'Admin' || roleName === 'Sales Manager' || roleName === 'Marketing Manager';
+        }
+    } catch (error) {
+        console.error('Error checking user role:', error);
+    }
+    return false;
+};
+
+/**
  * Helper to check for duplicate leads by email or phone within a tenant
  */
 const checkDuplicateLead = async (client, tenant_id, email, phone) => {
@@ -32,22 +52,51 @@ const checkDuplicateLead = async (client, tenant_id, email, phone) => {
  */
 const getLeads = async (req, res, next) => {
     try {
-        const { tenant_id } = req.user;
-        const { status, source, search, lead_quality } = req.query;
+        const { tenant_id, id: user_id } = req.user;
+        const { status, source, search, lead_quality, list_id, owner_id, sortBy, sortOrder } = req.query;
+        const page = parseInt(req.query.page) || 1;
+        const limit = parseInt(req.query.limit) || 50;
+        const offset = (page - 1) * limit;
 
         let query = `
-      SELECT l.*, u.first_name || ' ' || u.last_name as owner_name
+      SELECT l.*, 
+             TRIM(CONCAT(u.first_name, ' ', u.last_name)) as owner_name,
+             TRIM(CONCAT(c.first_name, ' ', c.last_name)) as creator_name,
+             COALESCE(
+               (SELECT array_agg(list_id) FROM lead_list_members WHERE lead_id = l.id),
+               ARRAY[]::uuid[]
+             ) as list_ids,
+             COUNT(*) OVER() as total_count
       FROM leads l
       LEFT JOIN users u ON l.owner_id = u.id
+      LEFT JOIN users c ON l.created_by = c.id
       WHERE l.tenant_id = $1 AND l.deleted_at IS NULL
     `;
 
         const params = [tenant_id];
         let paramIndex = 2;
 
+        const isManagerOrAdmin = await checkIsManagerOrAdmin(req.user);
+        if (!isManagerOrAdmin) {
+            // Force non-admins to only see their own leads
+            query += ` AND l.owner_id = $${paramIndex}`;
+            params.push(user_id);
+            paramIndex++;
+        } else if (owner_id) {
+            query += ` AND l.owner_id = $${paramIndex}`;
+            params.push(owner_id);
+            paramIndex++;
+        }
+
         if (status && status !== 'all') {
-            query += ` AND l.status = $${paramIndex}`;
-            params.push(status);
+            if (status.includes(',')) {
+                const statusList = status.split(',').map(s => s.trim());
+                query += ` AND l.status = ANY($${paramIndex})`;
+                params.push(statusList);
+            } else {
+                query += ` AND l.status = $${paramIndex}`;
+                params.push(status);
+            }
             paramIndex++;
         }
 
@@ -63,6 +112,15 @@ const getLeads = async (req, res, next) => {
             paramIndex++;
         }
 
+        if (list_id && list_id !== 'all') {
+            query += ` AND EXISTS (
+                SELECT 1 FROM lead_list_members 
+                WHERE lead_id = l.id AND list_id = $${paramIndex}
+            )`;
+            params.push(list_id);
+            paramIndex++;
+        }
+
         if (search) {
             query += ` AND (
         l.first_name ILIKE $${paramIndex} OR 
@@ -74,35 +132,72 @@ const getLeads = async (req, res, next) => {
             paramIndex++;
         }
 
-        query += ` ORDER BY l.created_at DESC`;
+        const validSortColumns = {
+            name: 'l.first_name',
+            email: 'l.email',
+            company_name: 'l.company_name',
+            current_score: 'l.current_score',
+            phone: 'l.phone',
+            created_at: 'l.created_at',
+            status: 'l.status',
+            creator_name: 'c.first_name'
+        };
+        const order = sortOrder === 'asc' ? 'ASC' : 'DESC';
+        const sortColumn = validSortColumns[sortBy] || 'l.created_at';
+
+        query += ` ORDER BY ${sortColumn} ${order} LIMIT $${paramIndex} OFFSET $${paramIndex + 1}`;
+        params.push(limit, offset);
 
         const result = await pool.query(query, params);
 
+        const totalCount = result.rows.length > 0 ? parseInt(result.rows[0].total_count) : 0;
+        const totalPages = Math.ceil(totalCount / limit);
+
+        // Remove total_count from each row object before sending to client
+        const cleanData = result.rows.map(row => {
+            const { total_count, ...rest } = row;
+            return rest;
+        });
+
         res.json({
             success: true,
-            count: result.rows.length,
-            data: result.rows
+            count: cleanData.length,
+            total: totalCount,
+            page,
+            totalPages,
+            data: cleanData
         });
     } catch (error) {
         next(error);
     }
 };
 
-/**
- * Get a single lead by ID
- */
 const getLeadById = async (req, res, next) => {
     try {
         const { id } = req.params;
-        const { tenant_id } = req.user;
+        const { tenant_id, id: user_id } = req.user;
 
-        const result = await pool.query(
-            `SELECT l.*, u.first_name || ' ' || u.last_name as owner_name
-       FROM leads l
-       LEFT JOIN users u ON l.owner_id = u.id
-       WHERE l.id = $1 AND l.tenant_id = $2 AND l.deleted_at IS NULL`,
-            [id, tenant_id]
-        );
+        const isManagerOrAdmin = await checkIsManagerOrAdmin(req.user);
+
+        let query = `SELECT l.*, 
+                    TRIM(CONCAT(u.first_name, ' ', u.last_name)) as owner_name,
+                    TRIM(CONCAT(c.first_name, ' ', c.last_name)) as creator_name,
+                    COALESCE(
+                      (SELECT array_agg(list_id) FROM lead_list_members WHERE lead_id = l.id),
+                      ARRAY[]::uuid[]
+                    ) as list_ids
+             FROM leads l
+             LEFT JOIN users u ON l.owner_id = u.id
+             LEFT JOIN users c ON l.created_by = c.id
+             WHERE l.id = $1 AND l.tenant_id = $2 AND l.deleted_at IS NULL`;
+        const params = [id, tenant_id];
+
+        if (!isManagerOrAdmin) {
+            query += ` AND l.owner_id = $3`;
+            params.push(user_id);
+        }
+
+        const result = await pool.query(query, params);
 
         if (result.rows.length === 0) {
             return res.status(404).json({ success: false, message: 'Lead not found' });
@@ -124,7 +219,7 @@ const createLead = async (req, res, next) => {
         const {
             first_name, last_name, email, phone, company_name, source,
             job_title, industry, company_size, annual_revenue, country, website,
-            campaign_id
+            campaign_id, owner_id
         } = req.body;
 
         await client.query('BEGIN');
@@ -144,12 +239,12 @@ const createLead = async (req, res, next) => {
         const result = await client.query(
             `INSERT INTO leads (
         tenant_id, first_name, last_name, email, phone, company_name, source,
-        owner_id, status, job_title, industry, company_size, annual_revenue, country, website, campaign_id
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'new', $9, $10, $11, $12, $13, $14, $15)
+        owner_id, created_by, status, job_title, industry, company_size, annual_revenue, country, website, campaign_id
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'new', $10, $11, $12, $13, $14, $15, $16)
       RETURNING *`,
             [
                 tenant_id, first_name, last_name, email, phone, company_name, source,
-                user_id, job_title, industry, company_size, annual_revenue, country, website, campaign_id
+                owner_id || user_id, user_id, job_title, industry, company_size, annual_revenue, country, website, campaign_id
             ]
         );
 
@@ -293,7 +388,7 @@ const createPublicLead = async (req, res, next) => {
 const updateLeadStatus = async (req, res, next) => {
     try {
         const { id } = req.params;
-        const { status, remarks } = req.body;
+        const { status, remarks, sub_status } = req.body;
         const { tenant_id, id: user_id } = req.user;
 
         // Fetch current values before update
@@ -301,6 +396,12 @@ const updateLeadStatus = async (req, res, next) => {
         if (currentLead.rows.length === 0) {
             return res.status(404).json({ success: false, message: 'Lead not found' });
         }
+
+        const isManagerOrAdmin = await checkIsManagerOrAdmin(req.user);
+        if (!isManagerOrAdmin && currentLead.rows[0].owner_id !== user_id) {
+            return res.status(403).json({ success: false, message: 'Access denied: You do not own this lead' });
+        }
+
         const oldStatus = currentLead.rows[0].status;
 
         const isDisqualified = status === 'disqualified' || status === 'lost';
@@ -310,9 +411,10 @@ const updateLeadStatus = async (req, res, next) => {
                 status = $1, 
                 disqualification_reason = $2,
                 disqualified_at = $3,
+                sub_status = $4,
                 updated_at = CURRENT_TIMESTAMP
-             WHERE id = $4 AND tenant_id = $5 AND deleted_at IS NULL RETURNING *`,
-            [status, isDisqualified ? remarks : null, isDisqualified ? new Date() : null, id, tenant_id]
+             WHERE id = $5 AND tenant_id = $6 AND deleted_at IS NULL RETURNING *`,
+            [status, isDisqualified ? remarks : null, isDisqualified ? new Date() : null, status === 'qualified' ? sub_status : null, id, tenant_id]
         );
 
         if (result.rows.length === 0) {
@@ -338,6 +440,157 @@ const updateLeadStatus = async (req, res, next) => {
             old_values: currentLead.rows[0],
             new_values: result.rows[0]
         });
+
+        // Auto-create/update associated deal if sub_status is one of the 3 qualified target sub-statuses
+        const targetSubStatuses = ['interested_in_demo', 'interested_in_proposal', 'interested_to_consume'];
+        if (status === 'qualified' && targetSubStatuses.includes(sub_status)) {
+            const lead = result.rows[0];
+
+            // 1. Resolve Customer
+            let customer_id = null;
+            if (lead.company_name) {
+                const compCheck = await pool.query(
+                    'SELECT id FROM customers WHERE name = $1 AND tenant_id = $2',
+                    [lead.company_name, tenant_id]
+                );
+                if (compCheck.rows.length > 0) {
+                    customer_id = compCheck.rows[0].id;
+                } else {
+                    const compRes = await pool.query(
+                        `INSERT INTO customers (tenant_id, name, industry, website, owner_id)
+                         VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+                        [tenant_id, lead.company_name, lead.industry, lead.website, lead.owner_id || user_id]
+                    );
+                    customer_id = compRes.rows[0].id;
+                }
+            }
+
+            // 2. Resolve Contact
+            let contact_id = null;
+            if (lead.email) {
+                const contactCheck = await pool.query(
+                    'SELECT id FROM contacts WHERE email = $1 AND tenant_id = $2',
+                    [lead.email, tenant_id]
+                );
+                if (contactCheck.rows.length > 0) {
+                    contact_id = contactCheck.rows[0].id;
+                } else {
+                    const contactRes = await pool.query(
+                        `INSERT INTO contacts (tenant_id, first_name, last_name, email, phone, customer_id, owner_id, position)
+                         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+                        [tenant_id, lead.first_name, lead.last_name, lead.email, lead.phone, customer_id, lead.owner_id || user_id, lead.job_title]
+                    );
+                    contact_id = contactRes.rows[0].id;
+                }
+            }
+
+            // 3. Resolve Pipeline & Stages
+            const pipelineRes = await pool.query(
+                'SELECT id FROM pipelines WHERE tenant_id = $1 AND is_default = true LIMIT 1',
+                [tenant_id]
+            );
+            let pipeline_id = pipelineRes.rows[0]?.id;
+            if (!pipeline_id) {
+                const fallbackPipeline = await pool.query(
+                    'SELECT id FROM pipelines WHERE tenant_id = $1 LIMIT 1',
+                    [tenant_id]
+                );
+                pipeline_id = fallbackPipeline.rows[0]?.id;
+            }
+
+            if (pipeline_id) {
+                const stagesRes = await pool.query(
+                    'SELECT id, name FROM pipeline_stages WHERE pipeline_id = $1 ORDER BY position ASC',
+                    [pipeline_id]
+                );
+                const stages = stagesRes.rows;
+
+                // Map sub_status to target stage name
+                let targetStageName = 'Lead';
+                if (sub_status === 'interested_in_demo') targetStageName = 'Qualified';
+                if (sub_status === 'interested_in_proposal') targetStageName = 'Proposal';
+                if (sub_status === 'interested_to_consume') targetStageName = 'Negotiation';
+
+                let stage_id = stages.find(s => s.name.toLowerCase() === targetStageName.toLowerCase())?.id;
+                if (!stage_id && stages.length > 0) {
+                    stage_id = stages[0].id; // fallback to first stage
+                }
+
+                // Map sub_status to label for deal title
+                let subStatusLabel = 'Demo';
+                if (sub_status === 'interested_in_demo') subStatusLabel = 'Demo';
+                if (sub_status === 'interested_in_proposal') subStatusLabel = 'Proposal';
+                if (sub_status === 'interested_to_consume') subStatusLabel = 'Consume';
+
+                const dealTitle = `${lead.first_name} ${lead.last_name} - ${subStatusLabel}`;
+
+                // 4. Check if Deal already exists for this lead
+                const dealCheck = await pool.query(
+                    'SELECT id, stage_id FROM deals WHERE lead_id = $1 AND tenant_id = $2',
+                    [lead.id, tenant_id]
+                );
+
+                if (dealCheck.rows.length > 0) {
+                    const existingDeal = dealCheck.rows[0];
+                    // Update existing deal stage & title
+                    await pool.query(
+                        `UPDATE deals 
+                         SET title = $1, stage_id = $2, contact_id = $3, customer_id = $4, updated_at = CURRENT_TIMESTAMP
+                         WHERE id = $5`,
+                        [dealTitle, stage_id, contact_id, customer_id, existingDeal.id]
+                    );
+
+                    // If stage changed, insert history
+                    if (existingDeal.stage_id !== stage_id) {
+                        await pool.query(
+                            `INSERT INTO deal_stage_history (tenant_id, deal_id, old_stage_id, new_stage_id, moved_by)
+                             VALUES ($1, $2, $3, $4, $5)`,
+                            [tenant_id, existingDeal.id, existingDeal.stage_id, stage_id, user_id]
+                        );
+                    }
+
+                    await createActivity({
+                        tenant_id,
+                        user_id,
+                        type: 'Note',
+                        subject: 'Deal Updated',
+                        description: `Deal "${dealTitle}" updated with new stage: ${targetStageName}.`,
+                        deal_id: existingDeal.id,
+                        contact_id,
+                        customer_id
+                    });
+                } else {
+                    // Create new deal
+                    const newDealRes = await pool.query(
+                        `INSERT INTO deals 
+                         (tenant_id, title, amount, contact_id, customer_id, pipeline_id, stage_id, owner_id, status, lead_id)
+                         VALUES ($1, $2, 0, $3, $4, $5, $6, $7, 'open', $8) RETURNING id`,
+                        [tenant_id, dealTitle, contact_id, customer_id, pipeline_id, stage_id, lead.owner_id || user_id, lead.id]
+                    );
+                    const newDealId = newDealRes.rows[0].id;
+
+                    await createActivity({
+                        tenant_id,
+                        user_id,
+                        type: 'Note',
+                        subject: 'Deal Created',
+                        description: `Deal "${dealTitle}" automatically created under stage: ${targetStageName}.`,
+                        deal_id: newDealId,
+                        contact_id,
+                        customer_id
+                    });
+
+                    await auditLogger({
+                        tenant_id,
+                        user_id,
+                        action: 'CREATE',
+                        entity_table: 'deals',
+                        entity_id: newDealId,
+                        new_values: { title: dealTitle, lead_id: lead.id, stage_id }
+                    });
+                }
+            }
+        }
 
         res.json({ success: true, data: result.rows[0] });
     } catch (error) {
@@ -368,28 +621,34 @@ const convertLead = async (req, res, next) => {
         }
 
         const lead = leadRes.rows[0];
+
+        const isManagerOrAdmin = await checkIsManagerOrAdmin(req.user);
+        if (!isManagerOrAdmin && lead.owner_id !== user_id) {
+            throw new Error('Access denied: You do not own this lead');
+        }
+
         if (lead.status === 'converted') {
             throw new Error('Lead is already converted');
         }
 
-        // 2. Create/Resolve Company
-        let company_id = null;
+        // 2. Create/Resolve Customer
+        let customer_id = null;
         if (lead.company_name) {
-            // Check if company exists
+            // Check if customer exists
             const compCheck = await client.query(
-                'SELECT id FROM companies WHERE name = $1 AND tenant_id = $2',
+                'SELECT id FROM customers WHERE name = $1 AND tenant_id = $2',
                 [lead.company_name, tenant_id]
             );
 
             if (compCheck.rows.length > 0) {
-                company_id = compCheck.rows[0].id;
+                customer_id = compCheck.rows[0].id;
             } else {
                 const compRes = await client.query(
-                    `INSERT INTO companies (tenant_id, name, industry, website, owner_id)
+                    `INSERT INTO customers (tenant_id, name, industry, website, owner_id)
            VALUES ($1, $2, $3, $4, $5) RETURNING id`,
                     [tenant_id, lead.company_name, lead.industry, lead.website, lead.owner_id || user_id]
                 );
-                company_id = compRes.rows[0].id;
+                customer_id = compRes.rows[0].id;
             }
         }
 
@@ -397,11 +656,11 @@ const convertLead = async (req, res, next) => {
         const contactRes = await client.query(
             `INSERT INTO contacts (
         tenant_id, first_name, last_name, email, phone, 
-        company_id, owner_id, position
+        customer_id, owner_id, position
       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
             [
                 tenant_id, lead.first_name, lead.last_name, lead.email, lead.phone,
-                company_id, lead.owner_id || user_id, lead.job_title
+                customer_id, lead.owner_id || user_id, lead.job_title
             ]
         );
         const contact_id = contactRes.rows[0].id;
@@ -434,13 +693,13 @@ const convertLead = async (req, res, next) => {
             entity_table: 'leads',
             entity_id: lead_id,
             old_values: lead,
-            new_values: { contact_id, company_id, status: custom_status || 'converted' }
+            new_values: { contact_id, customer_id, status: custom_status || 'converted' }
         });
 
         res.json({
             success: true,
             message: 'Lead converted successfully',
-            data: { contact_id, company_id, lead_id }
+            data: { contact_id, customer_id, lead_id }
         });
     } catch (error) {
         await client.query('ROLLBACK');
@@ -484,12 +743,12 @@ const bulkImportLeads = async (req, res, next) => {
             const result = await client.query(
                 `INSERT INTO leads (
           tenant_id, first_name, last_name, email, phone, company_name, source,
-          owner_id, status, job_title, industry, company_size, annual_revenue, country, website, campaign_id
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'new', $9, $10, $11, $12, $13, $14, $15)
+          owner_id, created_by, status, job_title, industry, company_size, annual_revenue, country, website, campaign_id
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'new', $10, $11, $12, $13, $14, $15, $16)
         RETURNING id`,
                 [
                     tenant_id, first_name, last_name, email, phone, company_name, source || 'Import',
-                    user_id, job_title, industry, company_size, annual_revenue, country, website, campaign_id
+                    user_id, user_id, job_title, industry, company_size, annual_revenue, country, website, campaign_id
                 ]
             );
 
@@ -600,22 +859,34 @@ const bulkUpdateLeadsStatus = async (req, res, next) => {
 
         const isDisqualified = status === 'disqualified' || status === 'lost';
 
+        const isManagerOrAdmin = await checkIsManagerOrAdmin(req.user);
+
         // Fetch full lead data before update for audit logs
-        const leadsToUpdate = await pool.query(
-            'SELECT * FROM leads WHERE id = ANY($1) AND tenant_id = $2',
-            [lead_ids, tenant_id]
-        );
+        let leadsToUpdateQuery = 'SELECT * FROM leads WHERE id = ANY($1) AND tenant_id = $2';
+        const queryParams = [lead_ids, tenant_id];
+        if (!isManagerOrAdmin) {
+            leadsToUpdateQuery += ' AND owner_id = $3';
+            queryParams.push(user_id);
+        }
+        const leadsToUpdate = await pool.query(leadsToUpdateQuery, queryParams);
 
         // Update leads
-        const updateResult = await pool.query(
-            `UPDATE leads SET 
+        let updateQuery = `UPDATE leads SET 
                 status = $1, 
                 disqualification_reason = $2,
                 disqualified_at = $3,
+                sub_status = CASE WHEN $1::varchar = 'qualified' THEN sub_status ELSE NULL END,
                 updated_at = CURRENT_TIMESTAMP
-             WHERE id = ANY($4) AND tenant_id = $5 AND deleted_at IS NULL RETURNING *`,
-            [status, isDisqualified ? remarks : null, isDisqualified ? new Date() : null, lead_ids, tenant_id]
-        );
+             WHERE id = ANY($4) AND tenant_id = $5 AND deleted_at IS NULL`;
+        const updateParams = [status, isDisqualified ? remarks : null, isDisqualified ? new Date() : null, lead_ids, tenant_id];
+
+        if (!isManagerOrAdmin) {
+            updateQuery += ' AND owner_id = $6';
+            updateParams.push(user_id);
+        }
+        updateQuery += ' RETURNING *';
+
+        const updateResult = await pool.query(updateQuery, updateParams);
 
         // Individual Audit Logs and Activities for tracking
         for (const lead of leadsToUpdate.rows) {
@@ -661,16 +932,24 @@ const bulkDeleteLeads = async (req, res, next) => {
             return res.status(400).json({ success: false, message: 'No leads selected' });
         }
 
-        // Fetch leads before delete for audit log
-        const leadsToDelete = await pool.query(
-            'SELECT * FROM leads WHERE id = ANY($1) AND tenant_id = $2',
-            [lead_ids, tenant_id]
-        );
+        const isManagerOrAdmin = await checkIsManagerOrAdmin(req.user);
 
-        await pool.query(
-            'UPDATE leads SET deleted_at = CURRENT_TIMESTAMP WHERE id = ANY($1) AND tenant_id = $2',
-            [lead_ids, tenant_id]
-        );
+        // Fetch leads before delete for audit log
+        let leadsToDeleteQuery = 'SELECT * FROM leads WHERE id = ANY($1) AND tenant_id = $2';
+        const queryParams = [lead_ids, tenant_id];
+        if (!isManagerOrAdmin) {
+            leadsToDeleteQuery += ' AND owner_id = $3';
+            queryParams.push(user_id);
+        }
+        const leadsToDelete = await pool.query(leadsToDeleteQuery, queryParams);
+
+        let deleteQuery = 'UPDATE leads SET deleted_at = CURRENT_TIMESTAMP WHERE id = ANY($1) AND tenant_id = $2';
+        const deleteParams = [lead_ids, tenant_id];
+        if (!isManagerOrAdmin) {
+            deleteQuery += ' AND owner_id = $3';
+            deleteParams.push(user_id);
+        }
+        await pool.query(deleteQuery, deleteParams);
 
         for (const lead of leadsToDelete.rows) {
             await auditLogger({
@@ -780,6 +1059,276 @@ const deleteLeadList = async (req, res, next) => {
     }
 };
 
+/**
+ * Update general lead details and/or list memberships
+ */
+const updateLead = async (req, res, next) => {
+    const client = await pool.connect();
+    try {
+        const { tenant_id, id: user_id } = req.user;
+        const { id } = req.params;
+        const {
+            first_name,
+            last_name,
+            email,
+            phone,
+            company_name,
+            source,
+            job_title,
+            industry,
+            company_size,
+            annual_revenue,
+            country,
+            website,
+            status,
+            list_ids,
+            owner_id
+        } = req.body;
+
+        await client.query('BEGIN');
+
+        // Dynamic update fields
+        const updates = [];
+        const queryParams = [];
+        let paramIndex = 1;
+
+        const fields = {
+            first_name,
+            last_name,
+            email,
+            phone,
+            company_name,
+            source,
+            job_title,
+            industry,
+            company_size,
+            annual_revenue,
+            country,
+            website,
+            status,
+            owner_id
+        };
+
+        for (const [key, value] of Object.entries(fields)) {
+            if (value !== undefined) {
+                updates.push(`${key} = $${paramIndex}`);
+                queryParams.push(value);
+                paramIndex++;
+            }
+        }
+
+        const oldLeadResult = await client.query('SELECT * FROM leads WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL', [id, tenant_id]);
+        if (oldLeadResult.rows.length === 0) {
+            await client.query('ROLLBACK');
+            return res.status(404).json({ success: false, message: 'Lead not found' });
+        }
+
+        const isManagerOrAdmin = await checkIsManagerOrAdmin(req.user);
+        if (!isManagerOrAdmin && oldLeadResult.rows[0].owner_id !== user_id) {
+            await client.query('ROLLBACK');
+            return res.status(403).json({ success: false, message: 'Access denied: You do not own this lead' });
+        }
+
+        const oldLead = oldLeadResult.rows[0];
+        let updatedLead = oldLead;
+
+        if (updates.length > 0) {
+            queryParams.push(id, tenant_id);
+            const query = `
+                UPDATE leads
+                SET ${updates.join(', ')}, updated_at = CURRENT_TIMESTAMP
+                WHERE id = $${paramIndex} AND tenant_id = $${paramIndex + 1} AND deleted_at IS NULL
+                RETURNING *`;
+            const updateResult = await client.query(query, queryParams);
+            updatedLead = updateResult.rows[0];
+        }
+
+        // Sync lead lists if provided
+        if (list_ids !== undefined) {
+            await client.query('DELETE FROM lead_list_members WHERE lead_id = $1', [id]);
+            if (Array.isArray(list_ids) && list_ids.length > 0) {
+                for (const list_id of list_ids) {
+                    await client.query(
+                        'INSERT INTO lead_list_members (list_id, lead_id) VALUES ($1, $2)',
+                        [list_id, id]
+                    );
+                }
+            }
+        }
+
+        await client.query('COMMIT');
+
+        await auditLogger({
+            tenant_id,
+            user_id,
+            action: 'UPDATE',
+            entity_table: 'leads',
+            entity_id: id,
+            old_values: oldLead,
+            new_values: updatedLead
+        });
+
+        // Fetch final lead record with aggregated list_ids
+        const finalResult = await pool.query(
+            `SELECT l.*, u.first_name || ' ' || u.last_name as owner_name,
+                    COALESCE(
+                      (SELECT array_agg(list_id) FROM lead_list_members WHERE lead_id = l.id),
+                      ARRAY[]::uuid[]
+                    ) as list_ids
+             FROM leads l
+             LEFT JOIN users u ON l.owner_id = u.id
+             WHERE l.id = $1 AND l.tenant_id = $2 AND l.deleted_at IS NULL`,
+            [id, tenant_id]
+        );
+
+        res.json({ success: true, data: finalResult.rows[0] });
+    } catch (error) {
+        await client.query('ROLLBACK');
+        next(error);
+    } finally {
+        client.release();
+    }
+};
+
+/**
+ * Bulk Assign Leads to Owner
+ */
+const bulkAssignLeads = async (req, res, next) => {
+    try {
+        const { tenant_id, id: user_id } = req.user;
+        const { lead_ids, owner_id } = req.body;
+
+        if (!Array.isArray(lead_ids) || lead_ids.length === 0) {
+            return res.status(400).json({ success: false, message: 'No leads selected' });
+        }
+
+        const isManagerOrAdmin = await checkIsManagerOrAdmin(req.user);
+
+        // Fetch leads before update for audit logs
+        let query = 'SELECT * FROM leads WHERE id = ANY($1) AND tenant_id = $2 AND deleted_at IS NULL';
+        const queryParams = [lead_ids, tenant_id];
+        if (!isManagerOrAdmin) {
+            query += ' AND owner_id = $3';
+            queryParams.push(user_id);
+        }
+        const leadsToUpdate = await pool.query(query, queryParams);
+
+        if (leadsToUpdate.rows.length === 0) {
+            return res.status(400).json({ success: false, message: 'No authorized leads found to assign' });
+        }
+
+        const resolvedOwnerId = owner_id === 'unassigned' || !owner_id ? null : owner_id;
+
+        // Perform bulk update
+        let updateQuery = `UPDATE leads SET 
+                owner_id = $1, 
+                updated_at = CURRENT_TIMESTAMP
+             WHERE id = ANY($2) AND tenant_id = $3 AND deleted_at IS NULL`;
+        const updateParams = [resolvedOwnerId, lead_ids, tenant_id];
+
+        if (!isManagerOrAdmin) {
+            updateQuery += ' AND owner_id = $4';
+            updateParams.push(user_id);
+        }
+        updateQuery += ' RETURNING *';
+
+        const updateResult = await pool.query(updateQuery, updateParams);
+
+        // Log audit and activities
+        for (const lead of leadsToUpdate.rows) {
+            const updatedLead = updateResult.rows.find(r => r.id === lead.id);
+            await auditLogger({
+                tenant_id,
+                user_id,
+                action: 'UPDATE',
+                entity_table: 'leads',
+                entity_id: lead.id,
+                old_values: lead,
+                new_values: updatedLead || { owner_id: resolvedOwnerId }
+            });
+
+            await createActivity({
+                tenant_id,
+                user_id,
+                type: 'Note',
+                subject: 'Lead Owner Updated (Bulk)',
+                description: `Owner changed from ${lead.owner_id || 'Unassigned'} to ${resolvedOwnerId || 'Unassigned'}`,
+                lead_id: lead.id
+            });
+        }
+
+        res.json({
+            success: true,
+            message: `Successfully assigned ${updateResult.rows.length} leads`
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+/**
+ * Bulk Add Leads to List
+ */
+const bulkAddLeadsToList = async (req, res, next) => {
+    const client = await pool.connect();
+    try {
+        const { tenant_id } = req.user;
+        const { lead_ids, list_id } = req.body;
+
+        if (!Array.isArray(lead_ids) || lead_ids.length === 0) {
+            return res.status(400).json({ success: false, message: 'No leads selected' });
+        }
+
+        if (!list_id) {
+            return res.status(400).json({ success: false, message: 'No list specified' });
+        }
+
+        // Verify the list exists and belongs to the tenant
+        const listCheck = await client.query(
+            'SELECT id FROM lead_lists WHERE id = $1 AND tenant_id = $2',
+            [list_id, tenant_id]
+        );
+        if (listCheck.rows.length === 0) {
+            return res.status(404).json({ success: false, message: 'Lead list not found' });
+        }
+
+        await client.query('BEGIN');
+
+        // First, delete old list memberships for these leads to prevent multi-list assignment and ensure UI list display matches
+        await client.query(
+            'DELETE FROM lead_list_members WHERE lead_id = ANY($1)',
+            [lead_ids]
+        );
+
+        // Insert new associations
+        for (const lead_id of lead_ids) {
+            // Verify lead belongs to tenant and is not deleted
+            const leadCheck = await client.query(
+                'SELECT id FROM leads WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL',
+                [lead_id, tenant_id]
+            );
+            if (leadCheck.rows.length === 0) continue;
+
+            await client.query(
+                'INSERT INTO lead_list_members (list_id, lead_id) VALUES ($1, $2)',
+                [list_id, lead_id]
+            );
+        }
+
+        await client.query('COMMIT');
+
+        res.json({
+            success: true,
+            message: `Successfully added ${lead_ids.length} leads to list`
+        });
+    } catch (error) {
+        await client.query('ROLLBACK');
+        next(error);
+    } finally {
+        client.release();
+    }
+};
+
 module.exports = {
     getLeads,
     getLeadById,
@@ -794,5 +1343,8 @@ module.exports = {
     createLeadList,
     getLeadLists,
     updateLeadList,
-    deleteLeadList
+    deleteLeadList,
+    updateLead,
+    bulkAssignLeads,
+    bulkAddLeadsToList
 };

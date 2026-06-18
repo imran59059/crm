@@ -10,6 +10,9 @@
   
   --card: oklch(0.995 0.005 220);
   --card-foreground: oklch(0.22 0.035 200);
+  
+  --popover: oklch(0.995 0.005 220);
+  --popover-foreground: oklch(0.22 0.035 200);
 
   /* 🚀 Primary Button: Bold lifted teal */
   --primary: oklch(0.22 0.05 200);     /* Slightly lighter #002428 */

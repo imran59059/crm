@@ -1,5 +1,5 @@
-// Company Types
-export interface Company {
+// Customer Types
+export interface Customer {
     id: string
     name: string
     industry?: string
@@ -16,7 +16,7 @@ export interface Company {
     updated_at: string
 }
 
-export interface CreateCompanyInput {
+export interface CreateCustomerInput {
     name: string
     industry?: string
     employees?: number
@@ -27,7 +27,7 @@ export interface CreateCompanyInput {
     country?: string
 }
 
-export interface UpdateCompanyInput {
+export interface UpdateCustomerInput {
     name?: string
     industry?: string
     employees?: number
@@ -38,8 +38,8 @@ export interface UpdateCompanyInput {
     country?: string
 }
 
-export interface CompaniesResponse {
+export interface CustomersResponse {
     success: boolean
     count: number
-    data: Company[]
+    data: Customer[]
 }

@@ -5,8 +5,8 @@ import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { toast } from "sonner"
 import { Loader2, Building2, Globe, Users, DollarSign, MapPin } from "lucide-react"
-import { createCompanySchema, type CreateCompanyFormData } from "@/lib/validations/companies"
-import { useCreateCompany } from "@/hooks/queries/use-companies"
+import { createCustomerSchema, type CreateCustomerFormData } from "@/lib/validations/customers"
+import { useCreateCustomer } from "@/hooks/queries/use-customers"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -18,24 +18,24 @@ import {
     DialogTitle,
 } from "@/components/ui/dialog"
 
-interface CreateCompanyDialogProps {
+interface CreateCustomerDialogProps {
     open: boolean
     onClose: () => void
 }
 
-export function CreateCompanyDialog({
+export function CreateCustomerDialog({
     open,
     onClose,
-}: CreateCompanyDialogProps) {
-    const createCompanyMutation = useCreateCompany()
+}: CreateCustomerDialogProps) {
+    const createCustomerMutation = useCreateCustomer()
 
     const {
         register,
         handleSubmit,
         formState: { errors },
         reset,
-    } = useForm<CreateCompanyFormData>({
-        resolver: zodResolver(createCompanySchema),
+    } = useForm<CreateCustomerFormData>({
+        resolver: zodResolver(createCustomerSchema),
         defaultValues: {
             name: '',
             industry: '',
@@ -48,7 +48,7 @@ export function CreateCompanyDialog({
         },
     })
 
-    const onSubmit = async (data: CreateCompanyFormData) => {
+    const onSubmit = async (data: CreateCustomerFormData) => {
         // Clean data for API
         const cleanData = {
             ...data,
@@ -61,7 +61,7 @@ export function CreateCompanyDialog({
             revenue: (data.revenue !== undefined && !isNaN(data.revenue)) ? data.revenue : undefined,
         }
 
-        createCompanyMutation.mutate(cleanData as any, {
+        createCustomerMutation.mutate(cleanData as any, {
             onSuccess: () => {
                 reset()
                 onClose()
@@ -80,24 +80,24 @@ export function CreateCompanyDialog({
                 <DialogHeader>
                     <DialogTitle className="text-2xl font-bold bg-gradient-to-r from-blue-600 to-pink-600 bg-clip-text text-transparent flex items-center gap-2">
                         <Building2 className="text-blue-600" size={24} />
-                        Add New Company
+                        Add New Customer
                     </DialogTitle>
-                    <DialogDescription>Create a new company profile in your CRM</DialogDescription>
+                    <DialogDescription>Create a new customer profile in your CRM</DialogDescription>
                 </DialogHeader>
 
                 <form onSubmit={handleSubmit(onSubmit)} className="space-y-6 mt-4">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                        {/* Company Name */}
+                        {/* Customer Name */}
                         <div className="space-y-2 col-span-1 md:col-span-2">
                             <Label htmlFor="name" className="text-sm font-semibold flex items-center gap-2">
                                 <Building2 size={14} className="text-muted-foreground" />
-                                Company Name <span className="text-destructive">*</span>
+                                Customer Name <span className="text-destructive">*</span>
                             </Label>
                             <Input
                                 id="name"
                                 {...register("name")}
                                 placeholder="Acme Corporation"
-                                disabled={createCompanyMutation.isPending}
+                                disabled={createCustomerMutation.isPending}
                                 className="rounded-xl border-slate-200 focus:ring-blue-500/20 py-5"
                             />
                             {errors.name && (
@@ -115,7 +115,7 @@ export function CreateCompanyDialog({
                                 id="website"
                                 {...register("website")}
                                 placeholder="https://example.com"
-                                disabled={createCompanyMutation.isPending}
+                                disabled={createCustomerMutation.isPending}
                                 className="rounded-xl border-slate-200 focus:ring-blue-500/20"
                             />
                             {errors.website && (
@@ -133,7 +133,7 @@ export function CreateCompanyDialog({
                                 id="industry"
                                 {...register("industry")}
                                 placeholder="Technology, Finance, etc."
-                                disabled={createCompanyMutation.isPending}
+                                disabled={createCustomerMutation.isPending}
                                 className="rounded-xl border-slate-200 focus:ring-blue-500/20"
                             />
                         </div>
@@ -149,7 +149,7 @@ export function CreateCompanyDialog({
                                 type="number"
                                 {...register("employees", { valueAsNumber: true })}
                                 placeholder="100"
-                                disabled={createCompanyMutation.isPending}
+                                disabled={createCustomerMutation.isPending}
                                 className="rounded-xl border-slate-200 focus:ring-blue-500/20"
                             />
                         </div>
@@ -165,7 +165,7 @@ export function CreateCompanyDialog({
                                 type="number"
                                 {...register("revenue", { valueAsNumber: true })}
                                 placeholder="1000000"
-                                disabled={createCompanyMutation.isPending}
+                                disabled={createCustomerMutation.isPending}
                                 className="rounded-xl border-slate-200 focus:ring-blue-500/20"
                             />
                         </div>
@@ -180,7 +180,7 @@ export function CreateCompanyDialog({
                                 id="city"
                                 {...register("city")}
                                 placeholder="San Francisco"
-                                disabled={createCompanyMutation.isPending}
+                                disabled={createCustomerMutation.isPending}
                                 className="rounded-xl border-slate-200 focus:ring-blue-500/20"
                             />
                         </div>
@@ -195,7 +195,7 @@ export function CreateCompanyDialog({
                                 id="country"
                                 {...register("country")}
                                 placeholder="USA"
-                                disabled={createCompanyMutation.isPending}
+                                disabled={createCustomerMutation.isPending}
                                 className="rounded-xl border-slate-200 focus:ring-blue-500/20"
                             />
                         </div>
@@ -210,7 +210,7 @@ export function CreateCompanyDialog({
                                 id="address"
                                 {...register("address")}
                                 placeholder="123 Business Way, Suite 100"
-                                disabled={createCompanyMutation.isPending}
+                                disabled={createCustomerMutation.isPending}
                                 className="rounded-xl border-slate-200 focus:ring-blue-500/20"
                             />
                         </div>
@@ -221,23 +221,23 @@ export function CreateCompanyDialog({
                             type="button"
                             variant="ghost"
                             onClick={handleClose}
-                            disabled={createCompanyMutation.isPending}
+                            disabled={createCustomerMutation.isPending}
                             className="rounded-xl hover:bg-slate-100 font-semibold"
                         >
                             Cancel
                         </Button>
                         <Button
                             type="submit"
-                            disabled={createCompanyMutation.isPending}
+                            disabled={createCustomerMutation.isPending}
                             className="rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-600/20 px-8 py-6 h-auto"
                         >
-                            {createCompanyMutation.isPending ? (
+                            {createCustomerMutation.isPending ? (
                                 <>
                                     <Loader2 className="mr-2 h-5 w-5 animate-spin" />
                                     Creating...
                                 </>
                             ) : (
-                                "Create Company"
+                                "Create Customer"
                             )}
                         </Button>
                     </div>

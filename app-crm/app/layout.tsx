@@ -51,7 +51,7 @@ export default function RootLayout({
             enableSystem
             disableTransitionOnChange
           >
-            {children}
+            {children}            
             <GlobalDrawer />
             <Toaster position="bottom-right" richColors />
           </ThemeProvider>

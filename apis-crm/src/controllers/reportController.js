@@ -1280,17 +1280,17 @@ const getSalesReport = async (req, res, next) => {
                     }
                 }
 
-                // 1. Company Revenue Details
+                // 1. Customer Revenue Details
                 const companiesRes = await pool.query(
                     `SELECT 
-                        COALESCE(c.name, 'No Company') as company, 
+                        COALESCE(c.name, 'No Customer') as customer, 
                         COALESCE(c.industry, 'Unknown') as industry, 
                         COUNT(d.id) as deals, 
                         SUM(d.amount) as revenue, 
                         TO_CHAR(MAX(COALESCE(d.won_at, d.updated_at)), 'YYYY-MM-DD') as "lastDealDate",
                         COALESCE(u.first_name || ' ' || u.last_name, 'Unassigned') as owner
                     FROM deals d
-                    LEFT JOIN companies c ON d.company_id = c.id
+                    LEFT JOIN customers c ON d.customer_id = c.id
                     LEFT JOIN users u ON d.owner_id = u.id
                     JOIN pipeline_stages s ON d.stage_id = s.id
                     WHERE 1=1 ${filters}
@@ -1307,7 +1307,7 @@ const getSalesReport = async (req, res, next) => {
                         MIN(COALESCE(d.won_at, d.updated_at)) as month_date
                     FROM deals d
                     JOIN pipeline_stages s ON d.stage_id = s.id
-                    LEFT JOIN companies c ON d.company_id = c.id
+                    LEFT JOIN customers c ON d.customer_id = c.id
                     LEFT JOIN users u ON d.owner_id = u.id
                     WHERE 1=1 ${filters}
                     GROUP BY TO_CHAR(COALESCE(d.won_at, d.updated_at), 'Mon')
@@ -1315,26 +1315,27 @@ const getSalesReport = async (req, res, next) => {
                     params
                 );
 
-                const companyRevenue = companiesRes.rows.map(r => ({
+                const customerRevenue = companiesRes.rows.map(r => ({
                     ...r,
                     deals: parseInt(r.deals),
                     revenue: parseFloat(r.revenue || 0)
                 }));
 
-                const totalRevenue = companyRevenue.reduce((sum, c) => sum + c.revenue, 0);
+                const totalRevenue = customerRevenue.reduce((sum, c) => sum + c.revenue, 0);
 
                 resultData = {
-                    companyRevenue,
+                    customerRevenue,
                     revenueTrend: trendRes.rows.map(r => ({
                         month: r.month,
                         revenue: parseFloat(r.revenue || 0)
                     })),
                     totalRevenue,
-                    totalCompanies: companyRevenue.length
+                    totalCustomers: customerRevenue.length
                 };
                 break;
             }
 
+            case 'customer-portfolio':
             case 'company-portfolio': {
                 let filters = 'AND d.tenant_id = $1 AND s.stage_category = \'Closed Won\'';
                 const params = [tenant_id];
@@ -1361,11 +1362,11 @@ const getSalesReport = async (req, res, next) => {
                     `SELECT 
                         LOWER(REPLACE(COALESCE(NULLIF(c.industry, ''), 'Other'), ' ', '-')) as id,
                         COALESCE(NULLIF(c.industry, ''), 'Other') as industry,
-                        COUNT(DISTINCT c.id) as companies,
+                        COUNT(DISTINCT c.id) as customers,
                         SUM(d.amount) as revenue,
                         COUNT(d.id) as deals
                     FROM deals d
-                    LEFT JOIN companies c ON d.company_id = c.id
+                    LEFT JOIN customers c ON d.customer_id = c.id
                     LEFT JOIN users u ON d.owner_id = u.id
                     JOIN pipeline_stages s ON d.stage_id = s.id
                     WHERE 1=1 ${filters}
@@ -1374,17 +1375,17 @@ const getSalesReport = async (req, res, next) => {
                     params
                 );
 
-                // 2. Company Details for each industry
+                // 2. Customer Details for each industry
                 const companyDetailsRes = await pool.query(
                     `SELECT 
                         COALESCE(NULLIF(c.industry, ''), 'Other') as industry,
-                        c.id as company_id,
+                        c.id as customer_id,
                         c.name as name,
                         SUM(d.amount) as revenue,
                         COUNT(d.id) as deals,
                         COALESCE(u.first_name || ' ' || u.last_name, 'Unassigned') as owner
                     FROM deals d
-                    LEFT JOIN companies c ON d.company_id = c.id
+                    LEFT JOIN customers c ON d.customer_id = c.id
                     LEFT JOIN users u ON d.owner_id = u.id
                     JOIN pipeline_stages s ON d.stage_id = s.id
                     WHERE 1=1 ${filters}
@@ -1397,21 +1398,21 @@ const getSalesReport = async (req, res, next) => {
                 const bgPalette = ["bg-blue-500", "bg-indigo-500", "bg-emerald-500", "bg-purple-500", "bg-amber-500", "bg-pink-500", "bg-teal-500", "bg-rose-500", "bg-lime-500"];
 
                 const industryData = industryRes.rows.map((row, idx) => {
-                    const companies = companyDetailsRes.rows.filter(c => c.industry === row.industry);
+                    const customers = companyDetailsRes.rows.filter(c => c.industry === row.industry);
                     const revenue = parseFloat(row.revenue || 0);
                     const deals = parseInt(row.deals || 0);
 
                     return {
                         id: row.id,
                         industry: row.industry,
-                        companies: parseInt(row.companies),
+                        customers: parseInt(row.customers),
                         revenue,
                         deals,
                         avgDealSize: deals > 0 ? revenue / deals : 0,
                         color: colorPalette[idx % colorPalette.length],
                         bgColor: bgPalette[idx % bgPalette.length],
-                        companyList: companies.map(c => ({
-                            id: c.company_id,
+                        customerList: customers.map(c => ({
+                            id: c.customer_id,
                             name: c.name,
                             revenue: parseFloat(c.revenue || 0),
                             deals: parseInt(c.deals || 0),
@@ -1423,16 +1424,17 @@ const getSalesReport = async (req, res, next) => {
                 resultData = {
                     industryData,
                     totalRevenue: industryData.reduce((sum, i) => sum + i.revenue, 0),
-                    totalCompanies: industryData.reduce((sum, i) => sum + i.companies, 0),
+                    totalCustomers: industryData.reduce((sum, i) => sum + i.customers, 0),
                     totalDeals: industryData.reduce((sum, i) => sum + i.deals, 0)
                 };
                 break;
             }
 
+            case 'customer-owners':
             case 'company-owners': {
                 const ownersQuery = `
                     SELECT DISTINCT u.id, u.first_name, u.last_name
-                    FROM companies c
+                    FROM customers c
                     JOIN users u ON c.owner_id = u.id
                     WHERE c.tenant_id = $1
                     ORDER BY u.first_name ASC, u.last_name ASC
@@ -1444,10 +1446,11 @@ const getSalesReport = async (req, res, next) => {
                 }));
                 break;
             }
+            case 'customer-industries':
             case 'company-industries': {
                 const indQuery = `
                     SELECT DISTINCT industry 
-                    FROM companies 
+                    FROM customers 
                     WHERE tenant_id = $1 AND industry IS NOT NULL AND industry != ''
                     ORDER BY industry ASC
                 `;
@@ -1456,6 +1459,7 @@ const getSalesReport = async (req, res, next) => {
                 break;
             }
 
+            case 'customer-aging':
             case 'company-aging': {
                 const { industries, owner: ownerFilter, startDate, endDate } = req.query;
                 const params = [tenant_id];
@@ -1489,31 +1493,31 @@ const getSalesReport = async (req, res, next) => {
 
                 const query = `
                     WITH InteractionDetail AS (
-                        SELECT DISTINCT ON (company_id)
-                            company_id,
+                        SELECT DISTINCT ON (customer_id)
+                            customer_id,
                             occurred_at as last_date,
                             type as last_type
                         FROM activities
                         WHERE tenant_id = $1
-                        ORDER BY company_id, occurred_at DESC
+                        ORDER BY customer_id, occurred_at DESC
                     )
                     SELECT 
                         c.id, 
-                        c.name as company, 
+                        c.name as customer, 
                         c.industry, 
                         COALESCE(u.first_name || ' ' || u.last_name, 'Unassigned') as owner,
                         TO_CHAR(id.last_date, 'YYYY-MM-DD') as "lastDate",
                         id.last_type as "lastType",
                         GREATEST(0, EXTRACT(DAY FROM (CURRENT_TIMESTAMP - COALESCE(id.last_date, c.created_at)))::INT) as "daysInactive"
-                    FROM companies c
+                    FROM customers c
                     LEFT JOIN users u ON c.owner_id = u.id
-                    LEFT JOIN InteractionDetail id ON c.id = id.company_id
+                    LEFT JOIN InteractionDetail id ON c.id = id.customer_id
                     WHERE c.tenant_id = $1 ${filterClause}
                     ORDER BY "daysInactive" DESC
                 `;
 
                 const resAging = await pool.query(query, params);
-                const companies = resAging.rows;
+                const customers = resAging.rows;
 
                 const buckets = [
                     { bucket: "30-60 Days", count: 0, color: "#94a3b8" },
@@ -1523,7 +1527,7 @@ const getSalesReport = async (req, res, next) => {
 
                 const ownerCounts = {};
 
-                companies.forEach(c => {
+                customers.forEach(c => {
                     const days = parseInt(c.daysInactive);
                     if (days >= 90) buckets[2].count++;
                     else if (days >= 61) buckets[1].count++;
@@ -1543,7 +1547,7 @@ const getSalesReport = async (req, res, next) => {
 
                 const byOwner = Object.values(ownerCounts).sort((a, b) => b.count - a.count).slice(0, 5);
 
-                const totalActive = companies.length;
+                const totalActive = customers.length;
                 const inactive30_60 = buckets[0].count;
                 const inactive61_90 = buckets[1].count;
                 const inactive90Plus = buckets[2].count;
@@ -1566,7 +1570,7 @@ const getSalesReport = async (req, res, next) => {
                     buckets,
                     byOwner,
                     trend,
-                    companies: companies.filter(c => parseInt(c.daysInactive) >= 30)
+                    customers: customers.filter(c => parseInt(c.daysInactive) >= 30)
                 };
                 break;
             }

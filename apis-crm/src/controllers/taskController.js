@@ -11,10 +11,10 @@ const getTasks = async (req, res, next) => {
       SELECT 
         t.*,
         u.first_name || ' ' || u.last_name as owner_name,
-        c.name as company_name
+        c.name as customer_name
       FROM tasks t
       LEFT JOIN users u ON t.assigned_to = u.id
-      LEFT JOIN companies c ON t.company_id = c.id
+      LEFT JOIN customers c ON t.customer_id = c.id
       WHERE t.tenant_id = $1
     `;
         const params = [tenant_id];
@@ -53,7 +53,7 @@ const getTasks = async (req, res, next) => {
             completed: row.status === 'done',
             date: row.due_date, // Map due_date to date for frontend
             owner: row.owner_name || 'Unassigned',
-            company: row.company_name || 'No Company'
+            customer: row.customer_name || 'No Customer'
         }));
 
         return res.json({
@@ -68,27 +68,27 @@ const getTasks = async (req, res, next) => {
 // ========== CREATE TASK ==========
 const createTask = async (req, res, next) => {
     try {
-        const { title, description, priority, date, assigned_to: req_assigned_to, company_id: req_company_id, company_name } = req.body;
+        const { title, description, priority, date, assigned_to: req_assigned_to, customer_id: req_customer_id, customer_name } = req.body;
 
         const { tenant_id, id: user_id } = req.user;
 
         // Use provided assigned_to or default to current user
         let assigned_to = req_assigned_to || user_id;
 
-        // Use provided company_id
-        let company_id = req_company_id || null;
+        // Use provided customer_id
+        let customer_id = req_customer_id || null;
 
-        // If no company_id but company_name provided, try to find company_id
-        if (!company_id && company_name) {
-            const compRes = await pool.query('SELECT id FROM companies WHERE name ILIKE $1 AND tenant_id = $2', [company_name, tenant_id]);
-            if (compRes.rows.length > 0) company_id = compRes.rows[0].id;
+        // If no customer_id but customer_name provided, try to find customer_id
+        if (!customer_id && customer_name) {
+            const compRes = await pool.query('SELECT id FROM customers WHERE name ILIKE $1 AND tenant_id = $2', [customer_name, tenant_id]);
+            if (compRes.rows.length > 0) customer_id = compRes.rows[0].id;
         }
 
         const result = await pool.query(
-            `INSERT INTO tasks (tenant_id, title, description, priority, due_date, status, assigned_to, company_id, created_by)
+            `INSERT INTO tasks (tenant_id, title, description, priority, due_date, status, assigned_to, customer_id, created_by)
        VALUES ($1, $2, $3, $4, $5, 'todo', $6, $7, $8)
        RETURNING *`,
-            [tenant_id, title, description, priority, date, assigned_to, company_id, user_id]
+            [tenant_id, title, description, priority, date, assigned_to, customer_id, user_id]
         );
 
         const match = result.rows[0];
@@ -109,7 +109,7 @@ const createTask = async (req, res, next) => {
                 ...match,
                 completed: false, // For frontend
                 owner: 'Me', // Temp, since we assigned to self
-                company: company_name || ''
+                customer: customer_name || ''
             }
         });
 
@@ -122,7 +122,7 @@ const createTask = async (req, res, next) => {
 const updateTask = async (req, res, next) => {
     try {
         const { id } = req.params;
-        const { title, description, priority, date, assigned_to: req_assigned_to, company_id: req_company_id, completed } = req.body;
+        const { title, description, priority, date, assigned_to: req_assigned_to, customer_id: req_customer_id, completed } = req.body;
         const { tenant_id, id: user_id } = req.user;
 
         const oldTask = await pool.query('SELECT * FROM tasks WHERE id = $1 AND tenant_id = $2', [id, tenant_id]);
@@ -142,12 +142,12 @@ const updateTask = async (req, res, next) => {
                 priority = COALESCE($3, priority),
                 due_date = COALESCE($4, due_date),
                 assigned_to = COALESCE($5, assigned_to),
-                company_id = COALESCE($6, company_id),
+                customer_id = COALESCE($6, customer_id),
                 status = COALESCE($7, status),
                 updated_at = CURRENT_TIMESTAMP
              WHERE id = $8 AND tenant_id = $9
              RETURNING *`,
-            [title, description, priority, date, req_assigned_to, req_company_id, status, id, tenant_id]
+            [title, description, priority, date, req_assigned_to, req_customer_id, status, id, tenant_id]
         );
 
         await auditLogger({
