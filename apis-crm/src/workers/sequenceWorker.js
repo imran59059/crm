@@ -95,9 +95,11 @@ const sequenceWorker = new Worker('sequenceQueue', async (job) => {
 
     try {
         const enrollRes = await pool.query(`
-            SELECT se.*, s.smtp_config_id 
+            SELECT se.*, s.smtp_config_id, s.sender_email, s.daily_send_limit, s.id as seq_id,
+                   s.status as sequence_status, smtp.provider_limit
             FROM sequence_enrollments se
             JOIN email_sequences s ON se.sequence_id = s.id
+            LEFT JOIN smtp_configs smtp ON s.smtp_config_id = smtp.id
             WHERE se.id = $1
         `, [enrollment_id]);
 
@@ -105,6 +107,37 @@ const sequenceWorker = new Worker('sequenceQueue', async (job) => {
         if (!enrollment) {
             console.log(`⚠️ Enrollment not found: ${enrollment_id}`);
             return;
+        }
+
+        // --- SEQUENCE STATUS CHECK (Soft Pause) ---
+        if (enrollment.sequence_status !== 'active') {
+            console.log(`⏸️ Sequence ${enrollment.seq_id} is '${enrollment.sequence_status}'. Skipping enrollment ${enrollment_id}.`);
+            return;
+        }
+
+        // --- DAILY LIMIT CHECK ---
+        const today = new Date().toISOString().split('T')[0];
+        const smtpKey = `usage:smtp:${enrollment.smtp_config_id}:${today}`;
+        const seqKey = `usage:seq:${enrollment.seq_id}:${today}`;
+
+        // 1. Check Sequence Limit
+        if (enrollment.daily_send_limit) {
+            const seqUsage = await redisConnection.get(seqKey) || 0;
+            if (parseInt(seqUsage) >= enrollment.daily_send_limit) {
+                console.log(`⏳ Sequence Limit reached for ${enrollment.seq_id}. Rescheduling...`);
+                await sequenceQueue.add('startSequence', { enrollment_id }, { delay: 1000 * 60 * 60 * 24 }); // 24h delay
+                return;
+            }
+        }
+
+        // 2. Check SMTP Global Limit
+        if (enrollment.provider_limit) {
+            const smtpUsage = await redisConnection.get(smtpKey) || 0;
+            if (parseInt(smtpUsage) >= enrollment.provider_limit) {
+                console.log(`⏳ SMTP Global Limit reached for ${enrollment.smtp_config_id}. Rescheduling...`);
+                await sequenceQueue.add('startSequence', { enrollment_id }, { delay: 1000 * 60 * 60 * 24 }); // 24h delay
+                return;
+            }
         }
 
         if (enrollment.status !== 'enrolled') {
@@ -148,10 +181,22 @@ const sequenceWorker = new Worker('sequenceQueue', async (job) => {
                 await emailQueue.add('sendEmail', {
                     tenant_id: enrollment.tenant_id,
                     smtp_id: enrollment.smtp_config_id,
+                    sequence_id: enrollment.seq_id,
+                    enrollment_id: enrollment_id,
+                    step_id: step.id,
+                    from: enrollment.sender_email,
                     to: targetData.email,
                     subject: dynamicSubject,
                     html: trackedBody
                 });
+
+                // Update Usage Counters (Atomic)
+                await redisConnection.multi()
+                    .incr(smtpKey)
+                    .expire(smtpKey, 60 * 60 * 24 * 2) // Expire after 48h
+                    .incr(seqKey)
+                    .expire(seqKey, 60 * 60 * 24 * 2)
+                    .exec();
             } else {
                 console.log(`⚠️ No email found for target ${enrollment.lead_id}`);
             }

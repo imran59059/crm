@@ -7,6 +7,7 @@ import { Sidebar } from "@/components/sidebar"
 import { MobileSidebar } from "@/components/mobile-sidebar"
 import { Header } from "@/components/header"
 import { Footer } from "@/components/footer"
+import { GlobalLoader } from "@/components/shared/global-loader"
 
 export default function DashboardLayout({
     children,
@@ -73,7 +74,8 @@ export default function DashboardLayout({
                         isMobileMenuOpen={isMobileMenuOpen}
                         onMobileMenuToggle={toggleMobileMenu}
                     />
-                    <main className="flex-1 overflow-auto">
+                    <main className="flex-1 overflow-auto relative">
+                        <GlobalLoader />
                         <div className="min-h-full flex flex-col">
                             <div className="flex-1">
                                 {children}

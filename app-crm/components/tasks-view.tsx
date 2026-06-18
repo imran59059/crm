@@ -5,125 +5,97 @@ import type React from "react"
 import { useState, useEffect } from "react"
 import { Plus, Trash2, Check, Loader2, Edit2 } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { tasksApi, type Task } from "@/lib/api/tasks"
-import { usersApi } from "@/lib/api/users"
-import { companiesApi } from "@/lib/api/companies"
-import { toast } from "sonner"
+import { useTasks, useCreateTask, useUpdateTask, useDeleteTask } from "@/hooks/queries/use-tasks"
+import { useUsers } from "@/hooks/queries/use-users"
+import { useCompanies } from "@/hooks/queries/use-companies"
+import { useDelayedLoading } from "@/lib/hooks/use-delayed-loading"
+import { useQueryClient } from "@tanstack/react-query"
+import { queryKeys } from "@/lib/constants/query-keys"
+import { type Task } from "@/lib/api/tasks"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Badge } from "@/components/ui/badge"
+import { SkeletonLoader } from "@/components/shared/skeleton-loader"
+import { toast } from "sonner"
 
 export function TasksView() {
-  const [tasks, setTasks] = useState<Task[]>([])
-  const [users, setUsers] = useState<any[]>([])
-  const [companies, setCompanies] = useState<any[]>([])
-  const [isLoading, setIsLoading] = useState(true)
-  const [filterPriority, setFilterPriority] = useState<"All" | "High" | "Medium" | "Low" | "Completed">("All")
-  const [showNewTaskModal, setShowNewTaskModal] = useState(false)
-  const [newTask, setNewTask] = useState({
-    title: "",
-    description: "",
-    priority: "Medium",
-    date: "",
-    assigned_to: "", // ID
-    company_id: "", // ID
-  })
-  const [editingTaskId, setEditingTaskId] = useState<string | null>(null)
+    const queryClient = useQueryClient()
+    const { data: users = [] } = useUsers({ is_active: true })
+    const { data: companies = [] } = useCompanies()
+    const [filterPriority, setFilterPriority] = useState<"All" | "High" | "Medium" | "Low" | "Completed">("All")
+    
+    const { data: tasks = [], isLoading: isLoadingTasks } = useTasks()
+    const showSkeleton = useDelayedLoading(isLoadingTasks)
+    
+    const createTaskMutation = useCreateTask()
+    const updateTaskMutation = useUpdateTask()
+    const deleteTaskMutation = useDeleteTask()
 
-  useEffect(() => {
-    fetchData()
-  }, [])
+    const [showNewTaskModal, setShowNewTaskModal] = useState(false)
+    const [newTask, setNewTask] = useState({
+        title: "",
+        description: "",
+        priority: "Medium",
+        date: "",
+        assigned_to: "", // ID
+        company_id: "", // ID
+    })
+    const [editingTaskId, setEditingTaskId] = useState<string | null>(null)
 
-  const fetchData = async () => {
-    try {
-      setIsLoading(true)
-      const [tasksRes, usersRes, companiesRes] = await Promise.all([
-        tasksApi.getTasks(),
-        usersApi.getAll({ is_active: true }),
-        companiesApi.getAll()
-      ])
-
-      setTasks((tasksRes as any).data)
-      setUsers(usersRes.data || [])
-      setCompanies(companiesRes.data || [])
-    } catch (error) {
-      console.error("Failed to fetch data:", error)
-      toast.error("Failed to load data")
-    } finally {
-      setIsLoading(false)
-    }
-  }
-  console.log({ users })
-  const fetchTasks = async () => {
-    try {
-      const response = await tasksApi.getTasks() as any
-      setTasks(response.data)
-    } catch (error) {
-      console.error("Failed to fetch tasks", error)
-    }
-  }
-
-  const pendingTasks = tasks.filter((t) => !t.completed)
-  const completedTasks = tasks.filter((t) => t.completed)
+  const pendingTasks = tasks.filter((t: Task) => !t.completed)
+  const completedTasks = tasks.filter((t: Task) => t.completed)
 
   const getFilteredTasks = () => {
     let filtered = filterPriority === "Completed" ? completedTasks : pendingTasks
 
     if (filterPriority !== "All" && filterPriority !== "Completed") {
-      filtered = filtered.filter((t) => t.priority === filterPriority)
+      filtered = filtered.filter((t: Task) => t.priority === filterPriority)
     }
 
     return filtered
   }
 
-  const handleAddTask = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!newTask.title) return
+    const handleAddTask = async (e: React.FormEvent) => {
+        e.preventDefault()
+        if (!newTask.title) return
 
-    try {
-      const ownerName = users.find(u => u.id === newTask.assigned_to)?.first_name || 'Unassigned';
-      const companyName = companies.find(c => c.id === newTask.company_id)?.name || '';
+        const ownerName = users.find(u => u.id === newTask.assigned_to)?.first_name || 'Unassigned';
+        const companyName = companies.find(c => c.id === newTask.company_id)?.name || '';
 
-      if (editingTaskId) {
-        await tasksApi.updateTask(editingTaskId, {
-          title: newTask.title,
-          description: newTask.description,
-          priority: newTask.priority as any,
-          date: newTask.date,
-          assigned_to: newTask.assigned_to,
-          company_id: newTask.company_id,
-        })
-        toast.success("Task updated successfully")
-      } else {
-        await tasksApi.createTask({
-          title: newTask.title,
-          description: newTask.description,
-          priority: newTask.priority as any,
-          date: newTask.date,
-          assigned_to: newTask.assigned_to,
-          company_id: newTask.company_id,
-          owner: ownerName,
-          company: companyName
-        })
-        toast.success("Task created successfully")
-      }
+        const taskData = {
+            title: newTask.title,
+            description: newTask.description,
+            priority: newTask.priority as any,
+            date: newTask.date,
+            assigned_to: newTask.assigned_to,
+            company_id: newTask.company_id,
+            owner: ownerName,
+            company: companyName
+        }
 
-      setShowNewTaskModal(false)
-      setEditingTaskId(null)
-      setNewTask({ title: "", description: "", priority: "Medium", date: "", assigned_to: "", company_id: "" })
-      fetchTasks()
-    } catch (error) {
-      console.error("Failed to save task:", error)
-      toast.error("Failed to save task")
+        if (editingTaskId) {
+            updateTaskMutation.mutate({ id: editingTaskId, data: taskData }, {
+                onSuccess: () => {
+                    setShowNewTaskModal(false)
+                    setEditingTaskId(null)
+                    setNewTask({ title: "", description: "", priority: "Medium", date: "", assigned_to: "", company_id: "" })
+                }
+            })
+        } else {
+            createTaskMutation.mutate(taskData, {
+                onSuccess: () => {
+                    setShowNewTaskModal(false)
+                    setNewTask({ title: "", description: "", priority: "Medium", date: "", assigned_to: "", company_id: "" })
+                }
+            })
+        }
     }
-  }
 
-  const handleEditTask = (task: Task) => {
-    setEditingTaskId(task.id)
+    const handleEditTask = (task: Task) => {
+        setEditingTaskId(task.id)
     setNewTask({
       title: task.title,
       description: task.description,
@@ -135,55 +107,31 @@ export function TasksView() {
     setShowNewTaskModal(true)
   }
 
-  const handleToggleTask = async (id: string, currentStatus: boolean) => {
-    try {
-      // Optimistic update
-      setTasks(tasks.map((t) => (t.id === id ? { ...t, completed: !currentStatus } : t)))
-
-      await tasksApi.updateTask(id, { completed: !currentStatus })
-    } catch (error) {
-      console.error("Failed to update task:", error)
-      toast.error("Failed to update task status")
-      fetchTasks() // Revert on error
+    const handleToggleTask = async (id: string, currentStatus: boolean) => {
+        updateTaskMutation.mutate({ id, data: { completed: !currentStatus } })
     }
-  }
 
-  const handleDeleteTask = async (id: string) => {
-    try {
-      await tasksApi.deleteTask(id)
-      setTasks(tasks.filter((t) => t.id !== id))
-      toast.success("Task deleted")
-    } catch (error) {
-      console.error("Failed to delete task:", error)
-      toast.error("Failed to delete task")
+    const handleDeleteTask = async (id: string) => {
+        if (!confirm("Are you sure you want to delete this task?")) return
+        deleteTaskMutation.mutate(id)
     }
-  }
 
   const getPriorityColor = (priority: string) => {
     switch (priority) {
       case "High":
-        return "bg-red-100 text-red-800"
+        return "bg-destructive/10 text-destructive font-bold border border-destructive/20"
       case "Medium":
-        return "bg-yellow-100 text-yellow-800"
+        return "bg-amber-500/10 text-amber-600 dark:text-amber-400 font-bold border border-amber-500/20"
       case "Low":
-        return "bg-blue-100 text-blue-800"
+        return "bg-primary/10 text-primary font-bold border border-primary/20"
       default:
-        return "bg-gray-100 text-gray-800"
+        return "bg-muted text-muted-foreground border border-border"
     }
   }
 
-  const handleUpdatePriority = async (id: string, newPriority: "High" | "Medium" | "Low") => {
-    try {
-      // Optimistic update
-      setTasks(tasks.map((t) => (t.id === id ? { ...t, priority: newPriority } : t)))
-      await tasksApi.updateTask(id, { priority: newPriority })
-      toast.success(`Priority updated to ${newPriority}`, { duration: 1000 })
-    } catch (error) {
-      console.error("Failed to update priority:", error)
-      toast.error("Failed to update priority")
-      fetchTasks()
+    const handleUpdatePriority = async (id: string, newPriority: "High" | "Medium" | "Low") => {
+        updateTaskMutation.mutate({ id, data: { priority: newPriority } })
     }
-  }
 
   const filteredTasks = getFilteredTasks()
 
@@ -207,7 +155,7 @@ export function TasksView() {
           </div>
           <button
             onClick={() => setShowNewTaskModal(true)}
-            className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-2 font-medium"
+            className="bg-primary text-primary-foreground px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors flex items-center gap-2 font-medium shadow-md shadow-primary/10"
           >
             <Plus size={18} />
             New Task
@@ -222,7 +170,7 @@ export function TasksView() {
               onClick={() => setFilterPriority(filter as "All" | "High" | "Medium" | "Low" | "Completed")}
               className={cn(
                 "px-4 py-2 rounded-full text-sm font-medium transition-colors",
-                filterPriority === filter ? "bg-blue-600 text-white" : "bg-muted text-foreground hover:bg-muted/80",
+                filterPriority === filter ? "bg-primary text-primary-foreground" : "bg-muted text-foreground hover:bg-muted/80",
               )}
             >
               {filter === "Completed" ? "Show Completed" : filter}
@@ -233,129 +181,133 @@ export function TasksView() {
 
       {/* Tasks List */}
       <div className="flex-1 overflow-auto p-6">
-        <div className="space-y-3">
-          {filteredTasks.map((task) => (
-            <div
-              key={task.id}
-              className={cn(
-                "border border-border rounded-lg p-4 hover:bg-muted/30 transition-colors",
-                task.completed && "bg-muted/50",
-              )}
-            >
-              <div className="flex items-start gap-4">
-                {/* Checkbox */}
-                <button
-                  onClick={() => handleToggleTask(task.id, task.completed)}
+        {showSkeleton ? (
+          <SkeletonLoader type="contact-row" count={5} />
+        ) : isLoadingTasks ? null : (
+          <div className="space-y-3">
+            {filteredTasks.length === 0 ? (
+              <div className="p-12 text-center text-muted-foreground border-2 border-dashed border-muted rounded-xl">
+                No tasks found.
+              </div>
+            ) : (
+              filteredTasks.map((task: Task) => (
+                <div
+                  key={task.id}
                   className={cn(
-                    "mt-1 w-6 h-6 rounded-full border-2 flex items-center justify-center transition-colors flex-shrink-0",
-                    task.completed
-                      ? "bg-green-500 border-green-500"
-                      : "border-muted-foreground hover:border-foreground",
+                    "border border-border rounded-lg p-4 hover:bg-muted/30 transition-colors",
+                    task.completed && "bg-muted/50",
                   )}
                 >
-                  {task.completed && <Check size={16} className="text-white" />}
-                </button>
+                  <div className="flex items-start gap-4">
+                    {/* Checkbox */}
+                    <button
+                      onClick={() => handleToggleTask(task.id, task.completed)}
+                      className={cn(
+                        "mt-1 w-6 h-6 rounded-full border-2 flex items-center justify-center transition-colors flex-shrink-0",
+                        task.completed
+                          ? "bg-emerald-500 border-emerald-500"
+                          : "border-muted-foreground/30 hover:border-primary",
+                      )}
+                    >
+                      {task.completed && <Check size={16} className="text-white" />}
+                    </button>
 
-                {/* Task Content */}
-                <div className="flex-1">
-                  <div className="flex items-start justify-between gap-4">
+                    {/* Task Content */}
                     <div className="flex-1">
-                      <h3
-                        className={cn(
-                          "font-semibold transition-colors",
-                          task.completed ? "text-muted-foreground line-through" : "text-foreground",
-                        )}
-                      >
-                        {task.title}
-                      </h3>
-                      <p
-                        className={cn(
-                          "text-sm mt-1 transition-colors",
-                          task.completed ? "text-muted-foreground/50" : "text-muted-foreground",
-                        )}
-                      >
-                        {task.description}
-                      </p>
-                      <div className="flex items-center gap-3 mt-3 flex-wrap">
-                        {task.completed ? (
-                          <span
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="flex-1">
+                          <h3
                             className={cn(
-                              "inline-block px-2.5 py-0.5 rounded-full text-xs font-medium opacity-70",
-                              getPriorityColor(task.priority),
+                              "font-semibold transition-colors",
+                              task.completed ? "text-muted-foreground line-through" : "text-foreground",
                             )}
                           >
-                            {task.priority}
-                          </span>
-                        ) : (
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <button
+                            {task.title}
+                          </h3>
+                          <p
+                            className={cn(
+                              "text-sm mt-1 transition-colors",
+                              task.completed ? "text-muted-foreground/50" : "text-muted-foreground",
+                            )}
+                          >
+                            {task.description}
+                          </p>
+                          <div className="flex items-center gap-3 mt-3 flex-wrap">
+                            {task.completed ? (
+                              <span
                                 className={cn(
-                                  "inline-block px-2.5 py-0.5 rounded-full text-xs font-medium transition-all hover:ring-2 hover:ring-offset-1 ring-blue-400",
+                                  "inline-block px-2.5 py-0.5 rounded-full text-xs font-medium opacity-70",
                                   getPriorityColor(task.priority),
                                 )}
                               >
                                 {task.priority}
-                              </button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="start">
-                              {["High", "Medium", "Low"].map((p) => (
-                                <DropdownMenuItem
-                                  key={p}
-                                  onClick={() => handleUpdatePriority(task.id, p as any)}
-                                  className={cn(
-                                    "flex items-center gap-2",
-                                    task.priority === p && "bg-muted font-bold"
-                                  )}
-                                >
-                                  <div className={cn("w-2 h-2 rounded-full",
-                                    p === "High" ? "bg-red-500" : p === "Medium" ? "bg-yellow-500" : "bg-blue-500"
-                                  )} />
-                                  {p}
-                                </DropdownMenuItem>
-                              ))}
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        )}
-                        <span className="flex items-center gap-1 text-xs text-muted-foreground">📅 {task.date}</span>
-                        <span className="flex items-center gap-1 text-xs text-muted-foreground">👤 {task.owner}</span>
-                        <span className="inline-block px-2 py-1 bg-blue-50 text-blue-700 rounded text-xs font-medium">
-                          {task.company}
-                        </span>
-                      </div>
-                    </div>
+                              </span>
+                            ) : (
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <button
+                                    className={cn(
+                                      "inline-block px-2.5 py-0.5 rounded-full text-xs font-medium transition-all hover:ring-2 hover:ring-offset-1 ring-primary/40",
+                                      getPriorityColor(task.priority),
+                                    )}
+                                  >
+                                    {task.priority}
+                                  </button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="start">
+                                  {["High", "Medium", "Low"].map((p) => (
+                                    <DropdownMenuItem
+                                      key={p}
+                                      onClick={() => handleUpdatePriority(task.id, p as any)}
+                                      className={cn(
+                                        "flex items-center gap-2",
+                                        task.priority === p && "bg-muted font-bold"
+                                      )}
+                                    >
+                                      <div className={cn("w-2 h-2 rounded-full",
+                                        p === "High" ? "bg-destructive" : p === "Medium" ? "bg-amber-500" : "bg-primary"
+                                      )} />
+                                      {p}
+                                    </DropdownMenuItem>
+                                  ))}
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            )}
+                            <span className="flex items-center gap-1 text-xs text-muted-foreground">📅 {task.date}</span>
+                            <span className="flex items-center gap-1 text-xs text-muted-foreground">👤 {task.owner}</span>
+                            <span className="inline-block px-2 py-1 bg-primary/10 text-primary rounded text-xs font-medium border border-primary/20">
+                              {task.company}
+                            </span>
+                          </div>
+                        </div>
 
-                    {/* Task Actions */}
-                    <div className="flex items-center gap-1 flex-shrink-0">
-                      {!task.completed && (
-                        <button
-                          onClick={() => handleEditTask(task)}
-                          className="text-muted-foreground hover:text-blue-600 transition-colors p-2"
-                          title="Edit task"
-                        >
-                          <Edit2 size={18} />
-                        </button>
-                      )}
-                      <button
-                        onClick={() => handleDeleteTask(task.id)}
-                        className="text-muted-foreground hover:text-red-600 transition-colors p-2"
-                        title="Delete task"
-                      >
-                        <Trash2 size={18} />
-                      </button>
+                        {/* Task Actions */}
+                        <div className="flex items-center gap-1 flex-shrink-0">
+                          {!task.completed && (
+                            <button
+                              onClick={() => handleEditTask(task)}
+                              className="text-muted-foreground hover:text-primary transition-colors p-2 rounded-md hover:bg-primary/10"
+                              title="Edit task"
+                            >
+                              <Edit2 size={18} />
+                            </button>
+                          )}
+                          <button
+                            onClick={() => handleDeleteTask(task.id)}
+                            className="text-muted-foreground hover:text-destructive transition-colors p-2 rounded-md hover:bg-destructive/10"
+                            title="Delete task"
+                          >
+                            <Trash2 size={18} />
+                          </button>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
-            </div>
-          ))}
-
-          {filteredTasks.length === 0 && (
-            <div className="flex items-center justify-center h-64 text-muted-foreground">
-              <p>No tasks found.</p>
-            </div>
-          )}
-        </div>
+              ))
+            )}
+          </div>
+        )}
       </div>
 
       {/* Task Modal (Create/Edit) */}
@@ -372,7 +324,7 @@ export function TasksView() {
                   type="text"
                   value={newTask.title}
                   onChange={(e) => setNewTask({ ...newTask, title: e.target.value })}
-                  className="w-full px-3 py-2 border border-border rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-3 py-2 border border-border rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
                   required
                 />
               </div>
@@ -382,7 +334,7 @@ export function TasksView() {
                 <textarea
                   value={newTask.description}
                   onChange={(e) => setNewTask({ ...newTask, description: e.target.value })}
-                  className="w-full px-3 py-2 border border-border rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-3 py-2 border border-border rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
                   rows={3}
                 />
               </div>
@@ -393,7 +345,7 @@ export function TasksView() {
                   <select
                     value={newTask.priority}
                     onChange={(e) => setNewTask({ ...newTask, priority: e.target.value })}
-                    className="w-full px-3 py-2 border border-border rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3 py-2 border border-border rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
                   >
                     <option>High</option>
                     <option>Medium</option>
@@ -407,7 +359,7 @@ export function TasksView() {
                     type="date"
                     value={newTask.date}
                     onChange={(e) => setNewTask({ ...newTask, date: e.target.value })}
-                    className="w-full px-3 py-2 border border-border rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3 py-2 border border-border rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
                   />
                 </div>
               </div>
@@ -418,7 +370,7 @@ export function TasksView() {
                   <select
                     value={newTask.assigned_to}
                     onChange={(e) => setNewTask({ ...newTask, assigned_to: e.target.value })}
-                    className="w-full px-3 py-2 border border-border rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3 py-2 border border-border rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
                   >
                     <option value="">Select Owner</option>
                     {users.map((user) => (
@@ -434,7 +386,7 @@ export function TasksView() {
                   <select
                     value={newTask.company_id}
                     onChange={(e) => setNewTask({ ...newTask, company_id: e.target.value })}
-                    className="w-full px-3 py-2 border border-border rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3 py-2 border border-border rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
                   >
                     <option value="">Select Company</option>
                     {companies.map((company) => (
@@ -460,8 +412,10 @@ export function TasksView() {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium"
+                  disabled={createTaskMutation.isPending || updateTaskMutation.isPending}
+                  className="px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors font-medium flex items-center justify-center gap-2"
                 >
+                  {(createTaskMutation.isPending || updateTaskMutation.isPending) && <Loader2 className="h-4 w-4 animate-spin" />}
                   {editingTaskId ? "Save Changes" : "Create Task"}
                 </button>
               </div>

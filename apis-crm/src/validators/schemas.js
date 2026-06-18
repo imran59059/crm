@@ -123,19 +123,27 @@ const updateCampaignSchema = Joi.object({
 // STEP 11: Create Lead
 const createLeadSchema = Joi.object({
   first_name: Joi.string().min(2).max(100).required(),
-  last_name: Joi.string().max(100).optional(),
-  email: Joi.string().email().optional(),
-  phone: Joi.string().max(50).optional(),
-  company_name: Joi.string().max(255).optional(),
-  source: Joi.string().max(100).optional(),
-  job_title: Joi.string().max(255).optional(),
-  industry: Joi.string().max(255).optional(),
-  company_size: Joi.string().max(50).optional(),
-  annual_revenue: Joi.string().max(100).optional(),
-  country: Joi.string().max(100).optional(),
-  website: Joi.string().max(255).optional(),
-  campaign_id: Joi.string().uuid().optional(),
-  custom_values: Joi.object().optional(),
+  last_name: Joi.string().max(100).allow('', null).optional(),
+  email: Joi.string().email().allow('', null).optional(),
+  phone: Joi.string().max(50).allow('', null).optional(),
+  company_name: Joi.string().max(255).allow('', null).optional(),
+  source: Joi.string().max(100).allow('', null).optional(),
+  job_title: Joi.string().max(255).allow('', null).optional(),
+  industry: Joi.string().max(255).allow('', null).optional(),
+  company_size: Joi.string().max(50).allow('', null).optional(),
+  annual_revenue: Joi.string().max(100).allow('', null).optional(),
+  country: Joi.string().max(100).allow('', null).optional(),
+  website: Joi.string().max(255).allow('', null).optional(),
+  campaign_id: Joi.string().uuid().allow('', null).optional(),
+  custom_values: Joi.object().allow(null).optional(),
+}).custom((value, helpers) => {
+  const hasEmail = value.email && value.email.trim().length > 0;
+  const hasPhone = value.phone && value.phone.trim().length > 0;
+  
+  if (!hasEmail && !hasPhone) {
+    return helpers.error('any.required', { label: 'Either email or phone' });
+  }
+  return value;
 });
 
 // Website Lead (Public)
@@ -191,9 +199,23 @@ const updateDealStageSchema = Joi.object({
 const createTicketSchema = Joi.object({
   subject: Joi.string().min(2).max(255).required(),
   description: Joi.string().allow('').optional(),
-  priority: Joi.string().valid('low', 'medium', 'high').optional(),
+  priority: Joi.string().valid('low', 'medium', 'high', 'urgent').optional(),
+  status: Joi.string().valid('open', 'in_progress', 'resolved', 'closed').optional(),
   contact_id: Joi.string().uuid().optional(),
   assigned_to: Joi.string().uuid().optional(),
+  category: Joi.string().max(100).optional(),
+  source: Joi.string().max(50).optional(),
+  product_id: Joi.string().uuid().optional(),
+});
+
+// Website Ticket (Public)
+const createPublicTicketSchema = Joi.object({
+  name: Joi.string().min(2).max(255).required(),
+  email: Joi.string().email().required(),
+  subject: Joi.string().min(2).max(255).required(),
+  description: Joi.string().allow('').optional(),
+  category: Joi.string().max(100).optional(),
+  priority: Joi.string().valid('low', 'medium', 'high', 'urgent').optional(),
 });
 
 // STEP 18: Custom Permission
@@ -223,5 +245,6 @@ module.exports = {
   logActivitySchema,
   updateDealStageSchema,
   createTicketSchema,
+  createPublicTicketSchema,
   customPermissionSchema,
 };

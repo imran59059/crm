@@ -26,13 +26,14 @@ export const contactListsApi = {
 
 // Contacts
 export const contactsApi = {
-    getStats: () => apiClient.get<{ total_contacts: number; new_contacts: number }>('/contacts/stats'),
+    getStats: () => apiClient.get<{ success: boolean; data: { total_contacts: number; new_contacts: number } }>('/contacts/stats'),
 
-    getAll: (params?: { list_id?: string; search?: string; status?: string }) => {
+    getAll: (params?: { list_id?: string; search?: string; status?: string; company_id?: string }) => {
         const queryParams = new URLSearchParams()
         if (params?.list_id) queryParams.append('list_id', params.list_id)
         if (params?.search) queryParams.append('search', params.search)
         if (params?.status) queryParams.append('status', params.status)
+        if (params?.company_id) queryParams.append('company_id', params.company_id)
 
         const query = queryParams.toString()
         return apiClient.get<ContactsResponse>(`/contacts${query ? `?${query}` : ''}`)

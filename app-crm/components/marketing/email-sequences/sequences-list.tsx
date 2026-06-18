@@ -32,6 +32,9 @@ import {
 import { sequenceApi, Sequence } from "@/lib/api/sequences"
 import { useEffect } from "react"
 import { toast } from "sonner"
+import { useLoadingStore } from "@/lib/store/use-loading-store"
+import { SkeletonLoader } from "@/components/shared/skeleton-loader"
+import { useDelayedLoading } from "@/lib/hooks/use-delayed-loading"
 
 interface SequencesListProps {
   onOpenBuilder: (sequenceId: string | null) => void
@@ -39,7 +42,9 @@ interface SequencesListProps {
 
 export function SequencesList({ onOpenBuilder }: SequencesListProps) {
   const [sequences, setSequences] = useState<Sequence[]>([])
-  const [loading, setLoading] = useState(true)
+  const { startLoading, stopLoading } = useLoadingStore()
+  const [isLoadingSequences, setIsLoadingSequences] = useState(false)
+  const showSkeleton = useDelayedLoading(isLoadingSequences)
   const [search, setSearch] = useState("")
   const [statusFilter, setStatusFilter] = useState<string>("all")
   const [sortField, setSortField] = useState<keyof Sequence>("name")
@@ -47,7 +52,7 @@ export function SequencesList({ onOpenBuilder }: SequencesListProps) {
 
   const fetchSequences = async () => {
     try {
-      setLoading(true)
+      if (sequences.length === 0) setIsLoadingSequences(true)
       const response = await sequenceApi.getAll()
       if (response.success) {
         setSequences(response.data)
@@ -56,7 +61,7 @@ export function SequencesList({ onOpenBuilder }: SequencesListProps) {
       console.error("Failed to fetch sequences:", error)
       toast.error("Failed to load sequences")
     } finally {
-      setLoading(false)
+      setIsLoadingSequences(false)
     }
   }
 
@@ -88,6 +93,7 @@ export function SequencesList({ onOpenBuilder }: SequencesListProps) {
 
   const toggleStatus = async (id: string, currentStatus: string) => {
     try {
+      startLoading("Updating sequence status...")
       const newStatus = currentStatus === "active" ? "paused" : "active"
       const seq = sequences.find(s => s.id === id)
       if (!seq) return
@@ -107,11 +113,14 @@ export function SequencesList({ onOpenBuilder }: SequencesListProps) {
       }
     } catch (error) {
       toast.error("Failed to update status")
+    } finally {
+      stopLoading()
     }
   }
 
   const cloneSequence = async (id: string) => {
     try {
+      startLoading("Cloning sequence...")
       const fullSeqRes = await sequenceApi.getById(id)
       if (fullSeqRes.success) {
         const original = fullSeqRes.data
@@ -126,12 +135,15 @@ export function SequencesList({ onOpenBuilder }: SequencesListProps) {
       }
     } catch (error) {
       toast.error("Failed to clone sequence")
+    } finally {
+      stopLoading()
     }
   }
 
   const deleteSequence = async (id: string) => {
     if (!confirm("Are you sure you want to delete this sequence?")) return
     try {
+      startLoading("Deleting sequence...")
       const response = await sequenceApi.delete(id)
       if (response.success) {
         fetchSequences()
@@ -139,6 +151,8 @@ export function SequencesList({ onOpenBuilder }: SequencesListProps) {
       }
     } catch (error) {
       toast.error("Failed to delete sequence")
+    } finally {
+      stopLoading()
     }
   }
 
@@ -151,9 +165,9 @@ export function SequencesList({ onOpenBuilder }: SequencesListProps) {
 
   const [isEnrollModalOpen, setIsEnrollModalOpen] = useState(false)
 
-  if (loading) {
-    return <div className="flex h-64 items-center justify-center text-muted-foreground">Loading sequences...</div>
-  }
+  // if (loading) {
+  //   return <div className="flex h-64 items-center justify-center text-muted-foreground">Loading sequences...</div>
+  // }
 
   return (
     <div className="p-6 lg:p-8 space-y-6">
@@ -277,151 +291,152 @@ export function SequencesList({ onOpenBuilder }: SequencesListProps) {
                     Open % <ArrowUpDown size={12} />
                   </button>
                 </th>
-                <th className="px-4 py-3 text-center">
-                  <button onClick={() => toggleSort("replyRate")} className="flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground mx-auto">
-                    Reply % <ArrowUpDown size={12} />
-                  </button>
-                </th>
+
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Last Edited</th>
                 <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground">Actions</th>
               </tr>
             </thead>
             <tbody>
-              {filtered.map((seq) => (
-                <tr key={seq.id} className="border-b border-border last:border-0 hover:bg-secondary/30 transition-colors">
-                  <td className="px-4 py-4">
-                    <button onClick={() => onOpenBuilder(seq.id)} className="text-sm font-medium text-foreground hover:text-primary transition-colors text-left">
-                      {seq.name}
-                    </button>
-                  </td>
-                  <td className="px-4 py-4">
-                    <StatusBadge status={seq.status} />
-                  </td>
-                  <td className="px-4 py-4 text-center text-sm text-muted-foreground">{seq.step_count || 0}</td>
-                  <td className="px-4 py-4 text-center">
-                    <span className="inline-flex items-center gap-1 text-sm text-foreground">
-                      <Users size={13} className="text-muted-foreground" />
-                      {Number(seq.enrollment_count || 0).toLocaleString()}
-                    </span>
-                  </td>
-                  <td className="px-4 py-4 text-center">
-                    <span className={cn("text-sm font-medium", seq.openRate > 40 ? "text-emerald-600" : seq.openRate > 20 ? "text-foreground" : "text-muted-foreground")}>
-                      {seq.openRate > 0 ? `${seq.openRate}%` : "---"}
-                    </span>
-                  </td>
-                  <td className="px-4 py-4 text-center">
-                    <span className={cn("text-sm font-medium", seq.replyRate > 15 ? "text-emerald-600" : seq.replyRate > 8 ? "text-foreground" : "text-muted-foreground")}>
-                      {seq.replyRate > 0 ? `${seq.replyRate}%` : "---"}
-                    </span>
-                  </td>
-                  <td className="px-4 py-4 text-sm text-muted-foreground">
-                    {new Date(seq.updated_at || "").toLocaleDateString()}
-                  </td>
-                  <td className="px-4 py-4 text-right">
-                    <div className="flex items-center justify-end gap-1">
-                      {seq.status !== "draft" && (
-                        <button
-                          onClick={() => toggleStatus(seq.id, seq.status)}
-                          title={seq.status === "active" ? "Pause" : "Start"}
-                          className="rounded-md p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
-                        >
-                          {seq.status === "active" ? <Pause size={15} /> : <Play size={15} />}
-                        </button>
-                      )}
-                      <button
-                        onClick={() => onOpenBuilder(seq.id)}
-                        title="Edit"
-                        className="rounded-md p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
-                      >
-                        <Pencil size={15} />
-                      </button>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <button className="rounded-md p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors">
-                            <MoreHorizontal size={15} />
-                          </button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-40">
-                          <DropdownMenuItem onClick={() => cloneSequence(seq.id)} className="cursor-pointer">
-                            <Copy size={14} className="mr-2" /> Clone
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => onOpenBuilder(seq.id)} className="cursor-pointer">
-                            <BarChart3 size={14} className="mr-2" /> Analytics
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem onClick={() => deleteSequence(seq.id)} className="cursor-pointer text-destructive">
-                            <Trash2 size={14} className="mr-2" /> Delete
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </div>
+              {showSkeleton ? (
+                <tr>
+                  <td colSpan={8} className="p-0">
+                    <SkeletonLoader type="table" count={5} />
                   </td>
                 </tr>
-              ))}
+              ) : isLoadingSequences ? null : (
+                filtered.map((seq) => (
+                  <tr key={seq.id} className="border-b border-border last:border-0 hover:bg-secondary/30 transition-colors">
+                    <td className="px-4 py-4">
+                      <button onClick={() => onOpenBuilder(seq.id)} className="text-sm font-medium text-foreground hover:text-primary transition-colors text-left">
+                        {seq.name}
+                      </button>
+                    </td>
+                    <td className="px-4 py-4">
+                      <StatusBadge status={seq.status} />
+                    </td>
+                    <td className="px-4 py-4 text-center text-sm text-muted-foreground">{seq.step_count || 0}</td>
+                    <td className="px-4 py-4 text-center">
+                      <span className="inline-flex items-center gap-1 text-sm text-foreground">
+                        <Users size={13} className="text-muted-foreground" />
+                        {Number(seq.enrollment_count || 0).toLocaleString()}
+                      </span>
+                    </td>
+                    <td className="px-4 py-4 text-center">
+                      <span className={cn("text-sm font-medium", (seq.openRate || 0) > 40 ? "text-emerald-600" : (seq.openRate || 0) > 20 ? "text-foreground" : "text-muted-foreground")}>
+                        {seq.openRate && seq.openRate > 0 ? `${seq.openRate}%` : "---"}
+                      </span>
+                    </td>
+
+                    <td className="px-4 py-4 text-sm text-muted-foreground">
+                      {new Date(seq.updated_at || "").toLocaleDateString()}
+                    </td>
+                    <td className="px-4 py-4 text-right">
+                      <div className="flex items-center justify-end gap-1">
+                        {seq.status !== "draft" && (
+                          <button
+                            onClick={() => toggleStatus(seq.id, seq.status)}
+                            title={seq.status === "active" ? "Pause" : "Start"}
+                            className="rounded-md p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
+                          >
+                            {seq.status === "active" ? <Pause size={15} /> : <Play size={15} />}
+                          </button>
+                        )}
+                        <button
+                          onClick={() => onOpenBuilder(seq.id)}
+                          title="Edit"
+                          className="rounded-md p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
+                        >
+                          <Pencil size={15} />
+                        </button>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <button className="rounded-md p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors">
+                              <MoreHorizontal size={15} />
+                            </button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-40">
+                            <DropdownMenuItem onClick={() => cloneSequence(seq.id)} className="cursor-pointer">
+                              <Copy size={14} className="mr-2" /> Clone
+                            </DropdownMenuItem>
+                            {/* <DropdownMenuItem onClick={() => onOpenBuilder(seq.id)} className="cursor-pointer">
+                              <BarChart3 size={14} className="mr-2" /> Analytics
+                            </DropdownMenuItem> */}
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem onClick={() => deleteSequence(seq.id)} className="cursor-pointer text-destructive">
+                              <Trash2 size={14} className="mr-2" /> Delete
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
 
         {/* Mobile Cards */}
         <div className="lg:hidden divide-y divide-border">
-          {filtered.map((seq) => (
-            <div key={seq.id} className="p-4 space-y-3">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <button onClick={() => onOpenBuilder(seq.id)} className="text-sm font-medium text-foreground hover:text-primary text-left">
-                    {seq.name}
-                  </button>
-                  <div className="flex items-center gap-2 mt-1">
-                    <StatusBadge status={seq.status} />
-                    <span className="text-xs text-muted-foreground">{seq.step_count || 0} steps</span>
-                  </div>
-                </div>
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <button className="rounded-md p-1.5 text-muted-foreground hover:bg-secondary">
-                      <MoreHorizontal size={16} />
+          {showSkeleton ? (
+            <SkeletonLoader type="contact-row" count={3} className="p-4" />
+          ) : isLoadingSequences ? null : (
+            filtered.map((seq) => (
+              <div key={seq.id} className="p-4 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <button onClick={() => onOpenBuilder(seq.id)} className="text-sm font-medium text-foreground hover:text-primary text-left">
+                      {seq.name}
                     </button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-40">
-                    {seq.status !== "draft" && (
-                      <DropdownMenuItem onClick={() => toggleStatus(seq.id, seq.status)} className="cursor-pointer">
-                        {seq.status === "active" ? <Pause size={14} className="mr-2" /> : <Play size={14} className="mr-2" />}
-                        {seq.status === "active" ? "Pause" : "Start"}
+                    <div className="flex items-center gap-2 mt-1">
+                      <StatusBadge status={seq.status} />
+                      <span className="text-xs text-muted-foreground">{seq.step_count || 0} steps</span>
+                    </div>
+                  </div>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button className="rounded-md p-1.5 text-muted-foreground hover:bg-secondary">
+                        <MoreHorizontal size={16} />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-40">
+                      {seq.status !== "draft" && (
+                        <DropdownMenuItem onClick={() => toggleStatus(seq.id, seq.status)} className="cursor-pointer">
+                          {seq.status === "active" ? <Pause size={14} className="mr-2" /> : <Play size={14} className="mr-2" />}
+                          {seq.status === "active" ? "Pause" : "Start"}
+                        </DropdownMenuItem>
+                      )}
+                      <DropdownMenuItem onClick={() => onOpenBuilder(seq.id)} className="cursor-pointer">
+                        <Pencil size={14} className="mr-2" /> Edit
                       </DropdownMenuItem>
-                    )}
-                    <DropdownMenuItem onClick={() => onOpenBuilder(seq.id)} className="cursor-pointer">
-                      <Pencil size={14} className="mr-2" /> Edit
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => cloneSequence(seq.id)} className="cursor-pointer">
-                      <Copy size={14} className="mr-2" /> Clone
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem onClick={() => deleteSequence(seq.id)} className="cursor-pointer text-destructive">
-                      <Trash2 size={14} className="mr-2" /> Delete
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                      <DropdownMenuItem onClick={() => cloneSequence(seq.id)} className="cursor-pointer">
+                        <Copy size={14} className="mr-2" /> Clone
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem onClick={() => deleteSequence(seq.id)} className="cursor-pointer text-destructive">
+                        <Trash2 size={14} className="mr-2" /> Delete
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+                <div className="grid grid-cols-3 gap-3 text-center">
+                  <div className="rounded-lg bg-secondary/50 p-2">
+                    <p className="text-xs text-muted-foreground">Enrolled</p>
+                    <p className="text-sm font-semibold text-foreground">{seq.enrollment_count || 0}</p>
+                  </div>
+                  <div className="rounded-lg bg-secondary/50 p-2">
+                    <p className="text-xs text-muted-foreground">Open %</p>
+                    <p className="text-sm font-semibold text-foreground">{seq.openRate && seq.openRate > 0 ? `${seq.openRate}%` : "---"}</p>
+                  </div>
+
+                </div>
+                <p className="text-xs text-muted-foreground">Edited {seq.lastEdited}</p>
               </div>
-              <div className="grid grid-cols-3 gap-3 text-center">
-                <div className="rounded-lg bg-secondary/50 p-2">
-                  <p className="text-xs text-muted-foreground">Enrolled</p>
-                  <p className="text-sm font-semibold text-foreground">{seq.enrollment_count || 0}</p>
-                </div>
-                <div className="rounded-lg bg-secondary/50 p-2">
-                  <p className="text-xs text-muted-foreground">Open %</p>
-                  <p className="text-sm font-semibold text-foreground">{seq.openRate > 0 ? `${seq.openRate}%` : "---"}</p>
-                </div>
-                <div className="rounded-lg bg-secondary/50 p-2">
-                  <p className="text-xs text-muted-foreground">Reply %</p>
-                  <p className="text-sm font-semibold text-foreground">{seq.replyRate > 0 ? `${seq.replyRate}%` : "---"}</p>
-                </div>
-              </div>
-              <p className="text-xs text-muted-foreground">Edited {seq.lastEdited}</p>
-            </div>
-          ))}
+            ))
+          )}
         </div>
 
-        {filtered.length === 0 && (
+        {(!isLoadingSequences && !showSkeleton && filtered.length === 0) && (
           <div className="p-12 text-center">
             <Mail size={40} className="mx-auto text-muted-foreground/40 mb-3" />
             <p className="text-sm text-muted-foreground">No sequences found matching your filters.</p>

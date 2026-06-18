@@ -118,13 +118,13 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
 
 
       {/* Navigation */}
-      <nav className="flex-1 overflow-y-auto py-4">
+      <nav className="flex-1 overflow-y-auto py-4 px-2">
         {/* Home */}
         {canViewDashboard && (
           <button
             onClick={() => handleNavClick("home")}
             className={cn(
-              "w-full px-4 py-3 flex items-center gap-3 text-sm font-medium transition-colors",
+              "w-full px-4 py-3 flex items-center gap-3 text-sm font-medium transition-colors rounded-md",
               activeView === "home"
                 ? "bg-sidebar-accent text-sidebar-accent-foreground"
                 : "text-sidebar-foreground hover:bg-sidebar-accent/50",
@@ -143,7 +143,7 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
             <button
               onClick={() => toggleMenu("crm")}
               className={cn(
-                "w-full px-2 py-3 flex items-center justify-between text-sm font-medium transition-colors",
+                "w-full px-2 py-3 flex items-center justify-between text-sm font-medium transition-colors rounded-md",
                 "text-sidebar-foreground hover:bg-sidebar-accent/30",
                 isCollapsed && "justify-center px-0"
               )}
@@ -192,7 +192,7 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
             <button
               onClick={() => toggleMenu("marketing")}
               className={cn(
-                "w-full px-2 py-3 flex items-center justify-between text-sm font-medium transition-colors",
+                "w-full px-2 py-3 flex items-center justify-between text-sm font-medium transition-colors rounded-md",
                 "text-sidebar-foreground hover:bg-sidebar-accent/30",
                 isCollapsed && "justify-center px-0"
               )}
@@ -229,7 +229,7 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
         )}
 
         {/* Workflows */}
-        {(hasPermission("manage_workflows") || isAdmin) && (
+        {/* {(hasPermission("manage_workflows") || isAdmin) && (
           <button
             onClick={() => handleNavClick("workflows")}
             className={cn(
@@ -244,14 +244,14 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
             <Zap size={18} />
             {!isCollapsed && "Workflows"}
           </button>
-        )}
+        )} */}
 
         {/* Tickets */}
         {canViewTickets && (
           <button
             onClick={() => handleNavClick("tickets")}
             className={cn(
-              "w-full px-4 py-3 flex items-center gap-3 text-sm font-medium transition-colors",
+              "w-full px-4 py-3 flex items-center gap-3 text-sm font-medium transition-colors rounded-md",
               activeView === "tickets"
                 ? "bg-sidebar-accent text-sidebar-accent-foreground"
                 : "text-sidebar-foreground hover:bg-sidebar-accent/50",
@@ -270,7 +270,7 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
             <button
               onClick={() => toggleMenu("reports")}
               className={cn(
-                "w-full px-2 py-3 flex items-center justify-between text-sm font-medium transition-colors",
+                "w-full px-2 py-3 flex items-center justify-between text-sm font-medium transition-colors rounded-md",
                 "text-sidebar-foreground hover:bg-sidebar-accent/30",
                 isCollapsed && "justify-center px-0"
               )}
@@ -308,7 +308,7 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
             <button
               onClick={() => toggleMenu("admin")}
               className={cn(
-                "w-full px-2 py-3 flex items-center justify-between text-sm font-medium transition-colors",
+                "w-full px-2 py-3 flex items-center justify-between text-sm font-medium transition-colors rounded-md",
                 "text-sidebar-foreground hover:bg-sidebar-accent/30",
                 isCollapsed && "justify-center px-0"
               )}
@@ -353,7 +353,7 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
                 )}
                 {canManageUsers && (
                   <MenuItemSub
-                    label="Scoring Rules"
+                    label="ICP Rules"
                     active={activeView === "scoring-rules"}
                     onClick={() => handleNavClick("scoring-rules")}
                   />
@@ -398,7 +398,7 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
               isCollapsed && "justify-center px-0"
             )}>
               <Avatar className="h-8 w-8">
-                <AvatarFallback className="bg-gradient-to-br from-blue-500 to-cyan-500 text-white">
+                <AvatarFallback className="bg-gradient-to-br from-primary/80 to-primary text-primary-foreground">
                   {getUserInitials()}
                 </AvatarFallback>
               </Avatar>
@@ -435,7 +435,7 @@ function MenuItemSub({ label, active, onClick }: MenuItemSubProps) {
     <button
       onClick={onClick}
       className={cn(
-        "w-full px-3 py-2 text-sm font-medium text-left rounded transition-colors",
+        "w-full px-3 py-2 text-sm font-medium text-left transition-colors rounded-md",
         active
           ? "bg-sidebar-accent text-sidebar-accent-foreground"
           : "text-sidebar-foreground hover:bg-sidebar-accent/50",

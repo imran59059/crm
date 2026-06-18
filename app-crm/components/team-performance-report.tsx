@@ -219,27 +219,27 @@ export function TeamPerformanceReport() {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-slate-50">
+      <div className="flex items-center justify-center min-h-screen bg-background">
         <div className="flex flex-col items-center gap-3">
-          <Loader2 className="h-8 w-8 animate-spin text-slate-400" />
-          <p className="text-sm text-slate-500 font-medium">Analyzing team performance...</p>
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+          <p className="text-sm text-muted-foreground font-medium">Analyzing team performance...</p>
         </div>
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-background">
 
 
       {/* Sticky Filter Bar */}
-      <div className="sticky top-0 z-30 bg-white border-b border-slate-200 px-4 sm:px-6 py-3">
+      <div className="sticky top-0 z-30 bg-card border-b border-border px-4 sm:px-6 py-3">
         {/* Desktop Filters */}
         <div className="hidden md:flex items-center gap-3 flex-wrap">
           {/* Date Range */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-50">
+              <button className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground hover:bg-muted">
                 {dateRange}
                 <ChevronDown size={14} />
               </button>
@@ -249,7 +249,7 @@ export function TeamPerformanceReport() {
                 <DropdownMenuItem
                   key={option}
                   onClick={() => setDateRange(option)}
-                  className={cn("cursor-pointer", option === dateRange && "bg-slate-100")}
+                  className={cn("cursor-pointer", option === dateRange && "bg-muted font-bold")}
                 >
                   {option}
                 </DropdownMenuItem>
@@ -260,7 +260,7 @@ export function TeamPerformanceReport() {
           {/* Team Multi-Select */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-50">
+              <button className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground hover:bg-muted">
                 Team: {selectedTeams.includes("All Teams") ? "All" : selectedTeams.length}
                 <ChevronDown size={14} />
               </button>
@@ -277,11 +277,11 @@ export function TeamPerformanceReport() {
                 >
                   <div
                     className={cn(
-                      "w-4 h-4 rounded border mr-2 flex items-center justify-center",
-                      selectedTeams.includes(team) ? "bg-blue-600 border-blue-600" : "border-slate-300"
+                      "w-4 h-4 rounded border mr-2 flex items-center justify-center transition-colors",
+                      selectedTeams.includes(team) ? "bg-primary border-primary" : "border-muted-foreground/30"
                     )}
                   >
-                    {selectedTeams.includes(team) && <Check size={12} className="text-white" />}
+                    {selectedTeams.includes(team) && <Check size={12} className="text-primary-foreground" />}
                   </div>
                   {team}
                 </DropdownMenuItem>
@@ -292,7 +292,7 @@ export function TeamPerformanceReport() {
           {/* Agent Multi-Select */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-50">
+              <button className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground hover:bg-muted">
                 Agent: {selectedAgents.includes("All Agents") ? "All" : selectedAgents.length}
                 <ChevronDown size={14} />
               </button>
@@ -309,11 +309,11 @@ export function TeamPerformanceReport() {
                 >
                   <div
                     className={cn(
-                      "w-4 h-4 rounded border mr-2 flex items-center justify-center",
-                      selectedAgents.includes(agent) ? "bg-blue-600 border-blue-600" : "border-slate-300"
+                      "w-4 h-4 rounded border mr-2 flex items-center justify-center transition-colors",
+                      selectedAgents.includes(agent) ? "bg-primary border-primary" : "border-muted-foreground/30"
                     )}
                   >
-                    {selectedAgents.includes(agent) && <Check size={12} className="text-white" />}
+                    {selectedAgents.includes(agent) && <Check size={12} className="text-primary-foreground" />}
                   </div>
                   {agent}
                 </DropdownMenuItem>
@@ -324,7 +324,7 @@ export function TeamPerformanceReport() {
           {/* Source (Optional) */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-50">
+              <button className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground hover:bg-muted">
                 Source: {selectedSources.includes("All Sources") ? "All" : selectedSources.length}
                 <ChevronDown size={14} />
               </button>
@@ -341,11 +341,11 @@ export function TeamPerformanceReport() {
                 >
                   <div
                     className={cn(
-                      "w-4 h-4 rounded border mr-2 flex items-center justify-center",
-                      selectedSources.includes(source) ? "bg-blue-600 border-blue-600" : "border-slate-300"
+                      "w-4 h-4 rounded border mr-2 flex items-center justify-center transition-colors",
+                      selectedSources.includes(source) ? "bg-primary border-primary" : "border-muted-foreground/30"
                     )}
                   >
-                    {selectedSources.includes(source) && <Check size={12} className="text-white" />}
+                    {selectedSources.includes(source) && <Check size={12} className="text-primary-foreground" />}
                   </div>
                   {source}
                 </DropdownMenuItem>
@@ -358,11 +358,11 @@ export function TeamPerformanceReport() {
         <div className="md:hidden">
           <button
             onClick={() => setMobileFiltersOpen(true)}
-            className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
+            className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground"
           >
             <Filter size={16} />
             Filters
-            <span className="ml-1 rounded-full bg-blue-100 px-2 py-0.5 text-xs text-blue-700">
+            <span className="ml-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary font-bold">
               {[dateRange, selectedTeams, selectedAgents, selectedSources].flat().filter((f) => !f.includes("All")).length || "All"}
             </span>
           </button>
@@ -373,10 +373,10 @@ export function TeamPerformanceReport() {
       {mobileFiltersOpen && (
         <div className="fixed inset-0 z-50 md:hidden">
           <div className="absolute inset-0 bg-black/50" onClick={() => setMobileFiltersOpen(false)} />
-          <div className="absolute bottom-0 left-0 right-0 bg-white rounded-t-2xl p-4 max-h-[80vh] overflow-y-auto">
+          <div className="absolute bottom-0 left-0 right-0 bg-card rounded-t-2xl p-4 max-h-[80vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold text-slate-900">Filters</h3>
-              <button onClick={() => setMobileFiltersOpen(false)} className="p-1 hover:bg-slate-100 rounded">
+              <h3 className="text-lg font-semibold text-foreground">Filters</h3>
+              <button onClick={() => setMobileFiltersOpen(false)} className="p-1 hover:bg-muted rounded text-foreground">
                 <X size={20} />
               </button>
             </div>
@@ -393,8 +393,8 @@ export function TeamPerformanceReport() {
                       className={cn(
                         "px-3 py-1.5 rounded-full text-sm border transition-colors",
                         dateRange === option
-                          ? "bg-blue-600 text-white border-blue-600"
-                          : "bg-white text-slate-700 border-slate-200"
+                          ? "bg-primary text-primary-foreground border-primary"
+                          : "bg-background text-muted-foreground border-border"
                       )}
                     >
                       {option}
@@ -414,8 +414,8 @@ export function TeamPerformanceReport() {
                       className={cn(
                         "px-3 py-1.5 rounded-full text-sm border transition-colors",
                         selectedTeams.includes(team)
-                          ? "bg-blue-600 text-white border-blue-600"
-                          : "bg-white text-slate-700 border-slate-200"
+                          ? "bg-primary text-primary-foreground border-primary"
+                          : "bg-background text-muted-foreground border-border"
                       )}
                     >
                       {team}
@@ -435,8 +435,8 @@ export function TeamPerformanceReport() {
                       className={cn(
                         "px-3 py-1.5 rounded-full text-sm border transition-colors",
                         selectedAgents.includes(agent)
-                          ? "bg-blue-600 text-white border-blue-600"
-                          : "bg-white text-slate-700 border-slate-200"
+                          ? "bg-primary text-primary-foreground border-primary"
+                          : "bg-background text-muted-foreground border-border"
                       )}
                     >
                       {agent.split(" ")[0]}
@@ -448,7 +448,7 @@ export function TeamPerformanceReport() {
 
             <button
               onClick={() => setMobileFiltersOpen(false)}
-              className="w-full mt-6 bg-slate-900 text-white py-3 rounded-lg font-medium"
+              className="w-full mt-6 bg-primary text-primary-foreground py-3 rounded-lg font-medium shadow-lg shadow-primary/20"
             >
               Apply Filters
             </button>
@@ -465,16 +465,16 @@ export function TeamPerformanceReport() {
             return (
               <div
                 key={index}
-                className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 hover:shadow-md transition-shadow"
+                className="bg-card rounded-xl border border-border p-4 sm:p-5 hover:shadow-md transition-shadow"
               >
                 <div className="flex items-start justify-between">
                   <div>
-                    <p className="text-sm text-slate-500">{card.label}</p>
-                    <p className="text-2xl sm:text-3xl font-bold text-slate-900 mt-1">{card.value}</p>
-                    {card.subtitle && <p className="text-xs text-slate-400 mt-0.5">{card.subtitle}</p>}
+                    <p className="text-sm text-muted-foreground">{card.label}</p>
+                    <p className="text-2xl sm:text-3xl font-bold text-foreground mt-1">{card.value}</p>
+                    {card.subtitle && <p className="text-xs text-muted-foreground/60 mt-0.5">{card.subtitle}</p>}
                   </div>
-                  <div className="p-2 bg-slate-100 rounded-lg">
-                    <Icon size={20} className="text-slate-600" />
+                  <div className="p-2 bg-muted rounded-lg">
+                    <Icon size={20} className="text-foreground/70" />
                   </div>
                 </div>
                 <div className="flex items-center gap-1 mt-3">
@@ -489,7 +489,7 @@ export function TeamPerformanceReport() {
                     {card.change > 0 ? "+" : ""}
                     {card.change}%
                   </span>
-                  <span className="text-xs text-slate-400">vs last period</span>
+                  <span className="text-xs text-muted-foreground/60">vs last period</span>
                 </div>
               </div>
             )
@@ -497,23 +497,23 @@ export function TeamPerformanceReport() {
         </div>
 
         {/* Primary Visualization: Leads Handled by Agent */}
-        <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-6">
+        <div className="bg-card rounded-xl border border-border p-4 sm:p-6 shadow-sm">
           <div className="flex items-center justify-between mb-6">
             <div>
-              <h3 className="text-base font-semibold text-slate-900">Leads Handled by Agent</h3>
-              <p className="text-sm text-slate-500 mt-0.5">Workload distribution across the team</p>
+              <h3 className="text-base font-semibold text-foreground">Leads Handled by Agent</h3>
+              <p className="text-sm text-muted-foreground mt-0.5">Workload distribution across the team</p>
             </div>
           </div>
 
           <div className="h-64 sm:h-80">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={leadsHandledData} layout="vertical" margin={{ left: 20, right: 20 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={true} vertical={false} />
-                <XAxis type="number" stroke="#94a3b8" fontSize={12} tickLine={false} axisLine={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" horizontal={true} vertical={false} />
+                <XAxis type="number" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
                 <YAxis
                   type="category"
                   dataKey="name"
-                  stroke="#94a3b8"
+                  stroke="hsl(var(--muted-foreground))"
                   fontSize={12}
                   tickLine={false}
                   axisLine={false}
@@ -521,17 +521,18 @@ export function TeamPerformanceReport() {
                 />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: "#fff",
-                    border: "1px solid #e2e8f0",
+                    backgroundColor: "hsl(var(--card))",
+                    border: "1px solid hsl(var(--border))",
                     borderRadius: "8px",
                     boxShadow: "0 4px 6px -1px rgba(0,0,0,0.1)",
+                    color: "hsl(var(--foreground))"
                   }}
                   formatter={(value: any, _name: string, props: any) => [
                     `${value} leads`,
                     props.payload.fullName,
                   ]}
                 />
-                <Bar dataKey="leads" fill="#3b82f6" radius={[0, 4, 4, 0]} />
+                <Bar dataKey="leads" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -540,25 +541,25 @@ export function TeamPerformanceReport() {
         {/* Secondary Visualizations */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Response Time vs SLA */}
-          <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-6">
+          <div className="bg-card rounded-xl border border-border p-4 sm:p-6 shadow-sm">
             <div className="flex items-center justify-between mb-6">
               <div>
-                <h3 className="text-base font-semibold text-slate-900">Response Time vs SLA</h3>
-                <p className="text-sm text-slate-500 mt-0.5">SLA benchmark: 2 hours</p>
+                <h3 className="text-base font-semibold text-foreground">Response Time vs SLA</h3>
+                <p className="text-sm text-muted-foreground mt-0.5">SLA benchmark: 2 hours</p>
               </div>
               <div className="flex items-center gap-2 text-xs">
                 <div className="w-8 h-0.5 bg-red-400" />
-                <span className="text-slate-500">SLA Target</span>
+                <span className="text-muted-foreground">SLA Target</span>
               </div>
             </div>
 
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={responseTimeData} layout="vertical" margin={{ left: 20, right: 20 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={true} vertical={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" horizontal={true} vertical={false} />
                   <XAxis
                     type="number"
-                    stroke="#94a3b8"
+                    stroke="hsl(var(--muted-foreground))"
                     fontSize={12}
                     tickLine={false}
                     axisLine={false}
@@ -568,7 +569,7 @@ export function TeamPerformanceReport() {
                   <YAxis
                     type="category"
                     dataKey="name"
-                    stroke="#94a3b8"
+                    stroke="hsl(var(--muted-foreground))"
                     fontSize={12}
                     tickLine={false}
                     axisLine={false}
@@ -577,8 +578,8 @@ export function TeamPerformanceReport() {
                   <ReferenceLine x={2} stroke="#f87171" strokeDasharray="5 5" strokeWidth={2} />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: "#fff",
-                      border: "1px solid #e2e8f0",
+                      backgroundColor: "hsl(var(--card))",
+                      border: "1px solid hsl(var(--border))",
                       borderRadius: "8px",
                     }}
                     formatter={(value: any) => [`${value}h`, "Response Time"]}
@@ -592,7 +593,7 @@ export function TeamPerformanceReport() {
               </ResponsiveContainer>
             </div>
 
-            <div className="mt-4 pt-3 border-t border-slate-100 flex items-center gap-4 text-xs text-slate-500">
+            <div className="mt-4 pt-3 border-t border-border flex items-center gap-4 text-xs text-muted-foreground">
               <div className="flex items-center gap-1.5">
                 <div className="w-3 h-3 rounded bg-emerald-500" />
                 <span>Meets SLA</span>
@@ -605,21 +606,21 @@ export function TeamPerformanceReport() {
           </div>
 
           {/* Conversion & Closure Rates */}
-          <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-6">
+          <div className="bg-card rounded-xl border border-border p-4 sm:p-6 shadow-sm">
             <div className="flex items-center justify-between mb-6">
               <div>
-                <h3 className="text-base font-semibold text-slate-900">Conversion & Closure Rates</h3>
-                <p className="text-sm text-slate-500 mt-0.5">Performance comparison by agent</p>
+                <h3 className="text-base font-semibold text-foreground">Conversion & Closure Rates</h3>
+                <p className="text-sm text-muted-foreground mt-0.5">Performance comparison by agent</p>
               </div>
             </div>
 
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={conversionClosureData} margin={{ left: 20, right: 20 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                  <XAxis dataKey="name" stroke="#94a3b8" fontSize={12} tickLine={false} axisLine={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+                  <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
                   <YAxis
-                    stroke="#94a3b8"
+                    stroke="hsl(var(--muted-foreground))"
                     fontSize={12}
                     tickLine={false}
                     axisLine={false}
@@ -627,15 +628,15 @@ export function TeamPerformanceReport() {
                   />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: "#fff",
-                      border: "1px solid #e2e8f0",
+                      backgroundColor: "hsl(var(--card))",
+                      border: "1px solid hsl(var(--border))",
                       borderRadius: "8px",
                     }}
                     formatter={(value: any) => [`${value}%`]}
                   />
                   <Legend wrapperStyle={{ fontSize: "12px" }} />
-                  <Bar dataKey="conversion" name="Conversion Rate" fill="#3b82f6" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="closure" name="Closure Rate" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="conversion" name="Conversion Rate" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="closure" name="Closure Rate" fill="hsl(var(--secondary))" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -645,21 +646,21 @@ export function TeamPerformanceReport() {
         {/* Performance Trend + Insights */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Performance Trend Over Time */}
-          <div className="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-4 sm:p-6">
+          <div className="lg:col-span-2 bg-card rounded-xl border border-border p-4 sm:p-6 shadow-sm">
             <div className="flex items-center justify-between mb-6">
               <div>
-                <h3 className="text-base font-semibold text-slate-900">Performance Trend Over Time</h3>
-                <p className="text-sm text-slate-500 mt-0.5">Conversion rate comparison</p>
+                <h3 className="text-base font-semibold text-foreground">Performance Trend Over Time</h3>
+                <p className="text-sm text-muted-foreground mt-0.5">Conversion rate comparison</p>
               </div>
             </div>
 
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={trendData} margin={{ left: 0, right: 20 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                  <XAxis dataKey="week" stroke="#94a3b8" fontSize={12} tickLine={false} axisLine={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+                  <XAxis dataKey="week" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
                   <YAxis
-                    stroke="#94a3b8"
+                    stroke="hsl(var(--muted-foreground))"
                     fontSize={12}
                     tickLine={false}
                     axisLine={false}
@@ -667,8 +668,8 @@ export function TeamPerformanceReport() {
                   />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: "#fff",
-                      border: "1px solid #e2e8f0",
+                      backgroundColor: "hsl(var(--card))",
+                      border: "1px solid hsl(var(--border))",
                       borderRadius: "8px",
                     }}
                     formatter={(value: any) => [`${value}%`]}
@@ -678,9 +679,9 @@ export function TeamPerformanceReport() {
                     type="monotone"
                     dataKey="teamAvg"
                     name="Team Average"
-                    stroke="#3b82f6"
+                    stroke="hsl(var(--primary))"
                     strokeWidth={2}
-                    dot={{ r: 4, fill: "#3b82f6" }}
+                    dot={{ r: 4, fill: "hsl(var(--primary))" }}
                   />
                   <Line
                     type="monotone"
@@ -705,8 +706,8 @@ export function TeamPerformanceReport() {
           </div>
 
           {/* Performance Insights Panel */}
-          <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-6">
-            <h3 className="text-base font-semibold text-slate-900 mb-4">Performance Insights</h3>
+          <div className="bg-card rounded-xl border border-border p-4 sm:p-6 shadow-sm">
+            <h3 className="text-base font-semibold text-foreground mb-4">Performance Insights</h3>
 
             <div className="space-y-4">
               {insights.map((insight, index) => (
@@ -722,9 +723,9 @@ export function TeamPerformanceReport() {
                   <h4
                     className={cn(
                       "text-sm font-semibold",
-                      insight.type === "success" && "text-emerald-800",
-                      insight.type === "coaching" && "text-amber-800",
-                      insight.type === "trend" && "text-blue-800"
+                      insight.type === "success" && "text-emerald-600 dark:text-emerald-400",
+                      insight.type === "coaching" && "text-amber-600 dark:text-amber-400",
+                      insight.type === "trend" && "text-primary"
                     )}
                   >
                     {insight.title}
@@ -732,9 +733,9 @@ export function TeamPerformanceReport() {
                   <p
                     className={cn(
                       "text-xs mt-1",
-                      insight.type === "success" && "text-emerald-700",
-                      insight.type === "coaching" && "text-amber-700",
-                      insight.type === "trend" && "text-blue-700"
+                      insight.type === "success" && "text-emerald-600/80 dark:text-emerald-400/80",
+                      insight.type === "coaching" && "text-amber-600/80 dark:text-amber-400/80",
+                      insight.type === "trend" && "text-primary/80"
                     )}
                   >
                     {insight.description}
@@ -746,57 +747,57 @@ export function TeamPerformanceReport() {
         </div>
 
         {/* Collapsible Agent Performance Table */}
-        <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+        <div className="bg-card rounded-xl border border-border overflow-hidden shadow-sm">
           <button
             onClick={() => setTableExpanded(!tableExpanded)}
-            className="w-full flex items-center justify-between p-4 sm:p-5 hover:bg-slate-50 transition-colors"
+            className="w-full flex items-center justify-between p-4 sm:p-5 hover:bg-muted transition-colors"
           >
             <div>
-              <h3 className="text-base font-semibold text-slate-900 text-left">
+              <h3 className="text-base font-semibold text-foreground text-left">
                 Detailed Agent Metrics
               </h3>
-              <p className="text-sm text-slate-500 mt-0.5 text-left">
+              <p className="text-sm text-muted-foreground mt-0.5 text-left">
                 {agentData.length} agents
               </p>
             </div>
-            <div className="flex items-center gap-2 text-slate-500">
+            <div className="flex items-center gap-2 text-muted-foreground">
               <span className="text-sm">{tableExpanded ? "Collapse" : "Expand"}</span>
               {tableExpanded ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
             </div>
           </button>
 
           {tableExpanded && (
-            <div className="border-t border-slate-200 overflow-x-auto">
+            <div className="border-t border-border overflow-x-auto">
               <table className="w-full min-w-[700px]">
-                <thead className="bg-slate-50">
+                <thead className="bg-muted/50">
                   <tr>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                       Agent Name
                     </th>
-                    <th className="px-4 py-3 text-right text-xs font-semibold text-slate-600 uppercase tracking-wider">
+                    <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                       Leads Assigned
                     </th>
-                    <th className="px-4 py-3 text-right text-xs font-semibold text-slate-600 uppercase tracking-wider">
+                    <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                       Avg Response
                     </th>
-                    <th className="px-4 py-3 text-right text-xs font-semibold text-slate-600 uppercase tracking-wider">
+                    <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                       Conversion %
                     </th>
-                    <th className="px-4 py-3 text-right text-xs font-semibold text-slate-600 uppercase tracking-wider">
+                    <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                       Closure %
                     </th>
-                    <th className="px-4 py-3 text-right text-xs font-semibold text-slate-600 uppercase tracking-wider">
+                    <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                       SLA Compliance
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-border">
                   {agentData.map((agent) => (
-                    <tr key={agent.id} className="hover:bg-slate-50 transition-colors">
+                    <tr key={agent.id} className="hover:bg-muted transition-colors">
                       <td className="px-4 py-3">
                         <div>
-                          <p className="text-sm font-medium text-slate-900">{agent.name}</p>
-                          <p className="text-xs text-slate-500">{agent.team}</p>
+                          <p className="text-sm font-medium text-foreground">{agent.name}</p>
+                          <p className="text-xs text-muted-foreground">{agent.team}</p>
                         </div>
                       </td>
                       <td className="px-4 py-3 text-right text-sm text-slate-700">

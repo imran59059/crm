@@ -168,23 +168,23 @@ export function RevenueTrackingReport() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 relative">
+    <div className="min-h-screen bg-background relative">
       {loading && (
-        <div className="absolute inset-0 bg-white/50 z-50 flex items-center justify-center backdrop-blur-[1px]">
-          <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
+        <div className="absolute inset-0 bg-background/50 z-50 flex items-center justify-center backdrop-blur-[1px]">
+          <Loader2 className="w-8 h-8 text-primary animate-spin" />
         </div>
       )}
       <div className="p-4 md:p-6 space-y-6">
 
         {/* Sticky Filter Bar - Desktop */}
-        <div className="hidden md:block sticky top-0 z-30 -mx-6 px-6 py-3 bg-white border-y border-slate-200 shadow-sm">
+        <div className="hidden md:block sticky top-0 z-30 -mx-6 px-6 py-3 bg-card border-y border-border shadow-sm">
           <div className="flex items-center gap-3 flex-wrap">
             {/* Date Range */}
             <div className="flex items-center gap-2">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <button className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-50">
-                    <Calendar size={16} className="text-slate-400" />
+                  <button className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground hover:bg-muted">
+                    <Calendar size={16} className="text-muted-foreground" />
                     {dateRange}
                     <ChevronDown size={14} />
                   </button>
@@ -194,7 +194,7 @@ export function RevenueTrackingReport() {
                     <DropdownMenuItem
                       key={range}
                       onClick={() => setDateRange(range)}
-                      className={cn("cursor-pointer", range === dateRange && "bg-slate-100 font-medium")}
+                      className={cn("cursor-pointer", range === dateRange && "bg-muted font-bold")}
                     >
                       {range}
                     </DropdownMenuItem>
@@ -208,14 +208,14 @@ export function RevenueTrackingReport() {
                     type="date"
                     value={customStartDate}
                     onChange={(e) => setCustomStartDate(e.target.value)}
-                    className="px-2 py-1.5 text-xs border border-slate-200 rounded-md focus:outline-none focus:ring-1 focus:ring-blue-500"
+                    className="px-2 py-1.5 text-xs border border-border bg-background text-foreground rounded-md focus:outline-none focus:ring-1 focus:ring-primary"
                   />
-                  <span className="text-slate-400 text-xs text-sm">to</span>
+                  <span className="text-muted-foreground text-xs">to</span>
                   <input
                     type="date"
                     value={customEndDate}
                     onChange={(e) => setCustomEndDate(e.target.value)}
-                    className="px-2 py-1.5 text-xs border border-slate-200 rounded-md focus:outline-none focus:ring-1 focus:ring-blue-500"
+                    className="px-2 py-1.5 text-xs border border-border bg-background text-foreground rounded-md focus:outline-none focus:ring-1 focus:ring-primary"
                   />
                 </div>
               )}
@@ -224,8 +224,8 @@ export function RevenueTrackingReport() {
             {/* Industry Multi-Select */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-50">
-                  <Building2 size={16} className="text-slate-400" />
+                <button className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground hover:bg-muted">
+                  <Building2 size={16} className="text-muted-foreground" />
                   {selectedIndustries.includes("All Industries")
                     ? "All Industries"
                     : `${selectedIndustries.length} selected`}
@@ -244,13 +244,13 @@ export function RevenueTrackingReport() {
                   >
                     <div
                       className={cn(
-                        "mr-2 h-4 w-4 rounded border flex items-center justify-center",
+                        "mr-2 h-4 w-4 rounded border flex items-center justify-center transition-colors",
                         selectedIndustries.includes(industry)
-                          ? "bg-blue-600 border-blue-600"
-                          : "border-slate-300"
+                          ? "bg-primary border-primary"
+                          : "border-muted-foreground/30"
                       )}
                     >
-                      {selectedIndustries.includes(industry) && <Check size={12} className="text-white" />}
+                      {selectedIndustries.includes(industry) && <Check size={12} className="text-primary-foreground" />}
                     </div>
                     {industry}
                   </DropdownMenuItem>
@@ -261,7 +261,7 @@ export function RevenueTrackingReport() {
             {/* Owner Multi-Select */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-50">
+                <button className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground hover:bg-muted">
                   {selectedOwners.includes("All Owners")
                     ? "All Owners"
                     : `${selectedOwners.length} owners`}
@@ -278,11 +278,11 @@ export function RevenueTrackingReport() {
                 >
                   <div
                     className={cn(
-                      "mr-2 h-4 w-4 rounded border flex items-center justify-center",
-                      selectedOwners.includes("All Owners") ? "bg-blue-600 border-blue-600" : "border-slate-300"
+                      "mr-2 h-4 w-4 rounded border flex items-center justify-center transition-colors",
+                      selectedOwners.includes("All Owners") ? "bg-primary border-primary" : "border-muted-foreground/30"
                     )}
                   >
-                    {selectedOwners.includes("All Owners") && <Check size={12} className="text-white" />}
+                    {selectedOwners.includes("All Owners") && <Check size={12} className="text-primary-foreground" />}
                   </div>
                   All Owners
                 </DropdownMenuItem>
@@ -298,12 +298,12 @@ export function RevenueTrackingReport() {
                       className="cursor-pointer"
                     >
                       <div
-                        className={cn(
-                          "mr-2 h-4 w-4 rounded border flex items-center justify-center",
-                          selectedOwners.includes(name) ? "bg-blue-600 border-blue-600" : "border-slate-300"
+                         className={cn(
+                          "mr-2 h-4 w-4 rounded border flex items-center justify-center transition-colors",
+                          selectedOwners.includes(name) ? "bg-primary border-primary" : "border-muted-foreground/30"
                         )}
                       >
-                        {selectedOwners.includes(name) && <Check size={12} className="text-white" />}
+                        {selectedOwners.includes(name) && <Check size={12} className="text-primary-foreground" />}
                       </div>
                       {name}
                     </DropdownMenuItem>
@@ -314,13 +314,13 @@ export function RevenueTrackingReport() {
 
             {/* Company Search */}
             <div className="relative">
-              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <input
                 type="text"
                 placeholder="Search company..."
                 value={companySearch}
                 onChange={(e) => setCompanySearch(e.target.value)}
-                className="pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg w-48 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                className="pl-9 pr-3 py-2 text-sm border border-border bg-card text-foreground rounded-lg w-48 focus:outline-none focus:ring-2 focus:ring-primary"
               />
             </div>
 
@@ -328,13 +328,13 @@ export function RevenueTrackingReport() {
             {(!selectedIndustries.includes("All Industries") ||
               !selectedOwners.includes("All Owners") ||
               companySearch) && (
-                <button
+                 <button
                   onClick={() => {
                     setSelectedIndustries(["All Industries"])
                     setSelectedOwners(["All Owners"])
                     setCompanySearch("")
                   }}
-                  className="flex items-center gap-1 text-sm text-slate-500 hover:text-slate-700"
+                  className="flex items-center gap-1 text-muted-foreground text-sm hover:text-foreground"
                 >
                   <X size={14} />
                   Clear
@@ -347,12 +347,12 @@ export function RevenueTrackingReport() {
         <div className="md:hidden">
           <button
             onClick={() => setMobileFiltersOpen(true)}
-            className="flex items-center gap-2 w-full justify-center rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700"
+            className="flex items-center gap-2 w-full justify-center rounded-lg border border-border bg-card px-4 py-2.5 text-sm font-medium text-foreground"
           >
             <Filter size={16} />
             Filters
             {activeFilterCount > 0 && (
-              <span className="ml-1 px-1.5 py-0.5 text-xs bg-blue-100 text-blue-700 rounded">
+              <span className="ml-1 px-1.5 py-0.5 text-xs bg-primary/10 text-primary rounded font-bold">
                 {activeFilterCount}
               </span>
             )}
@@ -363,28 +363,28 @@ export function RevenueTrackingReport() {
         {mobileFiltersOpen && (
           <div className="fixed inset-0 z-50 md:hidden">
             <div className="absolute inset-0 bg-black/50" onClick={() => setMobileFiltersOpen(false)} />
-            <div className="absolute bottom-0 left-0 right-0 bg-white rounded-t-2xl p-4 max-h-[80vh] overflow-y-auto">
+            <div className="absolute bottom-0 left-0 right-0 bg-card rounded-t-2xl p-4 max-h-[80vh] overflow-y-auto">
               <div className="flex items-center justify-between mb-4">
-                <h3 className="font-semibold text-slate-900">Filters</h3>
+                <h3 className="font-semibold text-foreground">Filters</h3>
                 <button onClick={() => setMobileFiltersOpen(false)}>
-                  <X size={20} className="text-slate-500" />
+                  <X size={20} className="text-muted-foreground" />
                 </button>
               </div>
 
               <div className="space-y-4">
                 {/* Date Range */}
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-2">Date Range</label>
+                 <div>
+                  <label className="block text-sm font-medium text-muted-foreground mb-2">Date Range</label>
                   <div className="flex flex-wrap gap-2">
                     {dateRanges.map((range) => (
                       <button
                         key={range}
                         onClick={() => setDateRange(range)}
-                        className={cn(
-                          "px-3 py-1.5 text-sm rounded-full border",
+                         className={cn(
+                          "px-3 py-1.5 text-sm rounded-full border transition-colors",
                           range === dateRange
-                            ? "bg-blue-600 text-white border-blue-600"
-                            : "bg-white text-slate-600 border-slate-200"
+                            ? "bg-primary text-primary-foreground border-primary"
+                            : "bg-background text-muted-foreground border-border"
                         )}
                       >
                         {range}
@@ -393,22 +393,22 @@ export function RevenueTrackingReport() {
                   </div>
                   {dateRange === "Custom" && (
                     <div className="mt-3 grid grid-cols-2 gap-3 animate-in fade-in slide-in-from-top-2 duration-200">
-                      <div>
-                        <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">Start Date</label>
+                       <div>
+                        <label className="block text-[10px] uppercase font-bold text-muted-foreground/60 mb-1">Start Date</label>
                         <input
                           type="date"
                           value={customStartDate}
                           onChange={(e) => setCustomStartDate(e.target.value)}
-                          className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          className="w-full px-3 py-2 text-sm border border-border bg-background text-foreground rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                         />
                       </div>
                       <div>
-                        <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">End Date</label>
+                        <label className="block text-[10px] uppercase font-bold text-muted-foreground/60 mb-1">End Date</label>
                         <input
                           type="date"
                           value={customEndDate}
                           onChange={(e) => setCustomEndDate(e.target.value)}
-                          className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          className="w-full px-3 py-2 text-sm border border-border bg-background text-foreground rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                         />
                       </div>
                     </div>
@@ -417,19 +417,19 @@ export function RevenueTrackingReport() {
 
                 {/* Industry */}
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-2">Industry</label>
+                  <label className="block text-sm font-medium text-muted-foreground mb-2">Industry</label>
                   <div className="flex flex-wrap gap-2">
-                    {availableIndustries.map((industry) => (
+                     {availableIndustries.map((industry) => (
                       <button
                         key={industry}
                         onClick={() =>
                           toggleMultiSelect(industry, selectedIndustries, setSelectedIndustries, "All Industries")
                         }
                         className={cn(
-                          "px-3 py-1.5 text-sm rounded-full border",
+                          "px-3 py-1.5 text-sm rounded-full border transition-colors",
                           selectedIndustries.includes(industry)
-                            ? "bg-blue-600 text-white border-blue-600"
-                            : "bg-white text-slate-600 border-slate-200"
+                            ? "bg-primary text-primary-foreground border-primary"
+                            : "bg-background text-muted-foreground border-border"
                         )}
                       >
                         {industry}
@@ -440,15 +440,15 @@ export function RevenueTrackingReport() {
 
                 {/* Owner */}
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-2">Account Owner</label>
+                  <label className="block text-sm font-medium text-muted-foreground mb-2">Account Owner</label>
                   <div className="flex flex-wrap gap-2">
-                    <button
+                     <button
                       onClick={() => toggleMultiSelect("All Owners", selectedOwners, setSelectedOwners, "All Owners")}
                       className={cn(
-                        "px-3 py-1.5 text-sm rounded-full border",
+                        "px-3 py-1.5 text-sm rounded-full border transition-colors",
                         selectedOwners.includes("All Owners")
-                          ? "bg-blue-600 text-white border-blue-600"
-                          : "bg-white text-slate-600 border-slate-200"
+                          ? "bg-primary text-primary-foreground border-primary"
+                          : "bg-background text-muted-foreground border-border"
                       )}
                     >
                       All Owners
@@ -460,10 +460,10 @@ export function RevenueTrackingReport() {
                           key={owner.id}
                           onClick={() => toggleMultiSelect(name, selectedOwners, setSelectedOwners, "All Owners")}
                           className={cn(
-                            "px-3 py-1.5 text-sm rounded-full border",
+                            "px-3 py-1.5 text-sm rounded-full border transition-colors",
                             selectedOwners.includes(name)
-                              ? "bg-blue-600 text-white border-blue-600"
-                              : "bg-white text-slate-600 border-slate-200"
+                              ? "bg-primary text-primary-foreground border-primary"
+                              : "bg-background text-muted-foreground border-border"
                           )}
                         >
                           {name}
@@ -475,34 +475,34 @@ export function RevenueTrackingReport() {
 
                 {/* Company Search */}
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-2">Company</label>
-                  <div className="relative">
-                    <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <label className="block text-sm font-medium text-muted-foreground mb-2">Company</label>
+                   <div className="relative">
+                    <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                     <input
                       type="text"
                       placeholder="Search company..."
                       value={companySearch}
                       onChange={(e) => setCompanySearch(e.target.value)}
-                      className="w-full pl-9 pr-3 py-2.5 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="w-full pl-9 pr-3 py-2.5 text-sm border border-border bg-background text-foreground rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                     />
                   </div>
                 </div>
               </div>
 
               <div className="flex gap-3 mt-6">
-                <button
+                 <button
                   onClick={() => {
                     setSelectedIndustries(["All Industries"])
                     setSelectedOwners(["All Owners"])
                     setCompanySearch("")
                   }}
-                  className="flex-1 py-2.5 text-sm font-medium text-slate-700 border border-slate-200 rounded-lg"
+                  className="flex-1 py-2.5 text-sm font-medium text-foreground border border-border bg-background rounded-lg"
                 >
                   Clear All
                 </button>
-                <button
+                 <button
                   onClick={() => setMobileFiltersOpen(false)}
-                  className="flex-1 py-2.5 text-sm font-medium text-white bg-blue-600 rounded-lg"
+                  className="flex-1 py-2.5 text-sm font-medium text-primary-foreground bg-primary rounded-lg shadow-lg shadow-primary/20"
                 >
                   Apply Filters
                 </button>
@@ -513,72 +513,72 @@ export function RevenueTrackingReport() {
 
         {/* KPI Summary Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {/* Total Revenue */}
-          <div className="bg-white rounded-xl border border-slate-200 p-4">
+           {/* Total Revenue */}
+          <div className="bg-card rounded-xl border border-border p-4 shadow-sm hover:shadow-md transition-shadow">
             <div className="flex items-center justify-between">
-              <span className="text-sm text-slate-500">Total Revenue</span>
+              <span className="text-sm text-muted-foreground">Total Revenue</span>
               <div className="p-2 bg-emerald-50 rounded-lg">
                 <DollarSign size={18} className="text-emerald-600" />
               </div>
-            </div>
+             </div>
             <div className="mt-2">
-              <span className="text-2xl font-bold text-slate-900">{formatCurrency(totalRevenue)}</span>
+              <span className="text-2xl font-bold text-foreground">{formatCurrency(totalRevenue)}</span>
               <div className="flex items-center gap-1 mt-1">
                 <TrendingUp size={14} className="text-emerald-500" />
-                <span className="text-sm text-emerald-600 font-medium">+18.5%</span>
-                <span className="text-xs text-slate-400">vs last period</span>
+                 <span className="text-sm text-emerald-600 dark:text-emerald-400 font-medium">+18.5%</span>
+                <span className="text-xs text-muted-foreground/60">vs last period</span>
               </div>
             </div>
           </div>
 
-          {/* Companies with Closed Deals */}
-          <div className="bg-white rounded-xl border border-slate-200 p-4">
+           {/* Companies with Closed Deals */}
+          <div className="bg-card rounded-xl border border-border p-4 shadow-sm hover:shadow-md transition-shadow">
             <div className="flex items-center justify-between">
-              <span className="text-sm text-slate-500">Companies with Deals</span>
+              <span className="text-sm text-muted-foreground">Companies with Deals</span>
               <div className="p-2 bg-blue-50 rounded-lg">
                 <Building2 size={18} className="text-blue-600" />
               </div>
-            </div>
+             </div>
             <div className="mt-2">
-              <span className="text-2xl font-bold text-slate-900">{totalCompanies}</span>
+              <span className="text-2xl font-bold text-foreground">{totalCompanies}</span>
               <div className="flex items-center gap-1 mt-1">
                 <TrendingUp size={14} className="text-emerald-500" />
-                <span className="text-sm text-emerald-600 font-medium">+3</span>
-                <span className="text-xs text-slate-400">new this period</span>
+                 <span className="text-sm text-emerald-600 dark:text-emerald-400 font-medium">+3</span>
+                <span className="text-xs text-muted-foreground/60">new this period</span>
               </div>
             </div>
           </div>
 
-          {/* Avg Revenue per Company */}
-          <div className="bg-white rounded-xl border border-slate-200 p-4">
+           {/* Avg Revenue per Company */}
+          <div className="bg-card rounded-xl border border-border p-4 shadow-sm hover:shadow-md transition-shadow">
             <div className="flex items-center justify-between">
-              <span className="text-sm text-slate-500">Avg Revenue / Company</span>
+              <span className="text-sm text-muted-foreground">Avg Revenue / Company</span>
               <div className="p-2 bg-purple-50 rounded-lg">
                 <PieChart size={18} className="text-purple-600" />
               </div>
-            </div>
+             </div>
             <div className="mt-2">
-              <span className="text-2xl font-bold text-slate-900">{formatCurrency(avgRevenuePerCompany)}</span>
+              <span className="text-2xl font-bold text-foreground">{formatCurrency(avgRevenuePerCompany)}</span>
               <div className="flex items-center gap-1 mt-1">
                 <TrendingUp size={14} className="text-emerald-500" />
-                <span className="text-sm text-emerald-600 font-medium">+12.3%</span>
-                <span className="text-xs text-slate-400">vs last period</span>
+                 <span className="text-sm text-emerald-600 dark:text-emerald-400 font-medium">+12.3%</span>
+                <span className="text-xs text-muted-foreground/60">vs last period</span>
               </div>
             </div>
           </div>
 
-          {/* Top Account Contribution */}
-          <div className="bg-white rounded-xl border border-slate-200 p-4">
+           {/* Top Account Contribution */}
+          <div className="bg-card rounded-xl border border-border p-4 shadow-sm hover:shadow-md transition-shadow">
             <div className="flex items-center justify-between">
-              <span className="text-sm text-slate-500">Top Account Share</span>
+              <span className="text-sm text-muted-foreground">Top Account Share</span>
               <div className="p-2 bg-amber-50 rounded-lg">
                 <TrendingUp size={18} className="text-amber-600" />
               </div>
             </div>
-            <div className="mt-2">
-              <span className="text-2xl font-bold text-slate-900">{topAccountContribution.toFixed(1)}%</span>
+             <div className="mt-2">
+              <span className="text-2xl font-bold text-foreground">{topAccountContribution.toFixed(1)}%</span>
               <div className="mt-1">
-                <span className="text-xs text-slate-500">
+                <span className="text-xs text-muted-foreground/60">
                   {companyRevenueData[0]?.company || "No deals yet"}
                 </span>
               </div>
@@ -587,11 +587,11 @@ export function RevenueTrackingReport() {
         </div>
 
         {/* Primary Chart - Revenue by Company */}
-        <div className="bg-white rounded-xl border border-slate-200 p-5">
+         <div className="bg-card rounded-xl border border-border p-5 shadow-sm">
           <div className="flex items-center justify-between mb-6">
             <div>
-              <h3 className="text-base font-semibold text-slate-900">Revenue by Company</h3>
-              <p className="text-sm text-slate-500 mt-0.5">Total closed-won revenue sorted by value</p>
+              <h3 className="text-base font-semibold text-foreground">Revenue by Company</h3>
+              <p className="text-sm text-muted-foreground mt-0.5">Total closed-won revenue sorted by value</p>
             </div>
           </div>
 
@@ -602,25 +602,25 @@ export function RevenueTrackingReport() {
                 {filteredCompanyData.map((company: any, index: number) => {
                   const heightPercent = (company.revenue / maxCompanyRevenue) * 100
                   return (
-                    <div key={company.company} className="flex-1 flex flex-col items-center group">
+                     <div key={company.company} className="flex-1 flex flex-col items-center group">
                       {/* Tooltip */}
-                      <div className="opacity-0 group-hover:opacity-100 transition-opacity mb-2 bg-slate-800 text-white text-xs px-2 py-1 rounded whitespace-nowrap">
+                      <div className="opacity-0 group-hover:opacity-100 transition-opacity mb-2 bg-foreground text-background text-xs px-2 py-1 rounded whitespace-nowrap">
                         {formatCurrency(company.revenue)}
                       </div>
                       {/* Bar */}
                       <div
-                        className={cn(
+                         className={cn(
                           "w-full rounded-t-lg transition-all duration-300 group-hover:opacity-80",
-                          index === 0 ? "bg-emerald-500" : index < 3 ? "bg-emerald-400" : "bg-slate-300"
+                          index === 0 ? "bg-emerald-500" : index < 3 ? "bg-emerald-400" : "bg-muted"
                         )}
                         style={{ height: `${heightPercent}%`, minHeight: "20px" }}
                       />
                       {/* Label */}
-                      <div className="mt-3 text-center">
-                        <p className="text-xs font-medium text-slate-700 truncate max-w-[80px]">
+                       <div className="mt-3 text-center">
+                        <p className="text-xs font-medium text-foreground truncate max-w-[80px]">
                           {company.company?.split(" ")[0] || "Company"}
                         </p>
-                        <p className="text-xs text-slate-400">{formatCurrency(company.revenue)}</p>
+                        <p className="text-xs text-muted-foreground/60">{formatCurrency(company.revenue)}</p>
                       </div>
                     </div>
                   )
@@ -633,16 +633,16 @@ export function RevenueTrackingReport() {
         {/* Secondary Section */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Revenue Trend Over Time */}
-          <div className="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-5">
+           <div className="lg:col-span-2 bg-card rounded-xl border border-border p-5 shadow-sm">
             <div className="mb-6">
-              <h3 className="text-base font-semibold text-slate-900">Revenue Trend Over Time</h3>
-              <p className="text-sm text-slate-500 mt-0.5">Monthly closed-won revenue progression</p>
+              <h3 className="text-base font-semibold text-foreground">Revenue Trend Over Time</h3>
+              <p className="text-sm text-muted-foreground mt-0.5">Monthly closed-won revenue progression</p>
             </div>
 
             {/* Line Chart */}
             <div className="h-48 relative">
               {/* Y-axis labels */}
-              <div className="absolute left-0 top-0 bottom-6 w-12 flex flex-col justify-between text-xs text-slate-400">
+               <div className="absolute left-0 top-0 bottom-6 w-12 flex flex-col justify-between text-[10px] text-muted-foreground/60">
                 <span>{formatCurrency(maxTrendRevenue)}</span>
                 <span>{formatCurrency((maxTrendRevenue + minTrendRevenue) / 2)}</span>
                 <span>{formatCurrency(minTrendRevenue)}</span>
@@ -650,17 +650,17 @@ export function RevenueTrackingReport() {
 
               {/* Chart area */}
               <div className="ml-14 h-full relative">
-                {/* Grid lines */}
-                <div className="absolute inset-x-0 top-0 h-px bg-slate-100" />
-                <div className="absolute inset-x-0 top-1/2 h-px bg-slate-100" />
-                <div className="absolute inset-x-0 bottom-6 h-px bg-slate-200" />
+                 {/* Grid lines */}
+                <div className="absolute inset-x-0 top-0 h-px bg-border/50" />
+                <div className="absolute inset-x-0 top-1/2 h-px bg-border/50" />
+                <div className="absolute inset-x-0 bottom-6 h-px bg-border" />
 
                 {/* Line and area */}
                 <svg className="w-full h-[calc(100%-24px)]" preserveAspectRatio="none">
                   <defs>
-                    <linearGradient id="revenueGradient" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="rgb(16, 185, 129)" stopOpacity="0.3" />
-                      <stop offset="100%" stopColor="rgb(16, 185, 129)" stopOpacity="0" />
+                     <linearGradient id="revenueGradient" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="hsl(var(--primary))" stopOpacity="0.3" />
+                      <stop offset="100%" stopColor="hsl(var(--primary))" stopOpacity="0" />
                     </linearGradient>
                   </defs>
                   {/* Area */}
@@ -695,8 +695,8 @@ export function RevenueTrackingReport() {
                           })
                           .join(" ")}
                       `}
-                      fill="none"
-                      stroke="rgb(16, 185, 129)"
+                       fill="none"
+                      stroke="hsl(var(--primary))"
                       strokeWidth="2"
                     />
                   )}
@@ -708,19 +708,19 @@ export function RevenueTrackingReport() {
                       <circle
                         key={d.month}
                         cx={`${x}%`}
-                        cy={`${y}%`}
+                         cy={`${y}%`}
                         r="4"
-                        fill="white"
-                        stroke="rgb(16, 185, 129)"
+                        fill="hsl(var(--background))"
+                        stroke="hsl(var(--primary))"
                         strokeWidth="2"
                       />
                     )
                   })}
                 </svg>
 
-                {/* X-axis labels */}
-                <div className="flex justify-between mt-2 text-xs text-slate-400">
-                  {revenueTrendData.map((d) => (
+                 {/* X-axis labels */}
+                <div className="flex justify-between mt-2 text-[10px] text-muted-foreground/60">
+                  {revenueTrendData.map((d: any) => (
                     <span key={d.month}>{d.month}</span>
                   ))}
                 </div>
@@ -729,43 +729,43 @@ export function RevenueTrackingReport() {
           </div>
 
           {/* Top Accounts Summary Tiles */}
-          <div className="bg-white rounded-xl border border-slate-200 p-5">
+           <div className="bg-card rounded-xl border border-border p-5 shadow-sm">
             <div className="mb-4">
-              <h3 className="text-base font-semibold text-slate-900">Top Accounts</h3>
-              <p className="text-sm text-slate-500 mt-0.5">
+              <h3 className="text-base font-semibold text-foreground">Top Accounts</h3>
+              <p className="text-sm text-muted-foreground mt-0.5">
                 Top 5 contribute {top5Contribution.toFixed(0)}% of revenue
               </p>
             </div>
 
             <div className="space-y-3">
               {topAccounts.map((account, index) => (
-                <div
+                 <div
                   key={account.company}
                   className={cn(
                     "p-3 rounded-lg border",
-                    index === 0 ? "bg-emerald-50 border-emerald-200" : "bg-slate-50 border-slate-200"
+                    index === 0 ? "bg-emerald-500/10 border-emerald-500/20" : "bg-muted border-border"
                   )}
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <span
+                       <span
                         className={cn(
-                          "w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold",
+                          "w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold",
                           index === 0
                             ? "bg-emerald-500 text-white"
                             : index < 3
-                              ? "bg-slate-300 text-slate-700"
-                              : "bg-slate-200 text-slate-600"
+                              ? "bg-primary/20 text-primary"
+                              : "bg-muted-foreground/20 text-muted-foreground"
                         )}
                       >
                         {index + 1}
                       </span>
-                      <div>
-                        <p className="text-sm font-medium text-slate-900">{account.company}</p>
-                        <p className="text-xs text-slate-500">{account.deals} deals</p>
+                       <div>
+                        <p className="text-sm font-medium text-foreground">{account.company}</p>
+                        <p className="text-xs text-muted-foreground/60">{account.deals} deals</p>
                       </div>
                     </div>
-                    <span className="text-sm font-semibold text-slate-900">{formatCurrency(account.revenue)}</span>
+                    <span className="text-sm font-semibold text-foreground">{formatCurrency(account.revenue)}</span>
                   </div>
                 </div>
               ))}
@@ -773,18 +773,18 @@ export function RevenueTrackingReport() {
           </div>
         </div>
 
-        {/* Insights Panel */}
-        <div className="bg-white rounded-xl border border-slate-200 p-5">
-          <h3 className="text-base font-semibold text-slate-900 mb-4">Revenue Insights</h3>
+         {/* Insights Panel */}
+        <div className="bg-card rounded-xl border border-border p-5 shadow-sm">
+          <h3 className="text-base font-semibold text-foreground mb-4">Revenue Insights</h3>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-lg">
+            <div className="p-4 bg-emerald-500/10 border border-emerald-500/20 rounded-lg">
               <div className="flex items-start gap-3">
-                <div className="p-1.5 bg-emerald-100 rounded">
-                  <TrendingUp size={16} className="text-emerald-600" />
+                 <div className="p-1.5 bg-emerald-500/20 rounded">
+                  <TrendingUp size={16} className="text-emerald-600 dark:text-emerald-400" />
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-emerald-900">Strong concentration</p>
-                  <p className="text-xs text-emerald-700 mt-1">
+                  <p className="text-sm font-medium text-emerald-900 dark:text-emerald-100">Strong concentration</p>
+                  <p className="text-xs text-emerald-700 dark:text-emerald-400 mt-1">
                     Top 5 accounts contribute {top5Contribution.toFixed(0)}% of total revenue. Consider diversification
                     strategies.
                   </p>
@@ -792,14 +792,14 @@ export function RevenueTrackingReport() {
               </div>
             </div>
 
-            <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg">
+             <div className="p-4 bg-primary/10 border border-primary/20 rounded-lg">
               <div className="flex items-start gap-3">
-                <div className="p-1.5 bg-blue-100 rounded">
-                  <Building2 size={16} className="text-blue-600" />
+                <div className="p-1.5 bg-primary/20 rounded">
+                  <Building2 size={16} className="text-primary" />
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-blue-900">Technology leads</p>
-                  <p className="text-xs text-blue-700 mt-1">
+                  <p className="text-sm font-medium text-foreground">Technology leads</p>
+                  <p className="text-xs text-muted-foreground mt-1">
                     Technology sector accounts for highest revenue. SaaS companies showing strong deal velocity.
                   </p>
                 </div>

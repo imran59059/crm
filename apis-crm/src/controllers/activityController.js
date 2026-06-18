@@ -118,6 +118,7 @@ const createActivity = async ({
   contact_id,
   company_id,
   deal_id,
+  ticket_id,
   call_direction,
   call_outcome,
   next_follow_up,
@@ -127,10 +128,10 @@ const createActivity = async ({
   const result = await db.query(
     `INSERT INTO activities (
        tenant_id, type, subject, description, occurred_at, 
-       duration_minutes, lead_id, contact_id, company_id, deal_id, created_by,
+       duration_minutes, lead_id, contact_id, company_id, deal_id, ticket_id, created_by,
        call_direction, call_outcome, next_follow_up
      )
-     VALUES ($1,$2,$3,$4,COALESCE($5, CURRENT_TIMESTAMP),$6,$7,$8,$9,$10,$11,$12,$13,$14)
+     VALUES ($1,$2,$3,$4,COALESCE($5, CURRENT_TIMESTAMP),$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
      RETURNING *`,
     [
       tenant_id,
@@ -143,6 +144,7 @@ const createActivity = async ({
       contact_id || null,
       company_id || null,
       deal_id || null,
+      ticket_id || null,
       user_id,
       call_direction || null,
       call_outcome || null,

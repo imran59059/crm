@@ -11,7 +11,16 @@ const getSmtpConfigs = async (req, res, next) => {
         const { tenant_id } = req.user;
 
         const result = await pool.query(
-            'SELECT id, provider_name, smtp_host, smtp_port, smtp_user, from_email, from_name, encryption, is_active, is_default, created_at FROM smtp_configs WHERE tenant_id = $1 ORDER BY created_at DESC',
+            `SELECT 
+                sc.id, sc.provider_name, sc.smtp_host, sc.smtp_port, sc.smtp_user, 
+                sc.from_email, sc.from_name, sc.encryption, sc.is_active, sc.is_default, 
+                sc.provider_limit, sc.sender_emails, sc.created_at,
+                COALESCE(SUM(es.daily_send_limit), 0) as allocated_limit
+            FROM smtp_configs sc
+            LEFT JOIN email_sequences es ON sc.id = es.smtp_config_id
+            WHERE sc.tenant_id = $1
+            GROUP BY sc.id
+            ORDER BY sc.created_at DESC`,
             [tenant_id]
         );
 
@@ -40,7 +49,9 @@ const createSmtpConfig = async (req, res, next) => {
             from_name,
             encryption,
             is_active,
-            is_default
+            is_default,
+            provider_limit,
+            sender_emails
         } = req.body;
 
         // Verify connection before saving
@@ -79,12 +90,13 @@ const createSmtpConfig = async (req, res, next) => {
         const result = await pool.query(
             `INSERT INTO smtp_configs (
         tenant_id, provider_name, smtp_host, smtp_port, smtp_user, smtp_pass, 
-        from_email, from_name, encryption, is_active, is_default
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-      RETURNING id, provider_name, smtp_host, smtp_port`,
+        from_email, from_name, encryption, is_active, is_default, provider_limit, sender_emails
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+      RETURNING id, provider_name, smtp_host, smtp_port, provider_limit, sender_emails`,
             [
                 tenant_id, provider_name, smtp_host, smtp_port, smtp_user, encryptedPass,
-                from_email, from_name, encryption || 'tls', is_active !== false, is_default || false
+                from_email, from_name, encryption || 'tls', is_active !== false, is_default || false,
+                provider_limit || 200, sender_emails || []
             ]
         );
 
@@ -126,7 +138,9 @@ const updateSmtpConfig = async (req, res, next) => {
             from_name,
             encryption,
             is_active,
-            is_default
+            is_default,
+            provider_limit,
+            sender_emails
         } = req.body;
 
         // Check if it exists
@@ -160,6 +174,8 @@ const updateSmtpConfig = async (req, res, next) => {
         encryption = $7,
         is_active = $8,
         is_default = $9,
+        provider_limit = $10,
+        sender_emails = $11,
         updated_at = CURRENT_TIMESTAMP
     `;
         const params = [
@@ -171,7 +187,9 @@ const updateSmtpConfig = async (req, res, next) => {
             from_name || oldValues.from_name,
             encryption || oldValues.encryption,
             is_active !== undefined ? is_active : oldValues.is_active,
-            is_default !== undefined ? is_default : oldValues.is_default
+            is_default !== undefined ? is_default : oldValues.is_default,
+            provider_limit || oldValues.provider_limit,
+            sender_emails || oldValues.sender_emails || []
         ];
 
         if (smtp_pass) {

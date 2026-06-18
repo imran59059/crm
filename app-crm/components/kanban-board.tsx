@@ -3,13 +3,21 @@
 import { useState, useEffect, useRef } from "react"
 import { DealColumn } from "./deal-column"
 import { DealDetails } from "./deal-details"
-import { Plus, Shield, X } from "lucide-react"
-import { dealsApi, pipelinesApi, type Deal, type Pipeline, type PipelineStage } from "@/lib/api/deals"
-import { companiesApi } from "@/lib/api/companies"
-import { usersApi } from "@/lib/api/users"
-import type { Company } from "@/lib/types/companies"
-import type { User } from "@/lib/types/users"
-import { toast } from "sonner"
+import { Plus, Shield, X, Loader2 } from "lucide-react"
+import { useDeals, useCreateDeal, useUpdateDealStage, useDeleteDeal, useUpdateDeal, useDealOwners } from "@/hooks/queries/use-deals"
+import { usePipelines, useCreateStage } from "@/hooks/queries/use-pipelines"
+import { useCompanies } from "@/hooks/queries/use-companies"
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import type { Deal, Pipeline } from "@/lib/api/deals"
 import { useAuthStore } from "@/lib/store/auth-store"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import {
@@ -21,7 +29,14 @@ import {
   DropdownMenuLabel,
   DropdownMenuCheckboxItem,
 } from "@/components/ui/dropdown-menu"
+import { SkeletonLoader } from "@/components/shared/skeleton-loader"
+import { useDelayedLoading } from "@/lib/hooks/use-delayed-loading"
 import { cn } from "@/lib/utils"
+import { useQueryClient } from "@tanstack/react-query"
+import { toast } from "sonner"
+import { useDrawerStore } from "@/hooks/use-drawer-store"
+import { CreateDealForm } from "./deals/create-deal-form"
+import { Button } from "@/components/ui/button"
 export interface Stage {
   id: string
   title: string
@@ -40,126 +55,59 @@ const stageColors = [
 ]
 
 export function KanbanBoard() {
-  const [deals, setDeals] = useState<Record<string, Deal[]>>({})
-  const [stages, setStages] = useState<Stage[]>([])
-  const [pipelines, setPipelines] = useState<Pipeline[]>([])
-  const [selectedPipeline, setSelectedPipeline] = useState<string | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  const [availableCompanies, setAvailableCompanies] = useState<Company[]>([])
-  const [availableUsers, setAvailableUsers] = useState<User[]>([])
+  const { user } = useAuthStore()
+  const queryClient = useQueryClient()
+  
   const [selectedOwners, setSelectedOwners] = useState<string[]>([])
+  const [selectedPipeline, setSelectedPipeline] = useState<string | null>(null)
+  
+  const { data: pipelines = [], isLoading: isLoadingPipelines } = usePipelines()
+  const { data: availableCompanies = [] } = useCompanies()
+  const { data: availableUsers = [] } = useDealOwners()
+  
+  // Set default pipeline if none selected
+  useEffect(() => {
+    if (!selectedPipeline && pipelines.length > 0) {
+      const defaultPipeline = pipelines.find(p => p.is_default) || pipelines[0]
+      setSelectedPipeline(defaultPipeline.id)
+    }
+  }, [pipelines, selectedPipeline])
 
+  // Set default user filter
+  useEffect(() => {
+    if (user && selectedOwners.length === 0) {
+      setSelectedOwners([String(user.id)])
+    }
+  }, [user])
+
+  const { data: deals = {}, isLoading: isLoadingDeals } = useDeals(
+    selectedPipeline || undefined,
+    selectedOwners.length > 0 ? selectedOwners.join(',') : 'all'
+  )
+
+  const createDealMutation = useCreateDeal()
+  const updateDealStageMutation = useUpdateDealStage()
+  const deleteDealMutation = useDeleteDeal()
+  const updateDealMutation = useUpdateDeal()
+  const createStageMutation = useCreateStage()
+
+  const { openDrawer, closeDrawer } = useDrawerStore()
   const [draggedDeal, setDraggedDeal] = useState<{ deal: Deal; fromStage: string } | null>(null)
-  const [selectedDeal, setSelectedDeal] = useState<Deal | null>(null)
-  const [selectedDealIndex, setSelectedDealIndex] = useState(0)
-  const [showAddDealModal, setShowAddDealModal] = useState(false)
   const [selectedStageForDeal, setSelectedStageForDeal] = useState("")
-
-  const lastPipelineRef = useRef<string | null>(null)
 
   const [showAddStageModal, setShowAddStageModal] = useState(false)
   const [newStageName, setNewStageName] = useState("")
   const [newStageCategory, setNewStageCategory] = useState("Open")
 
-  const [newDealForm, setNewDealForm] = useState<{
-    title: string
-    company_id: string
-    amount: string
-    owner: string
-    dueDate: string
-    priority: "high" | "medium" | "low"
-  }>({
-    title: "",
-    company_id: "",
-    amount: "",
-    owner: "",
-    dueDate: "",
-    priority: "medium",
-  })
+  const currentPipeline = pipelines.find(p => p.id === selectedPipeline)
+  const stages: Stage[] = currentPipeline?.stages.map((stage, index) => ({
+    id: stage.id,
+    title: stage.name,
+    color: stageColors[index % stageColors.length],
+  })) || []
 
-  const { user } = useAuthStore()
-
-  // Load pipelines and deals on mount
-  useEffect(() => {
-    loadPipelines()
-    loadCompanies()
-    loadUsers()
-  }, [])
-
-  const loadUsers = async () => {
-    try {
-      const response = await dealsApi.getOwners()
-      if (response.success) {
-        setAvailableUsers(response.data)
-      }
-    } catch (error) {
-      console.error('Failed to load owners:', error)
-    }
-  }
-
-  // Set default owner name when user is loaded
-  useEffect(() => {
-    if (user && !newDealForm.owner) {
-      setNewDealForm(prev => ({
-        ...prev,
-        owner: `${user.first_name} ${user.last_name}`
-      }))
-
-      // Default filter to current user
-      if (selectedOwners.length === 0) {
-        setSelectedOwners([String(user.id)])
-      }
-    }
-  }, [user])
-
-  useEffect(() => {
-    if (selectedPipeline) {
-      const isPipelineChange = selectedPipeline !== lastPipelineRef.current
-      loadDeals(isPipelineChange)
-      lastPipelineRef.current = selectedPipeline
-    }
-  }, [selectedPipeline, selectedOwners])
-
-  const loadPipelines = async (selectedId?: string) => {
-    setIsLoading(!selectedId)
-    let willLoadDeals = false
-    try {
-      const response = await pipelinesApi.getAll()
-      if (response.success && response.data.length > 0) {
-        setPipelines(response.data)
-
-        const currentId = selectedId || selectedPipeline || (response.data.find(p => p.is_default) || response.data[0]).id
-        setSelectedPipeline(currentId)
-        willLoadDeals = true
-
-        const pipeline = response.data.find(p => p.id === currentId)
-        if (pipeline) {
-          const uiStages: Stage[] = pipeline.stages.map((stage, index) => ({
-            id: stage.id,
-            title: stage.name,
-            color: stageColors[index % stageColors.length],
-          }))
-          setStages(uiStages)
-        }
-      } else {
-        setPipelines([])
-        setStages([])
-      }
-    } catch (error) {
-      console.error('Failed to load pipelines:', error)
-      toast.error('Failed to load pipelines')
-      setPipelines([])
-      setStages([])
-      setSelectedPipeline(null)
-    } finally {
-      // Only turn off loading if we don't have a pipeline to load deals for
-      // If we have one, loadDeals will handle turning off the loader
-      if (!willLoadDeals) {
-        setIsLoading(false)
-      }
-    }
-  }
+  const isLoading = isLoadingPipelines || isLoadingDeals
+  const showSkeleton = useDelayedLoading(isLoading)
 
   const handleAddStage = async () => {
     if (!newStageName.trim() || !selectedPipeline) {
@@ -167,75 +115,24 @@ export function KanbanBoard() {
       return
     }
 
-    try {
-      const nextPosition = stages.length
-      const response = await pipelinesApi.createStage(selectedPipeline, {
+    createStageMutation.mutate({
+      pipelineId: selectedPipeline,
+      data: {
         name: newStageName,
-        position: nextPosition,
+        position: stages.length,
         stage_category: newStageCategory
-      })
-
-      if (response.success) {
-        toast.success("Stage added successfully")
+      }
+    }, {
+      onSuccess: () => {
         setShowAddStageModal(false)
         setNewStageName("")
         setNewStageCategory("Open")
-        loadPipelines(selectedPipeline)
       }
-    } catch (error) {
-      console.error("Failed to add stage:", error)
-      toast.error("Failed to add stage")
-    }
-  }
-
-  const loadCompanies = async () => {
-    try {
-      const response = await companiesApi.getAll()
-      if (response.success) {
-        setAvailableCompanies(response.data)
-      }
-    } catch (error) {
-      console.error('Failed to load companies:', error)
-    }
+    })
   }
 
   const handlePipelineChange = (pipelineId: string) => {
     setSelectedPipeline(pipelineId)
-    const pipeline = pipelines.find(p => p.id === pipelineId)
-    if (pipeline) {
-      const uiStages: Stage[] = pipeline.stages.map((stage, index) => ({
-        id: stage.id,
-        title: stage.name,
-        color: stageColors[index % stageColors.length],
-      }))
-      setStages(uiStages)
-    }
-  }
-
-  const loadDeals = async (showLoading = false) => {
-    if (showLoading) setIsLoading(true)
-    try {
-      if (!selectedPipeline) {
-        setDeals({})
-        return
-      }
-
-      // If owners are selected, pass them as comma-separated string
-      // If no owners selected (all unticked), pass 'all' or empty to show according to user role
-      // But based on user request, by default show own deals.
-      const ownerIdsParam = selectedOwners.length > 0 ? selectedOwners.join(',') : 'all'
-
-      const response = await dealsApi.getAll(selectedPipeline, ownerIdsParam)
-      if (response.success) {
-        setDeals(response.data)
-      }
-    } catch (error) {
-      console.error('Failed to load deals:', error)
-      toast.error('Failed to load deals')
-      setDeals({})
-    } finally {
-      setIsLoading(false)
-    }
   }
 
   const handleDragStart = (deal: Deal, stage: string) => {
@@ -250,10 +147,10 @@ export function KanbanBoard() {
     if (!draggedDeal) return
 
     const { deal, fromStage } = draggedDeal
-    const { hasPermission } = useAuthStore.getState()
-
-    // Ownership check for drag and drop
+    
+    // Permission checks
     const isAdmin = user?.role === 'Admin' || user?.is_super_admin
+    const { hasPermission } = useAuthStore.getState()
     const canMoveAll = hasPermission('manage_all_deals') || hasPermission('edit_all_deals')
     const canMoveOwn = hasPermission('move_own_deals') || hasPermission('edit_deal')
     const currentUserId = user ? String(user.id) : null
@@ -270,128 +167,115 @@ export function KanbanBoard() {
       return
     }
 
-    // Optimistic update
-    setDeals((prevDeals) => {
-      const newDeals = { ...prevDeals }
-      newDeals[fromStage] = newDeals[fromStage].filter((d) => d.id !== deal.id)
-      newDeals[toStage] = [deal, ...(newDeals[toStage] || [])]
-      return newDeals
+    updateDealStageMutation.mutate({ id: deal.id, stageId: toStage }, {
+      onSuccess: () => {
+        toast.success('Deal moved successfully')
+      }
     })
-
     setDraggedDeal(null)
-
-    // Show instant feedback
-    toast.success('Deal moved successfully')
-
-    // Update on backend
-    try {
-      await dealsApi.updateStage(deal.id, toStage)
-    } catch (error) {
-      console.error('Failed to update deal stage:', error)
-      toast.error('Failed to move deal')
-      // Revert on error
-      loadDeals()
-    }
   }
 
   const handleAssign = async (dealId: string, userId: string) => {
-    try {
-      const response = await dealsApi.update(dealId, { owner_id: userId })
-      if (response.success) {
+    updateDealMutation.mutate({ id: dealId, data: { owner_id: userId } }, {
+      onSuccess: () => {
         toast.success('Deal reassigned successfully')
-        loadDeals() // Refresh board to show new owner
-      } else {
-        toast.error('Failed to reassign deal')
       }
-    } catch (error) {
-      console.error('Failed to reassign deal:', error)
-      toast.error('Failed to reassign deal')
-    }
+    })
   }
 
   const handleDeleteDeal = async (deal: Deal) => {
     if (!window.confirm(`Are you sure you want to delete "${deal.title}"?`)) return
+    deleteDealMutation.mutate(deal.id)
+  }
 
-    try {
-      const response = await dealsApi.delete(deal.id)
-      if (response.success) {
-        toast.success("Deal deleted successfully")
-        loadDeals() // Refresh the board
-      } else {
-        toast.error(response.message || "Failed to delete deal")
-      }
-    } catch (error) {
-      toast.error("Failed to delete deal")
-      console.error(error)
-    }
+  const handleShowDetails = (deal: Deal, index: number) => {
+    const allDeals = Object.values(deals).flat()
+    openDrawer({
+      title: "Deal Details",
+      description: "View and manage deal information",
+      size: "full",
+      content: (
+        <DealDetails
+          deal={deal}
+          dealIndex={index}
+          totalDeals={allDeals.length}
+          allDeals={allDeals}
+          onClose={closeDrawer}
+          isEmbedded={true}
+          onNavigatePrevious={() => {
+            const newIndex = Math.max(0, index - 1)
+            handleShowDetails(allDeals[newIndex], newIndex)
+          }}
+          onNavigateNext={() => {
+            const newIndex = Math.min(allDeals.length - 1, index + 1)
+            handleShowDetails(allDeals[newIndex], newIndex)
+          }}
+        />
+      )
+    })
+  }
+
+  const handleOpenAddDeal = (stageId: string) => {
+    setSelectedStageForDeal(stageId)
+    openDrawer({
+      title: "Add New Deal",
+      description: "Create a new deal in the current stage",
+      size: "xl",
+      footer: (
+        <div className="flex items-center gap-3 w-full">
+          <Button
+            variant="outline"
+            onClick={closeDrawer}
+            className="flex-1 rounded-xl font-bold py-6"
+          >
+            Discard
+          </Button>
+          <Button
+            form="create-deal-form"
+            type="submit"
+            disabled={createDealMutation.isPending}
+            className="flex-1 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold py-6 shadow-lg shadow-primary/20"
+          >
+            {createDealMutation.isPending ? (
+              <>
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                Creating...
+              </>
+            ) : (
+              <>
+                <Plus className="h-4 w-4 mr-2" />
+                Create Deal
+              </>
+            )}
+          </Button>
+        </div>
+      ),
+      content: (
+        <CreateDealForm
+          availableCompanies={availableCompanies}
+          isPending={createDealMutation.isPending}
+          onSubmit={(data) => {
+            createDealMutation.mutate({
+              title: data.title,
+              company_id: data.company_id || undefined,
+              amount: Number.parseFloat(data.amount) || 0,
+              pipeline_id: selectedPipeline!,
+              stage_id: stageId,
+              expected_close_date: data.dueDate || undefined,
+            }, {
+              onSuccess: () => {
+                closeDrawer()
+                setSelectedStageForDeal("")
+              }
+            })
+          }}
+        />
+      )
+    })
   }
 
   const handleAddDeal = async () => {
-    if (!newDealForm.title || !selectedStageForDeal || !selectedPipeline) {
-      toast.error("Please fill in required fields")
-      return
-    }
-
-    setIsSubmitting(true)
-
-    try {
-      // Create deal via API
-      const response = await dealsApi.create({
-        title: newDealForm.title,
-        company_id: newDealForm.company_id || undefined,
-        contact_id: undefined, // TODO: Add contact selection
-        amount: Number.parseFloat(newDealForm.amount) || 0,
-        pipeline_id: selectedPipeline,
-        stage_id: selectedStageForDeal,
-        expected_close_date: newDealForm.dueDate || undefined,
-      })
-
-      if (response.success && response.data) {
-        // Add to local state
-        const newDeal: Deal = {
-          id: response.data.id,
-          title: response.data.title,
-          company: availableCompanies.find(c => c.id === newDealForm.company_id)?.name || "No company",
-          amount: response.data.amount,
-          owner: newDealForm.owner || "Unassigned",
-          owner_id: user ? String(user.id) : "",
-          avatar: newDealForm.owner
-            ? newDealForm.owner
-              .split(" ")
-              .map((n) => n[0])
-              .join("")
-              .toUpperCase()
-            : "??",
-          dueDate: newDealForm.dueDate || "No date",
-          priority: newDealForm.priority,
-          status: response.data.status || "open",
-        }
-
-        setDeals((prevDeals) => ({
-          ...prevDeals,
-          [selectedStageForDeal]: [newDeal, ...(prevDeals[selectedStageForDeal] || [])],
-        }))
-
-        toast.success("Deal created successfully")
-
-        // Reset form
-        setNewDealForm({
-          title: "",
-          company_id: "",
-          amount: "",
-          owner: user ? `${user.first_name} ${user.last_name}` : "",
-          dueDate: "",
-          priority: "medium",
-        })
-        setShowAddDealModal(false)
-        setSelectedStageForDeal("")
-      }
-    } catch (error: any) {
-      console.error("Failed to create deal:", error)
-      toast.error(error?.message || "Failed to create deal")
-    } finally {
-      setIsSubmitting(false)
-    }
+    // Legacy - keeping for compat if needed elsewhere
   }
 
   const getTotalValue = () => {
@@ -407,36 +291,31 @@ export function KanbanBoard() {
 
   const allDeals = Object.values(deals).flat()
 
+  if (showSkeleton) {
+    return <SkeletonLoader type="kanban" className="mt-20" />
+  }
+
+  if (isLoading) return null
+
   // Empty state when no pipelines exist
-  if (!isLoading && pipelines.length === 0) {
+  if (pipelines.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center h-full bg-gray-50 p-8">
+      <div className="flex flex-col items-center justify-center h-full bg-muted/30 p-8">
         <div className="text-center max-w-md">
-          <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
-            <svg className="w-8 h-8 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <div className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4">
+            <svg className="w-8 h-8 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
             </svg>
           </div>
-          <h2 className="text-2xl font-bold text-gray-900 mb-2">No Pipeline Found</h2>
-          <p className="text-gray-600 mb-6">
+          <h2 className="text-2xl font-bold text-foreground mb-2">No Pipeline Found</h2>
+          <p className="text-muted-foreground mb-6">
             You need to create a pipeline first to start managing your deals. A pipeline helps you organize and track your sales process.
           </p>
           <div className="space-y-3">
-            <p className="text-sm text-gray-500">
-              Go to <span className="font-semibold text-blue-600">Pipelines</span> menu to create your first pipeline and stages.
+            <p className="text-sm text-muted-foreground">
+              Go to <span className="font-semibold text-primary">Pipelines</span> menu to create your first pipeline and stages.
             </p>
           </div>
-        </div>
-      </div>
-    )
-  }
-
-  if (isLoading) {
-    return (
-      <div className="h-full flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-          <p className="text-muted-foreground">Loading deals...</p>
         </div>
       </div>
     )
@@ -490,25 +369,25 @@ export function KanbanBoard() {
                           }}
                           className={cn(
                             "relative inline-block transition-all focus:outline-none z-10 hover:z-20",
-                            isSelected ? "scale-110 z-30 ring-2 ring-blue-500 rounded-full" : "opacity-60 grayscale hover:opacity-100 hover:grayscale-0"
+                            isSelected ? "scale-110 z-30 ring-2 ring-primary rounded-full shadow-lg" : "opacity-60 grayscale hover:opacity-100 hover:grayscale-0 shadow-sm"
                           )}
                           title={`${u.first_name} ${u.last_name}${isMe ? " (You)" : ""}`}
                         >
                           <Avatar className={cn(
-                            "h-10 w-10 border-2 border-primary-foreground shadow-sm transition-transform duration-200",
-                            isMe && "ring-1 ring-blue-400"
+                            "h-10 w-10 border-2 border-background shadow-sm transition-all duration-200",
+                            isMe && "ring-1 ring-primary/40"
                           )}>
                             {u.avatar ? <AvatarImage src={u.avatar} /> : null}
                             <AvatarFallback className={cn(
                               "text-xs font-bold text-white",
-                              isMe ? "bg-blue-600" : "bg-muted-foreground"
+                              isMe ? "bg-primary" : "bg-muted-foreground"
                             )}>
                               {initials}
                             </AvatarFallback>
                           </Avatar>
                           {isMe && (
-                            <div className="absolute -top-1 -right-1 bg-blue-500 rounded-full p-0.5 border border-primary-foreground shadow-sm z-40">
-                              <Shield size={10} className="text-white" />
+                            <div className="absolute -top-1 -right-1 bg-primary rounded-full p-0.5 border border-background shadow-sm z-40">
+                              <Shield size={10} className="text-primary-foreground" />
                             </div>
                           )}
                         </button>
@@ -567,7 +446,7 @@ export function KanbanBoard() {
                     const allIds = availableUsers.map(u => String(u.id))
                     setSelectedOwners(allIds)
                   }}
-                  className="group flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-blue-600 hover:bg-blue-50 rounded-lg transition-all active:scale-95 whitespace-nowrap"
+                  className="group flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-primary hover:bg-primary/10 rounded-lg transition-all active:scale-95 whitespace-nowrap"
                 >
                   <Plus size={14} className="group-hover:rotate-90 transition-transform" />
                   Select all
@@ -591,7 +470,7 @@ export function KanbanBoard() {
             <select
               value={selectedPipeline || ""}
               onChange={(e) => handlePipelineChange(e.target.value)}
-              className="px-3 py-2 border border-border rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500 min-w-[200px] text-sm"
+              className="px-3 py-2 border border-border rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 min-w-[200px] text-sm"
             >
               {pipelines.map((pipeline) => (
                 <option key={pipeline.id} value={pipeline.id}>
@@ -636,21 +515,17 @@ export function KanbanBoard() {
               onDrop={handleDrop}
               onAssign={handleAssign}
               onEditDeal={(deal) => {
-                setSelectedDeal(deal)
                 const allDeals = Object.values(deals).flat()
-                setSelectedDealIndex(allDeals.findIndex(d => d.id === deal.id))
+                const index = allDeals.findIndex(d => d.id === deal.id)
+                handleShowDetails(deal, index)
               }}
               onDeleteDeal={handleDeleteDeal}
-              onUpdateDeal={loadDeals}
               onDealClick={(deal) => {
-                setSelectedDeal(deal)
                 const allDeals = Object.values(deals).flat()
-                setSelectedDealIndex(allDeals.findIndex(d => d.id === deal.id))
+                const index = allDeals.findIndex(d => d.id === deal.id)
+                handleShowDetails(deal, index)
               }}
-              onAddDeal={() => {
-                setSelectedStageForDeal(stage.id)
-                setShowAddDealModal(true)
-              }}
+              onAddDeal={() => handleOpenAddDeal(stage.id)}
               stageValue={getStageValue(stage.id)}
               onEditStage={() => { }}
               isEditingStage={false}
@@ -681,110 +556,9 @@ export function KanbanBoard() {
         </div>
       </div>
 
-      {/* Deal Details Sidebar */}
-      {selectedDeal && (
-        <DealDetails
-          deal={selectedDeal}
-          dealIndex={selectedDealIndex}
-          totalDeals={allDeals.length}
-          allDeals={allDeals}
-          onClose={() => setSelectedDeal(null)}
-          onNavigatePrevious={() => {
-            const newIndex = Math.max(0, selectedDealIndex - 1)
-            setSelectedDealIndex(newIndex)
-            setSelectedDeal(allDeals[newIndex])
-          }}
-          onNavigateNext={() => {
-            const newIndex = Math.min(allDeals.length - 1, selectedDealIndex + 1)
-            setSelectedDealIndex(newIndex)
-            setSelectedDeal(allDeals[newIndex])
-          }}
-        />
-      )}
-
-      {/* Add Deal Modal */}
-      {showAddDealModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-card rounded-lg border border-border p-6 w-full max-w-md">
-            <h2 className="text-xl font-bold mb-4 text-foreground">Add New Deal</h2>
-            <div className="space-y-4">
-              <div>
-                <label className="text-sm font-medium text-foreground">Deal Title *</label>
-                <input
-                  type="text"
-                  value={newDealForm.title}
-                  onChange={(e) => setNewDealForm({ ...newDealForm, title: e.target.value })}
-                  className="w-full px-3 py-2 border border-border rounded-lg mt-1 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  placeholder="Enter deal title"
-                />
-              </div>
-              <div>
-                <label className="text-sm font-medium text-foreground">Company</label>
-                <select
-                  value={newDealForm.company_id}
-                  onChange={(e) => setNewDealForm({ ...newDealForm, company_id: e.target.value })}
-                  className="w-full px-3 py-2 border border-border rounded-lg mt-1 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="">Select a company</option>
-                  {availableCompanies.map((company) => (
-                    <option key={company.id} value={company.id}>
-                      {company.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="text-sm font-medium text-foreground">Amount</label>
-                <input
-                  type="number"
-                  value={newDealForm.amount}
-                  onChange={(e) => setNewDealForm({ ...newDealForm, amount: e.target.value })}
-                  className="w-full px-3 py-2 border border-border rounded-lg mt-1 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  placeholder="Deal value"
-                />
-              </div>
-              <div>
-                <label className="text-sm font-medium text-foreground">Due Date</label>
-                <input
-                  type="date"
-                  value={newDealForm.dueDate}
-                  onChange={(e) => setNewDealForm({ ...newDealForm, dueDate: e.target.value })}
-                  className="w-full px-3 py-2 border border-border rounded-lg mt-1 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-              <div>
-                <label className="text-sm font-medium text-foreground">Priority</label>
-                <select
-                  value={newDealForm.priority}
-                  onChange={(e) => setNewDealForm({ ...newDealForm, priority: e.target.value as "high" | "medium" | "low" })}
-                  className="w-full px-3 py-2 border border-border rounded-lg mt-1 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="low">Low</option>
-                  <option value="medium">Medium</option>
-                  <option value="high">High</option>
-                </select>
-              </div>
-            </div>
-            <div className="flex gap-3 mt-6">
-              <button
-                onClick={() => {
-                  setShowAddDealModal(false)
-                  setSelectedStageForDeal("")
-                }}
-                className="flex-1 px-4 py-2 border border-border rounded-lg text-foreground hover:bg-muted transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleAddDeal}
-                className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium"
-              >
-                Add Deal
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <AlertDialog open={false}>
+        {/* Placeholder for legacy modal removal */}
+      </AlertDialog>
 
       {/* Add Stage Modal */}
       {showAddStageModal && (
@@ -802,7 +576,7 @@ export function KanbanBoard() {
                   type="text"
                   value={newStageName}
                   onChange={(e) => setNewStageName(e.target.value)}
-                  className="w-full px-4 py-2.5 border border-border rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all"
+                  className="w-full px-4 py-2.5 border border-border rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all"
                   placeholder="e.g. Negotiation"
                   autoFocus
                 />
@@ -813,7 +587,7 @@ export function KanbanBoard() {
                 <select
                   value={newStageCategory}
                   onChange={(e) => setNewStageCategory(e.target.value)}
-                  className="w-full px-4 py-2.5 border border-border rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all"
+                  className="w-full px-4 py-2.5 border border-border rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all"
                 >
                   <option value="Open">Open (Active Deal)</option>
                   <option value="Closed Won">Won (Successful Deal)</option>
@@ -837,8 +611,10 @@ export function KanbanBoard() {
               </button>
               <button
                 onClick={handleAddStage}
-                className="flex-1 px-4 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-all font-semibold text-sm shadow-md active:scale-95"
+                disabled={createStageMutation.isPending}
+                className="flex-1 px-4 py-2.5 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-all font-semibold text-sm shadow-md active:scale-95 flex items-center justify-center gap-2"
               >
+                {createStageMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
                 Add Stage
               </button>
             </div>

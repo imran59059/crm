@@ -41,7 +41,7 @@ const getTransporter = (config, decryptedPass) => {
     return transporter;
 };
 
-const sendDynamicEmail = async ({ tenant_id, smtp_id, to, subject, html, text }) => {
+const sendDynamicEmail = async ({ tenant_id, smtp_id, from, to, subject, html, text }) => {
     let smtpConfig;
 
     // 1. Get SMTP Configuration
@@ -70,8 +70,11 @@ const sendDynamicEmail = async ({ tenant_id, smtp_id, to, subject, html, text })
     const transporter = getTransporter(smtpConfig, decryptedPass);
 
     // 4. Send Email
+    const fromName = from && from === smtpConfig.from_email ? (smtpConfig.from_name || 'CRM') : (smtpConfig.from_name || 'CRM');
+    const sender = from ? `"${fromName}" <${from}>` : `"${smtpConfig.from_name || 'CRM'}" <${smtpConfig.from_email}>`;
+
     const info = await transporter.sendMail({
-        from: `"${smtpConfig.from_name || 'CRM'}" <${smtpConfig.from_email}>`,
+        from: sender,
         to,
         subject,
         text: text || html.replace(/<[^>]*>?/gm, ''),

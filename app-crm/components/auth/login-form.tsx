@@ -5,94 +5,95 @@ import { useRouter } from "next/navigation"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { toast } from "sonner"
-import { Eye, EyeOff, Loader2 } from "lucide-react"
+import { Loader2 } from "lucide-react"
 import { useAuthStore } from "@/lib/store/auth-store"
 import { loginSchema, type LoginFormData } from "@/lib/validations/auth"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import Link from "next/link"
 
 export function LoginForm() {
     const router = useRouter()
     const login = useAuthStore((state) => state.login)
-    const [showPassword, setShowPassword] = useState(false)
+    const [isSubmitting, setIsSubmitting] = useState(false)
 
     const {
         register,
         handleSubmit,
-        formState: { errors, isSubmitting },
+        formState: { errors },
     } = useForm<LoginFormData>({
         resolver: zodResolver(loginSchema),
     })
 
     const onSubmit = async (data: LoginFormData) => {
+        setIsSubmitting(true)
         try {
             await login(data)
-            toast.success("Login successful!")
+            toast.success("Login successful.")
             router.push("/dashboard")
         } catch (error) {
-            toast.error(error instanceof Error ? error.message : "Login failed")
+            toast.error(error instanceof Error ? error.message : "Invalid credentials.")
+        } finally {
+            setIsSubmitting(false)
         }
     }
 
     return (
-        <Card className="w-full max-w-md">
-            <CardHeader className="space-y-1">
-                <CardTitle className="text-2xl font-bold">Welcome back</CardTitle>
-                <CardDescription>Enter your credentials to access your account</CardDescription>
-            </CardHeader>
-            <CardContent>
-                <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-                    <div className="space-y-2">
-                        <Label htmlFor="email">Email</Label>
-                        <Input
-                            id="email"
-                            type="email"
-                            placeholder="name@company.com"
-                            {...register("email")}
-                            disabled={isSubmitting}
-                        />
-                        {errors.email && (
-                            <p className="text-sm text-destructive">{errors.email.message}</p>
-                        )}
-                    </div>
+        <div className="w-full">
+            <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+                <div className="space-y-1">
+                    <Input
+                        id="email"
+                        type="email"
+                        placeholder="USERNAME"
+                        className="h-12 border-none text-primary-foreground placeholder:text-gray-400 placeholder:tracking-widest rounded-none focus-visible:ring-0 focus-visible:ring-offset-0 text-[11px]"
+                        {...register("email")}
+                        disabled={isSubmitting}
+                    />
+                    {errors.email && (
+                        <p className="text-[10px] text-destructive text-left pl-1">{errors.email.message}</p>
+                    )}
+                </div>
 
-                    <div className="space-y-2">
-                        <Label htmlFor="password">Password</Label>
-                        <div className="relative">
-                            <Input
-                                id="password"
-                                type={showPassword ? "text" : "password"}
-                                placeholder="••••••••"
-                                {...register("password")}
-                                disabled={isSubmitting}
-                            />
-                            <button
-                                type="button"
-                                onClick={() => setShowPassword(!showPassword)}
-                                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                            >
-                                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                            </button>
-                        </div>
-                        {errors.password && (
-                            <p className="text-sm text-destructive">{errors.password.message}</p>
-                        )}
-                    </div>
+                <div className="space-y-1">
+                    <Input
+                        id="password"
+                        type="password"
+                        placeholder="PASSWORD"
+                        className="h-12 border-none text-black placeholder:text-gray-400 placeholder:tracking-widest rounded-none focus-visible:ring-0 focus-visible:ring-offset-0 text-[11px] uppercase"
+                        {...register("password")}
+                        disabled={isSubmitting}
+                    />
+                    {errors.password && (
+                        <p className="text-[10px] text-destructive text-left pl-1">{errors.password.message}</p>
+                    )}
+                </div>
 
-                    <Button type="submit" className="w-full" disabled={isSubmitting}>
+                <div className="pt-6">
+                    <Button 
+                        type="submit" 
+                        className="h-12 w-full rounded-md bg-primary text-primary-foreground font-medium uppercase tracking-[0.2em] text-white hover:bg-primary/80 transition-all disabled:opacity-70" 
+                        disabled={isSubmitting}
+                    >
                         {isSubmitting ? (
-                            <>
-                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                Signing in...
-                            </>
+                            <Loader2 className="h-4 w-4 animate-spin" />
                         ) : (
-                            "Sign in"
+                            "Login"
                         )}
                     </Button>
-                </form>
-            </CardContent>
-        </Card>
+                </div>
+            </form>
+
+            <div className="mt-8">
+                <Link 
+                    href="#" 
+                    className="text-[10px] uppercase tracking-[0.2em] text-white/70 hover:text-white transition-colors"
+                >
+                    Forgotten Your Password?
+                </Link>
+            </div>
+        </div>
     )
 }
+
+

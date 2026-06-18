@@ -1,37 +1,51 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { Search, Plus, Users, MapPin, MoreVertical, Loader2 } from "lucide-react"
+import { Search, Plus, Users, MapPin, MoreVertical, Loader2, Building2, Globe, TrendingUp, UserCheck, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { CompanyDetails } from "@/components/company-details"
-import { companiesApi } from "@/lib/api/companies"
+import { CreateCompanyForm } from "./companies/create-company-form"
+import { EditCompanyForm } from "./companies/edit-company-form"
+import { useCompanies, useDeleteCompany, useCreateCompany, useUpdateCompany } from "@/hooks/queries/use-companies"
+import { useDrawerStore } from "@/hooks/use-drawer-store"
+import { CreateCompanyFormData } from "@/lib/validations/companies"
 import type { Company } from "@/lib/types/companies"
-import { toast } from "sonner"
+import { Button } from "@/components/ui/button"
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+    DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu"
+import { Edit2, Trash2 } from "lucide-react"
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import { useLoadingStore } from "@/lib/store/use-loading-store"
+import { SkeletonLoader } from "@/components/shared/skeleton-loader"
+import { useDelayedLoading } from "@/lib/hooks/use-delayed-loading"
 
 export function CompaniesView() {
-    const [companies, setCompanies] = useState<Company[]>([])
-    const [loading, setLoading] = useState(true)
+    const { data: companies = [], isLoading: isLoadingCompanies } = useCompanies()
+    const { openDrawer, closeDrawer } = useDrawerStore()
+    const deleteCompanyMutation = useDeleteCompany()
+    const createCompanyMutation = useCreateCompany()
+    const updateCompanyMutation = useUpdateCompany()
+    
+    const { startLoading, stopLoading } = useLoadingStore()
+    const showSkeleton = useDelayedLoading(isLoadingCompanies)
     const [searchTerm, setSearchTerm] = useState("")
     const [filterStatus, setFilterStatus] = useState<"all" | "prospect" | "customer" | "partner">("all")
-    const [selectedCompany, setSelectedCompany] = useState<any>(null)
-    const [selectedIndex, setSelectedIndex] = useState(0)
-
-    useEffect(() => {
-        fetchCompanies()
-    }, [])
-
-    const fetchCompanies = async () => {
-        try {
-            setLoading(true)
-            const response = await companiesApi.getAll()
-            setCompanies(response.data)
-        } catch (error) {
-            toast.error("Failed to fetch companies")
-            console.error(error)
-        } finally {
-            setLoading(false)
-        }
-    }
+    const [companyToDelete, setCompanyToDelete] = useState<Company | null>(null)
+    const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
 
     const filteredCompanies = companies.filter((company) => {
         const matchesSearch =
@@ -46,16 +60,175 @@ export function CompaniesView() {
         return matchesSearch && matchesStatus
     })
 
+    const handleShowDetails = (company: Company, index: number) => {
+        openDrawer({
+            title: "Company Details",
+            description: "View and manage company information",
+            size: 'xl',
+            content: (
+                <CompanyDetails
+                    company={company}
+                    onClose={closeDrawer}
+                    companies={filteredCompanies}
+                    currentIndex={index}
+                    isEmbedded={true}
+                    onNavigate={(newIndex) => {
+                        handleShowDetails(filteredCompanies[newIndex], newIndex)
+                    }}
+                />
+            )
+        })
+    }
+
+    const handleAddCompany = () => {
+        openDrawer({
+            title: "Add New Company",
+            description: "Create a new company profile",
+            size: 'xl',
+            footer: (
+                <div className="flex items-center gap-3 w-full">
+                    <Button
+                        variant="outline"
+                        onClick={closeDrawer}
+                        className="flex-1 rounded-xl font-bold py-6"
+                    >
+                        Discard
+                    </Button>
+                    <Button
+                        form="create-company-form"
+                        type="submit"
+                        disabled={createCompanyMutation.isPending}
+                        className="flex-1 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold py-6 shadow-lg shadow-primary/20"
+                    >
+                        {createCompanyMutation.isPending ? (
+                            <>
+                                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                Creating...
+                            </>
+                        ) : (
+                            <>
+                                <Plus className="h-4 w-4 mr-2" />
+                                Create Company
+                            </>
+                        )}
+                    </Button>
+                </div>
+            ),
+            content: (
+                <CreateCompanyForm
+                    isPending={createCompanyMutation.isPending}
+                    onCancel={closeDrawer}
+                    onSubmit={(data: CreateCompanyFormData) => {
+                        const cleanData = {
+                            ...data,
+                            industry: data.industry || undefined,
+                            website: data.website || undefined,
+                            address: data.address || undefined,
+                            city: data.city || undefined,
+                            country: data.country || undefined,
+                            employees: (data.employees !== undefined && !isNaN(data.employees)) ? data.employees : undefined,
+                            revenue: (data.revenue !== undefined && !isNaN(data.revenue)) ? data.revenue : undefined,
+                        }
+                        createCompanyMutation.mutate(cleanData as any, {
+                            onSuccess: () => {
+                                closeDrawer()
+                            }
+                        })
+                    }}
+                />
+            )
+        })
+    }
+
+    const handleEditCompanyAction = (e: React.MouseEvent, company: Company) => {
+        e.stopPropagation()
+        openDrawer({
+            title: "Edit Company",
+            description: `Update profile for ${company.name}`,
+            size: 'xl',
+            footer: (
+                <div className="flex items-center gap-3 w-full">
+                    <Button
+                        variant="outline"
+                        onClick={closeDrawer}
+                        className="flex-1 rounded-xl font-bold py-6"
+                    >
+                        Cancel
+                    </Button>
+                    <Button
+                        form="edit-company-form"
+                        type="submit"
+                        disabled={updateCompanyMutation.isPending}
+                        className="flex-1 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold py-6 shadow-lg shadow-primary/20"
+                    >
+                        {updateCompanyMutation.isPending ? (
+                            <>
+                                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                Updating...
+                            </>
+                        ) : (
+                            <>
+                                <UserCheck className="h-4 w-4 mr-2" />
+                                Update Company
+                            </>
+                        )}
+                    </Button>
+                </div>
+            ),
+            content: (
+                <EditCompanyForm
+                    company={company}
+                    isPending={updateCompanyMutation.isPending}
+                    onCancel={closeDrawer}
+                    onSubmit={(data: CreateCompanyFormData) => {
+                        const cleanData = {
+                            ...data,
+                            industry: data.industry || undefined,
+                            website: data.website || undefined,
+                            address: data.address || undefined,
+                            city: data.city || undefined,
+                            country: data.country || undefined,
+                            employees: (data.employees !== undefined && !isNaN(data.employees)) ? data.employees : undefined,
+                            revenue: (data.revenue !== undefined && !isNaN(data.revenue)) ? data.revenue : undefined,
+                        }
+                        updateCompanyMutation.mutate({ id: company.id, data: cleanData }, {
+                            onSuccess: () => {
+                                closeDrawer()
+                            }
+                        })
+                    }}
+                />
+            )
+        })
+    }
+
+    const handleDeleteCompanyAction = (e: React.MouseEvent, company: Company) => {
+        e.stopPropagation()
+        setCompanyToDelete(company)
+        setIsDeleteDialogOpen(true)
+    }
+
+    const confirmDeleteCompany = async () => {
+        if (!companyToDelete) return
+
+        deleteCompanyMutation.mutate(companyToDelete.id, {
+            onSettled: () => {
+                setIsDeleteDialogOpen(false)
+                setCompanyToDelete(null)
+            }
+        })
+    }
+
     const getStatusColor = (status: string) => {
         switch (status) {
             case "customer":
-                return "bg-green-100 text-green-800"
+                return "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
             case "prospect":
-                return "bg-yellow-100 text-yellow-800"
+                return "bg-amber-500/10 text-amber-600 dark:text-amber-400"
             case "partner":
-                return "bg-blue-100 text-blue-800"
+                return "bg-blue-500/10 text-blue-600 dark:text-blue-400"
             default:
-                return "bg-gray-100 text-gray-800"
+                return "bg-muted text-muted-foreground"
         }
     }
 
@@ -78,14 +251,6 @@ export function CompaniesView() {
         return `$${revenue}`
     }
 
-    if (loading) {
-        return (
-            <div className="flex items-center justify-center h-full">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" />
-            </div>
-        )
-    }
-
     return (
         <div className="flex flex-col h-full">
             {/* Header */}
@@ -95,8 +260,11 @@ export function CompaniesView() {
                         <h1 className="text-2xl font-bold text-foreground">Companies</h1>
                         <p className="text-sm text-muted-foreground mt-1">{companies.length} companies</p>
                     </div>
-                    <button className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-2 font-medium">
-                        <Plus size={18} />
+                    <button
+                        onClick={handleAddCompany}
+                        className="bg-primary text-primary-foreground px-5 py-2.5 rounded-xl hover:bg-primary/90 transition-all flex items-center gap-2 font-semibold shadow-lg shadow-primary/20 active:scale-95"
+                    >
+                        <Plus size={20} />
                         Add Company
                     </button>
                 </div>
@@ -110,14 +278,14 @@ export function CompaniesView() {
                             placeholder="Search by company name, industry, or location..."
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
-                            className="w-full pl-10 pr-4 py-2 border border-border rounded-lg bg-background text-foreground placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            className="w-full pl-10 pr-4 py-2 border border-border rounded-lg bg-background text-foreground placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
                         />
                     </div>
                     <div className="flex gap-2">
                         <select
                             value={filterStatus}
                             onChange={(e) => setFilterStatus(e.target.value as "all" | "prospect" | "customer" | "partner")}
-                            className="px-4 py-2 border border-border rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            className="px-4 py-2 border border-border rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
                         >
                             <option value="all">All Status</option>
                             <option value="customer">Customer</option>
@@ -130,109 +298,139 @@ export function CompaniesView() {
 
             {/* Companies Table */}
             <div className="flex-1 overflow-auto">
-                <table className="w-full">
-                    <thead className="bg-muted border-b border-border sticky top-0">
-                        <tr>
-                            <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                                Company Name
-                            </th>
-                            <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                                Industry
-                            </th>
-                            <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                                Employees
-                            </th>
-                            <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                                Location
-                            </th>
-                            <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                                Contacts
-                            </th>
-                            <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                                Revenue
-                            </th>
-                            <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                                Total Contacts
-                            </th>
-                            <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                                Actions
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {filteredCompanies.map((company, index) => (
-                            <tr
-                                key={company.id}
-                                onClick={() => {
-                                    setSelectedCompany(company)
-                                    setSelectedIndex(index)
-                                }}
-                                className="border-b border-border hover:bg-muted/50 transition-colors cursor-pointer"
-                            >
-                                <td className="px-6 py-4">
-                                    <div className="flex items-center gap-3">
-                                        <div className="w-8 h-8 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center text-white text-xs font-semibold">
-                                            {getCompanyInitials(company.name)}
-                                        </div>
-                                        <div>
-                                            <p className="font-medium text-foreground">{company.name}</p>
-                                            <p className="text-xs text-muted-foreground">{company.website || "—"}</p>
-                                        </div>
-                                    </div>
-                                </td>
-                                <td className="px-6 py-4 text-sm text-foreground">{company.industry || "—"}</td>
-                                <td className="px-6 py-4">
-                                    <div className="flex items-center gap-2 text-sm text-foreground">
-                                        <Users size={16} className="text-muted-foreground" />
-                                        {company.employees?.toLocaleString() || "—"}
-                                    </div>
-                                </td>
-                                <td className="px-6 py-4">
-                                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                                        <MapPin size={16} />
-                                        {[company.city, company.country].filter(Boolean).join(", ") || "—"}
-                                    </div>
-                                </td>
-                                <td className="px-6 py-4">
-                                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                                        {company.contact_count || 0} contacts
-                                    </span>
-                                </td>
-                                <td className="px-6 py-4 font-medium text-foreground">{formatRevenue(company.revenue)}</td>
-                                <td className="px-6 py-4">
-                                    <span className="inline-flex items-center px-3 py-1 rounded-full bg-green-100 text-green-800 text-sm font-medium">
-                                        {company.contact_count || 0}
-                                    </span>
-                                </td>
-                                <td className="px-6 py-4">
-                                    <button className="text-muted-foreground hover:text-foreground transition-colors p-2">
-                                        <MoreVertical size={18} />
-                                    </button>
-                                </td>
+                {showSkeleton ? (
+                    <SkeletonLoader type="table" count={10} className="p-6" />
+                ) : isLoadingCompanies ? null : (
+                    <table className="w-full">
+                        <thead className="bg-muted border-b border-border sticky top-0">
+                            <tr>
+                                <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                                    Company Name
+                                </th>
+                                <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                                    Industry
+                                </th>
+                                <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                                    Employees
+                                </th>
+                                <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                                    Location
+                                </th>
+                                <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                                    Contacts
+                                </th>
+                                <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                                    Revenue
+                                </th>
+                                <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide text-right">
+                                    Actions
+                                </th>
                             </tr>
-                        ))}
-                    </tbody>
-                </table>
+                        </thead>
+                        <tbody>
+                            {filteredCompanies.map((company, index) => (
+                                <tr
+                                    key={company.id}
+                                    onClick={() => handleShowDetails(company, index)}
+                                    className="border-b border-border hover:bg-muted/50 transition-colors cursor-pointer"
+                                >
+                                    <td className="px-6 py-4">
+                                        <div className="flex items-center gap-3">
+                                            <div className="w-8 h-8 bg-gradient-to-br from-primary/80 to-primary rounded-full flex items-center justify-center text-primary-foreground text-xs font-semibold">
+                                                {getCompanyInitials(company.name)}
+                                            </div>
+                                            <div>
+                                                <p className="font-medium text-foreground">{company.name}</p>
+                                                <p className="text-xs text-muted-foreground">{company.website || "—"}</p>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td className="px-6 py-4 text-sm text-foreground">{company.industry || "—"}</td>
+                                    <td className="px-6 py-4">
+                                        <div className="flex items-center gap-2 text-sm text-foreground">
+                                            <Users size={16} className="text-muted-foreground" />
+                                            {company.employees?.toLocaleString() || "—"}
+                                        </div>
+                                    </td>
+                                    <td className="px-6 py-4">
+                                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                                            <MapPin size={16} />
+                                            {[company.city, company.country].filter(Boolean).join(", ") || "—"}
+                                        </div>
+                                    </td>
+                                    <td className="px-6 py-4">
+                                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary/10 text-primary">
+                                            {company.contact_count || 0} contacts
+                                        </span>
+                                    </td>
+                                    <td className="px-6 py-4 font-medium text-foreground">{formatRevenue(company.revenue)}</td>
+                                    <td className="px-6 py-4 text-right" onClick={(e) => e.stopPropagation()}>
+                                        <DropdownMenu>
+                                            <DropdownMenuTrigger asChild>
+                                                <button className="text-muted-foreground hover:text-foreground transition-colors p-2 rounded-lg hover:bg-muted">
+                                                    <MoreVertical size={18} />
+                                                </button>
+                                            </DropdownMenuTrigger>
+                                            <DropdownMenuContent align="end" className="rounded-xl border-border shadow-xl w-48">
+                                                <DropdownMenuItem
+                                                    onClick={(e) => handleEditCompanyAction(e as any, company)}
+                                                    className="flex items-center gap-2 py-3 cursor-pointer"
+                                                >
+                                                    <Edit2 size={16} className="text-primary" />
+                                                    <span className="font-medium">Edit Details</span>
+                                                </DropdownMenuItem>
+                                                <DropdownMenuSeparator />
+                                                <DropdownMenuItem
+                                                    onClick={(e) => handleDeleteCompanyAction(e as any, company)}
+                                                    className="flex items-center gap-2 py-3 cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/10"
+                                                >
+                                                    <Trash2 size={16} />
+                                                    <span className="font-medium">Delete Company</span>
+                                                </DropdownMenuItem>
+                                            </DropdownMenuContent>
+                                        </DropdownMenu>
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                )}
 
-                {filteredCompanies.length === 0 && (
+                {(!isLoadingCompanies && !showSkeleton && filteredCompanies.length === 0) && (
                     <div className="flex items-center justify-center h-64 text-muted-foreground">
                         <p>No companies found. Try adjusting your search or filters.</p>
                     </div>
                 )}
             </div>
 
-            {selectedCompany && (
-                <CompanyDetails
-                    company={selectedCompany}
-                    onClose={() => setSelectedCompany(null)}
-                    companies={filteredCompanies}
-                    currentIndex={selectedIndex}
-                    onNavigate={(index) => {
-                        setSelectedCompany(filteredCompanies[index])
-                        setSelectedIndex(index)
-                    }}
-                />
-            )}
+            <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+                <AlertDialogContent className="rounded-2xl border-none shadow-2xl animate-in zoom-in-95 duration-200">
+                    <AlertDialogHeader>
+                        <AlertDialogTitle className="text-xl font-bold text-foreground flex items-center gap-2">
+                            <div className="p-2 rounded-full bg-destructive/10 text-destructive">
+                                <Trash2 size={20} />
+                            </div>
+                            Delete Company?
+                        </AlertDialogTitle>
+                        <AlertDialogDescription className="text-muted-foreground text-sm py-2">
+                            Are you sure you want to delete <span className="font-semibold text-foreground">"{companyToDelete?.name}"</span>?
+                            <br />
+                            This action cannot be undone if there are no contacts attached.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter className="gap-2 sm:gap-0">
+                        <AlertDialogCancel className="rounded-xl border-border hover:bg-muted transition-colors font-medium text-foreground">
+                            Cancel
+                        </AlertDialogCancel>
+                        <AlertDialogAction
+                            onClick={confirmDeleteCompany}
+                            className="rounded-xl bg-destructive hover:bg-destructive/90 text-destructive-foreground font-semibold transition-all hover:scale-[1.02] active:scale-[0.98] shadow-lg shadow-destructive/20 border-none"
+                        >
+                            Confirm Delete
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </div>
     )
 }

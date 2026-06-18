@@ -6,21 +6,12 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { toast } from "sonner"
 import { Loader2, X } from "lucide-react"
 import { createContactSchema, type CreateContactFormData } from "@/lib/validations/contacts"
-import { contactsApi, contactListsApi } from "@/lib/api/contacts"
-import { companiesApi } from "@/lib/api/companies"
+import { useCreateContact } from "@/hooks/queries/use-contacts"
 import type { ContactList } from "@/lib/types/contacts"
-import type { Company } from "@/lib/types/companies"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Checkbox } from "@/components/ui/checkbox"
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select"
 import {
     Dialog,
     DialogContent,
@@ -35,19 +26,20 @@ interface CreateContactDialogProps {
     onSuccess: () => void
     selectedListId?: string
     availableLists: ContactList[]
+    currentCompanyId?: string
+    currentCompanyName?: string
 }
 
 export function CreateContactDialog({
     open,
     onClose,
-    onSuccess,
     selectedListId,
-    availableLists
-}: CreateContactDialogProps) {
-    const [isSubmitting, setIsSubmitting] = useState(false)
-    const [companies, setCompanies] = useState<Company[]>([])
-    const [isLoadingCompanies, setIsLoadingCompanies] = useState(false)
-
+    availableLists,
+    currentCompanyId,
+    currentCompanyName
+}: Omit<CreateContactDialogProps, 'onSuccess'>) {
+    const createContactMutation = useCreateContact()
+    console.log({currentCompanyId})
     const {
         register,
         handleSubmit,
@@ -61,56 +53,39 @@ export function CreateContactDialog({
         defaultValues: {
             is_vip: false,
             list_ids: selectedListId ? [selectedListId] : [],
-            company_id: '',
+            company_id: currentCompanyId || undefined,
         },
     })
 
     const isVip = watch("is_vip")
     const selectedListIds = watch("list_ids") || []
 
-    // Fetch companies when dialog opens
+    // Sync list selection with selectedListId prop
     useEffect(() => {
-        if (open) {
-            fetchCompanies()
+        if (open && selectedListId && selectedListId !== "all") {
+            setValue("list_ids", [selectedListId])
+        } else if (open) {
+            setValue("list_ids", [])
         }
-    }, [open])
+    }, [open, selectedListId, setValue])
 
-    const fetchCompanies = async () => {
-        try {
-            setIsLoadingCompanies(true)
-            const response = await companiesApi.getAll()
-            setCompanies(response.data)
-        } catch (error) {
-            console.error("Failed to load companies:", error)
-        } finally {
-            setIsLoadingCompanies(false)
-        }
-    }
 
     const onSubmit = async (data: CreateContactFormData) => {
-        try {
-            setIsSubmitting(true)
-
-            // Clean up empty optional fields
-            const cleanData = {
-                ...data,
-                phone: data.phone || undefined,
-                position: data.position || undefined,
-                company_id: data.company_id || undefined,
-                list_ids: data.list_ids?.length ? data.list_ids : undefined,
-            }
-
-            await contactsApi.create(cleanData)
-            toast.success("Contact created successfully!")
-            reset()
-            onSuccess()
-            onClose()
-        } catch (error) {
-            toast.error(error instanceof Error ? error.message : "Failed to create contact")
-            console.error(error)
-        } finally {
-            setIsSubmitting(false)
+        // Clean up empty optional fields
+        const cleanData = {
+            ...data,
+            phone: data.phone || undefined,
+            position: data.position || undefined,
+            company_id: data.company_id || undefined,
+            list_ids: data.list_ids?.length ? data.list_ids : undefined,
         }
+
+        createContactMutation.mutate(cleanData, {
+            onSuccess: () => {
+                reset()
+                onClose()
+            }
+        })
     }
 
     const handleClose = () => {
@@ -121,7 +96,7 @@ export function CreateContactDialog({
     const toggleListSelection = (listId: string) => {
         const currentLists = selectedListIds || []
         const newLists = currentLists.includes(listId)
-            ? currentLists.filter(id => id !== listId)
+            ? currentLists.filter((id: string) => id !== listId)
             : [...currentLists, listId]
         setValue("list_ids", newLists)
     }
@@ -145,7 +120,7 @@ export function CreateContactDialog({
                                 id="first_name"
                                 {...register("first_name")}
                                 placeholder="John"
-                                disabled={isSubmitting}
+                                disabled={createContactMutation.isPending}
                             />
                             {errors.first_name && (
                                 <p className="text-sm text-destructive">{errors.first_name.message}</p>
@@ -161,7 +136,7 @@ export function CreateContactDialog({
                                 id="last_name"
                                 {...register("last_name")}
                                 placeholder="Doe"
-                                disabled={isSubmitting}
+                                disabled={createContactMutation.isPending}
                             />
                             {errors.last_name && (
                                 <p className="text-sm text-destructive">{errors.last_name.message}</p>
@@ -179,7 +154,7 @@ export function CreateContactDialog({
                             type="email"
                             {...register("email")}
                             placeholder="john.doe@example.com"
-                            disabled={isSubmitting}
+                            disabled={createContactMutation.isPending}
                         />
                         {errors.email && (
                             <p className="text-sm text-destructive">{errors.email.message}</p>
@@ -193,7 +168,7 @@ export function CreateContactDialog({
                             id="phone"
                             {...register("phone")}
                             placeholder="+1 (555) 123-4567"
-                            disabled={isSubmitting}
+                            disabled={createContactMutation.isPending}
                         />
                         {errors.phone && (
                             <p className="text-sm text-destructive">{errors.phone.message}</p>
@@ -208,7 +183,7 @@ export function CreateContactDialog({
                                 id="position"
                                 {...register("position")}
                                 placeholder="Software Engineer"
-                                disabled={isSubmitting}
+                                disabled={createContactMutation.isPending}
                             />
                             {errors.position && (
                                 <p className="text-sm text-destructive">{errors.position.message}</p>
@@ -218,33 +193,15 @@ export function CreateContactDialog({
                         {/* Company Select */}
                         <div className="space-y-2">
                             <Label htmlFor="company_id">Company</Label>
-                            <Controller
-                                name="company_id"
-                                control={control}
-                                render={({ field }) => (
-                                    <Select
-                                        value={field.value || "none"}
-                                        onValueChange={(value) => field.onChange(value === "none" ? "" : value)}
-                                        disabled={isSubmitting || isLoadingCompanies}
-                                    >
-                                        <SelectTrigger id="company_id">
-                                            <SelectValue placeholder={isLoadingCompanies ? "Loading..." : "Select company"} />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="none">None</SelectItem>
-                                            {companies.map((company) => (
-                                                <SelectItem key={company.id} value={company.id}>
-                                                    {company.name}
-                                                </SelectItem>
-                                            ))}
-                                            {companies.length === 0 && !isLoadingCompanies && (
-                                                <div className="px-2 py-1.5 text-sm text-muted-foreground">
-                                                    No companies available
-                                                </div>
-                                            )}
-                                        </SelectContent>
-                                    </Select>
-                                )}
+                            <Input
+                                type="hidden"
+                                {...register("company_id")}
+                            />
+                            <Input
+                                type="text"
+                                value={currentCompanyName}
+                                disabled={createContactMutation.isPending}
+                                className="w-full bg-muted cursor-not-allowed text-foreground"
                             />
                             {errors.company_id && (
                                 <p className="text-sm text-destructive">{errors.company_id.message}</p>
@@ -259,25 +216,27 @@ export function CreateContactDialog({
                             {availableLists.length === 0 ? (
                                 <p className="text-sm text-muted-foreground">No contact lists available</p>
                             ) : (
-                                availableLists.map((list) => (
-                                    <div key={list.id} className="flex items-center space-x-2">
-                                        <Checkbox
-                                            id={`list-${list.id}`}
-                                            checked={selectedListIds.includes(list.id)}
-                                            onCheckedChange={() => toggleListSelection(list.id)}
-                                            disabled={isSubmitting}
-                                        />
-                                        <Label
-                                            htmlFor={`list-${list.id}`}
-                                            className="text-sm font-normal cursor-pointer flex-1"
-                                        >
-                                            {list.name}
-                                            <span className="text-xs text-muted-foreground ml-2">
-                                                ({list.member_count} contacts)
-                                            </span>
-                                        </Label>
-                                    </div>
-                                ))
+                                availableLists
+                                    .filter((l) => l.id !== "all")
+                                    .map((list) => (
+                                        <div key={list.id} className="flex items-center space-x-2">
+                                            <Checkbox
+                                                id={`list-${list.id}`}
+                                                checked={selectedListIds.includes(list.id)}
+                                                onCheckedChange={() => toggleListSelection(list.id)}
+                                                disabled={createContactMutation.isPending}
+                                            />
+                                            <Label
+                                                htmlFor={`list-${list.id}`}
+                                                className="text-sm font-normal cursor-pointer flex-1"
+                                            >
+                                                {list.name}
+                                                <span className="text-xs text-muted-foreground ml-2">
+                                                    ({list.member_count} contacts)
+                                                </span>
+                                            </Label>
+                                        </div>
+                                    ))
                             )}
                         </div>
                         {selectedListIds.length > 0 && (
@@ -293,7 +252,7 @@ export function CreateContactDialog({
                             id="is_vip"
                             checked={isVip}
                             onCheckedChange={(checked) => setValue("is_vip", checked as boolean)}
-                            disabled={isSubmitting}
+                            disabled={createContactMutation.isPending}
                         />
                         <Label
                             htmlFor="is_vip"
@@ -309,12 +268,12 @@ export function CreateContactDialog({
                             type="button"
                             variant="outline"
                             onClick={handleClose}
-                            disabled={isSubmitting}
+                            disabled={createContactMutation.isPending}
                         >
                             Cancel
                         </Button>
-                        <Button type="submit" disabled={isSubmitting}>
-                            {isSubmitting ? (
+                        <Button type="submit" disabled={createContactMutation.isPending}>
+                            {createContactMutation.isPending ? (
                                 <>
                                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                                     Creating...

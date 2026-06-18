@@ -160,32 +160,32 @@ export function OperationalDashboard() {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-slate-50">
+      <div className="flex items-center justify-center min-h-screen bg-background">
         <div className="flex flex-col items-center gap-3">
-          <Loader2 className="h-8 w-8 animate-spin text-slate-400" />
-          <p className="text-sm text-slate-500 font-medium">Loading operational snapshot...</p>
+          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+          <p className="text-sm text-muted-foreground font-medium">Loading operational snapshot...</p>
         </div>
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-background">
 
       {/* Sticky Filter Bar */}
-      <div className="sticky top-0 z-30 bg-white border-b border-slate-200 px-4 sm:px-6 py-3">
+      <div className="sticky top-0 z-30 bg-card border-b border-border px-4 sm:px-6 py-3">
         {/* Desktop Filters */}
         <div className="hidden md:flex items-center gap-3 flex-wrap">
           {/* Date Range */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" className="gap-2 bg-transparent">
+              <Button variant="outline" size="sm" className="gap-2 bg-transparent border-border">
                 <Calendar size={14} />
                 {dateRange}
                 <ChevronDown size={14} />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
+            <DropdownMenuContent align="start" className="bg-card border-border">
               {["Today", "This Week", "This Month", "Custom"].map((range) => (
                 <DropdownMenuItem key={range} onClick={() => setDateRange(range)} className="cursor-pointer">
                   {range === dateRange && <Check size={14} className="mr-2" />}
@@ -199,7 +199,7 @@ export function OperationalDashboard() {
           {/* Lead Source Multi-Select */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" className="gap-2 bg-transparent">
+              <Button variant="outline" size="sm" className="gap-2 bg-transparent border-border">
                 <Users size={14} />
                 {selectedSources.includes("All Sources")
                   ? "All Sources"
@@ -207,7 +207,7 @@ export function OperationalDashboard() {
                 <ChevronDown size={14} />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-48">
+            <DropdownMenuContent align="start" className="w-48 bg-card border-border">
               {leadSources.map((source) => (
                 <DropdownMenuItem
                   key={source}
@@ -218,11 +218,11 @@ export function OperationalDashboard() {
                     className={cn(
                       "w-4 h-4 rounded border mr-2 flex items-center justify-center",
                       selectedSources.includes(source)
-                        ? "bg-slate-900 border-slate-900"
-                        : "border-slate-300"
+                        ? "bg-primary border-primary"
+                        : "border-border"
                     )}
                   >
-                    {selectedSources.includes(source) && <Check size={12} className="text-white" />}
+                    {selectedSources.includes(source) && <Check size={12} className="text-primary-foreground" />}
                   </div>
                   {source}
                 </DropdownMenuItem>
@@ -233,13 +233,13 @@ export function OperationalDashboard() {
           {/* Campaign */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" className="gap-2 bg-transparent">
+              <Button variant="outline" size="sm" className="gap-2 bg-transparent border-border">
                 <Activity size={14} />
                 {selectedCampaign}
                 <ChevronDown size={14} />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
+            <DropdownMenuContent align="start" className="bg-card border-border">
               {campaigns.map((campaign) => (
                 <DropdownMenuItem
                   key={campaign}
@@ -258,7 +258,7 @@ export function OperationalDashboard() {
             <Button
               variant="ghost"
               size="sm"
-              className="gap-2 text-slate-500"
+              className="gap-2 text-muted-foreground"
               onClick={() => fetchData(true)}
               disabled={isRefreshing}
             >
@@ -270,11 +270,11 @@ export function OperationalDashboard() {
 
         {/* Mobile Filter Button */}
         <div className="md:hidden">
-          <Button variant="outline" size="sm" onClick={() => setMobileFiltersOpen(true)} className="gap-2">
+          <Button variant="outline" size="sm" onClick={() => setMobileFiltersOpen(true)} className="gap-2 border-border">
             <Filter size={14} />
             Filters
             {!selectedSources.includes("All Sources") && (
-              <span className="bg-slate-900 text-white text-xs px-1.5 py-0.5 rounded-full">
+              <span className="bg-primary text-primary-foreground text-xs px-1.5 py-0.5 rounded-full">
                 {selectedSources.length}
               </span>
             )}
@@ -286,18 +286,18 @@ export function OperationalDashboard() {
       {mobileFiltersOpen && (
         <div className="fixed inset-0 z-50 md:hidden">
           <div className="absolute inset-0 bg-black/50" onClick={() => setMobileFiltersOpen(false)} />
-          <div className="absolute bottom-0 left-0 right-0 bg-white rounded-t-2xl p-6 max-h-[80vh] overflow-y-auto">
+          <div className="absolute bottom-0 left-0 right-0 bg-card rounded-t-2xl p-6 max-h-[80vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-6">
-              <h3 className="text-lg font-semibold text-slate-900">Filters</h3>
+              <h3 className="text-lg font-semibold text-foreground">Filters</h3>
               <button onClick={() => setMobileFiltersOpen(false)}>
-                <X size={24} className="text-slate-500" />
+                <X size={24} className="text-muted-foreground" />
               </button>
             </div>
 
             <div className="space-y-6">
               {/* Date Range */}
               <div>
-                <label className="text-sm font-medium text-slate-700 mb-2 block">Date Range</label>
+                <label className="text-sm font-medium text-muted-foreground mb-2 block">Date Range</label>
                 <div className="flex flex-wrap gap-2">
                   {["Today", "This Week", "This Month", "Custom"].map((range) => (
                     <button
@@ -306,8 +306,8 @@ export function OperationalDashboard() {
                       className={cn(
                         "px-3 py-2 text-sm rounded-lg border transition-colors",
                         dateRange === range
-                          ? "bg-slate-900 text-white border-slate-900"
-                          : "bg-white text-slate-600 border-slate-200 hover:border-slate-300"
+                          ? "bg-primary text-primary-foreground border-primary"
+                          : "bg-card text-muted-foreground border-border hover:border-muted-foreground/30"
                       )}
                     >
                       {range}
@@ -318,7 +318,7 @@ export function OperationalDashboard() {
 
               {/* Lead Sources */}
               <div>
-                <label className="text-sm font-medium text-slate-700 mb-2 block">Lead Sources</label>
+                <label className="text-sm font-medium text-muted-foreground mb-2 block">Lead Sources</label>
                 <div className="flex flex-wrap gap-2">
                   {leadSources.map((source) => (
                     <button
@@ -327,8 +327,8 @@ export function OperationalDashboard() {
                       className={cn(
                         "px-3 py-2 text-sm rounded-lg border transition-colors",
                         selectedSources.includes(source)
-                          ? "bg-slate-900 text-white border-slate-900"
-                          : "bg-white text-slate-600 border-slate-200 hover:border-slate-300"
+                          ? "bg-primary text-primary-foreground border-primary"
+                          : "bg-card text-muted-foreground border-border hover:border-muted-foreground/30"
                       )}
                     >
                       {source}
@@ -339,7 +339,7 @@ export function OperationalDashboard() {
 
               {/* Campaign */}
               <div>
-                <label className="text-sm font-medium text-slate-700 mb-2 block">Campaign</label>
+                <label className="text-sm font-medium text-muted-foreground mb-2 block">Campaign</label>
                 <div className="flex flex-wrap gap-2">
                   {campaigns.map((campaign) => (
                     <button
@@ -348,8 +348,8 @@ export function OperationalDashboard() {
                       className={cn(
                         "px-3 py-2 text-sm rounded-lg border transition-colors",
                         selectedCampaign === campaign
-                          ? "bg-slate-900 text-white border-slate-900"
-                          : "bg-white text-slate-600 border-slate-200 hover:border-slate-300"
+                          ? "bg-primary text-primary-foreground border-primary"
+                          : "bg-card text-muted-foreground border-border hover:border-muted-foreground/30"
                       )}
                     >
                       {campaign}
@@ -361,7 +361,7 @@ export function OperationalDashboard() {
 
             <Button
               onClick={() => setMobileFiltersOpen(false)}
-              className="w-full mt-6 bg-slate-900 hover:bg-slate-800"
+              className="w-full mt-6 bg-primary text-primary-foreground hover:opacity-90 transition-opacity"
             >
               Apply Filters
             </Button>
@@ -374,14 +374,14 @@ export function OperationalDashboard() {
         {/* Lead Volume Snapshot KPI Tiles */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {/* Leads Today */}
-          <div className="bg-white rounded-xl border border-slate-200 p-5">
+          <div className="bg-card rounded-xl border border-border p-5">
             <div className="flex items-center justify-between mb-3">
-              <span className="text-sm font-medium text-slate-500">Leads Today</span>
-              <div className="p-2 bg-blue-50 rounded-lg">
-                <UserPlus size={18} className="text-blue-600" />
+              <span className="text-sm font-medium text-muted-foreground">Leads Today</span>
+              <div className="p-2 bg-primary/10 rounded-lg">
+                <UserPlus size={18} className="text-primary" />
               </div>
             </div>
-            <p className="text-4xl font-bold text-slate-900 mb-2">{volumeData.today}</p>
+            <p className="text-4xl font-bold text-foreground mb-2">{volumeData.today}</p>
             <div className="flex items-center gap-1">
               {volumeData.todayChange >= 0 ? (
                 <TrendingUp size={14} className="text-emerald-500" />
@@ -397,19 +397,19 @@ export function OperationalDashboard() {
                 {volumeData.todayChange >= 0 ? "+" : ""}
                 {volumeData.todayChange}%
               </span>
-              <span className="text-sm text-slate-400">vs yesterday</span>
+              <span className="text-sm text-muted-foreground/60">vs yesterday</span>
             </div>
           </div>
 
           {/* Leads This Week */}
-          <div className="bg-white rounded-xl border border-slate-200 p-5">
+          <div className="bg-card rounded-xl border border-border p-5">
             <div className="flex items-center justify-between mb-3">
-              <span className="text-sm font-medium text-slate-500">Leads This Week</span>
-              <div className="p-2 bg-indigo-50 rounded-lg">
-                <Users size={18} className="text-indigo-600" />
+              <span className="text-sm font-medium text-muted-foreground">Leads This Week</span>
+              <div className="p-2 bg-primary/10 rounded-lg">
+                <Users size={18} className="text-primary" />
               </div>
             </div>
-            <p className="text-4xl font-bold text-slate-900 mb-2">{volumeData.week}</p>
+            <p className="text-4xl font-bold text-foreground mb-2">{volumeData.week}</p>
             <div className="flex items-center gap-1">
               {volumeData.weekChange >= 0 ? (
                 <TrendingUp size={14} className="text-emerald-500" />
@@ -425,19 +425,19 @@ export function OperationalDashboard() {
                 {volumeData.weekChange >= 0 ? "+" : ""}
                 {volumeData.weekChange}%
               </span>
-              <span className="text-sm text-slate-400">vs last week</span>
+              <span className="text-sm text-muted-foreground/60">vs last week</span>
             </div>
           </div>
 
           {/* Leads This Month */}
-          <div className="bg-white rounded-xl border border-slate-200 p-5 sm:col-span-2 lg:col-span-1">
+          <div className="bg-card rounded-xl border border-border p-5 sm:col-span-2 lg:col-span-1">
             <div className="flex items-center justify-between mb-3">
-              <span className="text-sm font-medium text-slate-500">Leads This Month</span>
-              <div className="p-2 bg-purple-50 rounded-lg">
-                <Calendar size={18} className="text-purple-600" />
+              <span className="text-sm font-medium text-muted-foreground">Leads This Month</span>
+              <div className="p-2 bg-primary/10 rounded-lg">
+                <Calendar size={18} className="text-primary" />
               </div>
             </div>
-            <p className="text-4xl font-bold text-slate-900 mb-2">{volumeData.month.toLocaleString()}</p>
+            <p className="text-4xl font-bold text-foreground mb-2">{volumeData.month.toLocaleString()}</p>
             <div className="flex items-center gap-1">
               {volumeData.monthChange >= 0 ? (
                 <TrendingUp size={14} className="text-emerald-500" />
@@ -453,22 +453,22 @@ export function OperationalDashboard() {
                 {volumeData.monthChange >= 0 ? "+" : ""}
                 {volumeData.monthChange}%
               </span>
-              <span className="text-sm text-slate-400">vs last month</span>
+              <span className="text-sm text-muted-foreground/60">vs last month</span>
             </div>
           </div>
         </div>
 
         {/* Primary Visualization: Lead Inflow Trend */}
-        <div className="bg-white rounded-xl border border-slate-200 p-5">
+        <div className="bg-card rounded-xl border border-border p-5">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
             <div>
-              <h3 className="text-base font-semibold text-slate-900">Lead Inflow Trend</h3>
-              <p className="text-sm text-slate-500">Incoming leads over time</p>
+              <h3 className="text-base font-semibold text-foreground">Lead Inflow Trend</h3>
+              <p className="text-sm text-muted-foreground">Incoming leads over time</p>
             </div>
             <div className="flex items-center gap-2">
               <div className="flex items-center gap-1.5">
-                <div className="w-3 h-3 rounded-full bg-blue-500" />
-                <span className="text-xs text-slate-500">Leads</span>
+                <div className="w-3 h-3 rounded-full bg-primary" />
+                <span className="text-xs text-muted-foreground">Leads</span>
               </div>
             </div>
           </div>
@@ -484,7 +484,8 @@ export function OperationalDashboard() {
                   y1={i * 50 + 25}
                   x2="800"
                   y2={i * 50 + 25}
-                  stroke="#e2e8f0"
+                  stroke="currentColor"
+                  className="text-border"
                   strokeWidth="1"
                 />
               ))}
@@ -511,7 +512,8 @@ export function OperationalDashboard() {
                   })
                   .join(" ")}`}
                 fill="none"
-                stroke="#3b82f6"
+                stroke="currentColor"
+                className="text-primary"
                 strokeWidth="3"
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -527,8 +529,8 @@ export function OperationalDashboard() {
                     cx={x}
                     cy={y}
                     r="5"
-                    fill="white"
-                    stroke="#3b82f6"
+                    fill="currentColor"
+                    className="text-card stroke-primary"
                     strokeWidth="2"
                   />
                 )
@@ -536,8 +538,8 @@ export function OperationalDashboard() {
 
               <defs>
                 <linearGradient id="areaGradient" x1="0%" y1="0%" x2="0%" y2="100%">
-                  <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.3" />
-                  <stop offset="100%" stopColor="#3b82f6" stopOpacity="0.05" />
+                  <stop offset="0%" stopColor="var(--primary)" stopOpacity="0.3" />
+                  <stop offset="100%" stopColor="var(--primary)" stopOpacity="0.05" />
                 </linearGradient>
               </defs>
             </svg>
@@ -545,7 +547,7 @@ export function OperationalDashboard() {
             {/* X-axis labels */}
             <div className="absolute bottom-0 left-0 right-0 flex justify-between px-2">
               {trend.map((d: any, i: number) => (
-                <span key={i} className="text-xs text-slate-400">
+                <span key={i} className="text-xs text-muted-foreground/60">
                   {d.period}
                 </span>
               ))}
@@ -556,30 +558,30 @@ export function OperationalDashboard() {
         {/* Status Overview Row */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Open vs Closed Overview */}
-          <div className="bg-white rounded-xl border border-slate-200 p-5">
-            <h3 className="text-base font-semibold text-slate-900 mb-4">Open vs Closed Leads</h3>
+          <div className="bg-card rounded-xl border border-border p-5">
+            <h3 className="text-base font-semibold text-foreground mb-4">Open vs Closed Leads</h3>
 
             {/* Summary Tiles */}
             <div className="grid grid-cols-2 gap-4 mb-6">
-              <div className="bg-blue-50 rounded-lg p-4">
-                <p className="text-sm font-medium text-blue-600 mb-1">Open Leads</p>
-                <p className="text-3xl font-bold text-blue-900">{statusOverview.open.total}</p>
-                <p className="text-sm text-blue-500">{openPercent}%</p>
+              <div className="bg-primary/10 rounded-lg p-4">
+                <p className="text-sm font-medium text-primary mb-1">Open Leads</p>
+                <p className="text-3xl font-bold text-foreground">{statusOverview.open.total}</p>
+                <p className="text-sm text-primary/70">{openPercent}%</p>
               </div>
-              <div className="bg-emerald-50 rounded-lg p-4">
-                <p className="text-sm font-medium text-emerald-600 mb-1">Closed Leads</p>
-                <p className="text-3xl font-bold text-emerald-900">{statusOverview.closed.total}</p>
-                <p className="text-sm text-emerald-500">{closedPercent}%</p>
+              <div className="bg-emerald-500/10 rounded-lg p-4">
+                <p className="text-sm font-medium text-emerald-600 dark:text-emerald-400 mb-1">Closed Leads</p>
+                <p className="text-3xl font-bold text-foreground">{statusOverview.closed.total}</p>
+                <p className="text-sm text-emerald-600/70 dark:text-emerald-400/70">{closedPercent}%</p>
               </div>
             </div>
 
             {/* Horizontal Stacked Bar */}
-            <div className="h-8 rounded-lg overflow-hidden flex">
+            <div className="h-8 rounded-lg overflow-hidden flex bg-muted">
               <div
-                className="bg-blue-500 h-full flex items-center justify-center transition-all"
+                className="bg-primary h-full flex items-center justify-center transition-all"
                 style={{ width: `${openPercent}%` }}
               >
-                <span className="text-white text-xs font-medium">Open</span>
+                <span className="text-primary-foreground text-xs font-medium">Open</span>
               </div>
               <div
                 className="bg-emerald-500 h-full flex items-center justify-center transition-all"
@@ -592,25 +594,25 @@ export function OperationalDashboard() {
             {/* Legend */}
             <div className="mt-4 grid grid-cols-2 gap-2">
               <div className="text-sm">
-                <p className="text-slate-500 mb-1">Open includes:</p>
+                <p className="text-muted-foreground mb-1">Open includes:</p>
                 <div className="space-y-1">
                   {statusOverview.open.breakdown.map((item: any) => (
                     <div key={item.status} className="flex items-center gap-2">
                       <div className="w-2 h-2 rounded-full" style={{ backgroundColor: item.color }} />
-                      <span className="text-slate-600 truncate max-w-[80px]">{item.status}</span>
-                      <span className="text-slate-900 font-medium ml-auto">{item.count}</span>
+                      <span className="text-muted-foreground truncate max-w-[80px]">{item.status}</span>
+                      <span className="text-foreground font-medium ml-auto">{item.count}</span>
                     </div>
                   ))}
                 </div>
               </div>
               <div className="text-sm">
-                <p className="text-slate-500 mb-1">Closed includes:</p>
+                <p className="text-muted-foreground mb-1">Closed includes:</p>
                 <div className="space-y-1">
                   {statusOverview.closed.breakdown.map((item: any) => (
                     <div key={item.status} className="flex items-center gap-2">
                       <div className="w-2 h-2 rounded-full" style={{ backgroundColor: item.color }} />
-                      <span className="text-slate-600 truncate max-w-[80px]">{item.status}</span>
-                      <span className="text-slate-900 font-medium ml-auto">{item.count}</span>
+                      <span className="text-muted-foreground truncate max-w-[80px]">{item.status}</span>
+                      <span className="text-foreground font-medium ml-auto">{item.count}</span>
                     </div>
                   ))}
                 </div>
@@ -619,26 +621,26 @@ export function OperationalDashboard() {
           </div>
 
           {/* Open Leads Breakdown */}
-          <div className="bg-white rounded-xl border border-slate-200 p-5">
-            <h3 className="text-base font-semibold text-slate-900 mb-4">Open Leads by Status</h3>
-            <p className="text-sm text-slate-500 mb-6">Where active workload is concentrated</p>
+          <div className="bg-card rounded-xl border border-border p-5">
+            <h3 className="text-base font-semibold text-foreground mb-4">Open Leads by Status</h3>
+            <p className="text-sm text-muted-foreground mb-6">Where active workload is concentrated</p>
 
             <div className="space-y-4">
               {openLeadsBreakdown.map((item) => (
                 <div key={item.status}>
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-sm font-medium text-slate-700">{item.status}</span>
+                    <span className="text-sm font-medium text-foreground">{item.status}</span>
                     <div className="flex items-center gap-2">
-                      <span className="text-sm text-slate-500">{item.count} leads</span>
-                      <span className="text-sm font-semibold text-slate-900">{item.percent}%</span>
+                      <span className="text-sm text-muted-foreground">{item.count} leads</span>
+                      <span className="text-sm font-semibold text-foreground">{item.percent}%</span>
                     </div>
                   </div>
-                  <div className="h-3 bg-slate-100 rounded-full overflow-hidden">
+                  <div className="h-3 bg-muted rounded-full overflow-hidden">
                     <div
                       className="h-full rounded-full transition-all"
                       style={{
                         width: `${item.percent}%`,
-                        backgroundColor: item.color || '#3b82f6'
+                        backgroundColor: item.color || 'var(--primary)'
                       }}
                     />
                   </div>
@@ -647,20 +649,20 @@ export function OperationalDashboard() {
             </div>
 
             {/* Quick Stats */}
-            <div className="mt-6 pt-4 border-t border-slate-100">
+            <div className="mt-6 pt-4 border-t border-border">
               <div className="flex items-center justify-between text-sm">
-                <span className="text-slate-500">Total Open Leads</span>
-                <span className="font-semibold text-slate-900">{statusOverview.open.total}</span>
+                <span className="text-muted-foreground">Total Open Leads</span>
+                <span className="font-semibold text-foreground">{statusOverview.open.total}</span>
               </div>
             </div>
           </div>
         </div>
 
         {/* Operational Insights Panel */}
-        <div className="bg-white rounded-xl border border-slate-200 p-5">
+        <div className="bg-card rounded-xl border border-border p-5">
           <div className="flex items-center gap-2 mb-4">
             <Lightbulb size={18} className="text-amber-500" />
-            <h3 className="text-base font-semibold text-slate-900">Operational Insights</h3>
+            <h3 className="text-base font-semibold text-foreground">Operational Insights</h3>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -670,10 +672,10 @@ export function OperationalDashboard() {
                 className={cn(
                   "rounded-lg p-4 border",
                   insight.type === "positive"
-                    ? "bg-emerald-50 border-emerald-200"
+                    ? "bg-emerald-500/10 border-emerald-200/50"
                     : insight.type === "warning"
-                      ? "bg-amber-50 border-amber-200"
-                      : "bg-blue-50 border-blue-200"
+                      ? "bg-amber-500/10 border-amber-200/50"
+                      : "bg-primary/10 border-primary/20"
                 )}
               >
                 <div className="flex items-start gap-3">
@@ -681,21 +683,21 @@ export function OperationalDashboard() {
                     className={cn(
                       "p-1.5 rounded-lg",
                       insight.type === "positive"
-                        ? "bg-emerald-100"
+                        ? "bg-emerald-500/20"
                         : insight.type === "warning"
-                          ? "bg-amber-100"
-                          : "bg-blue-100"
+                          ? "bg-amber-500/20"
+                          : "bg-primary/20"
                     )}
                   >
                     {insight.type === "positive" ? (
                       <ArrowUpRight
                         size={14}
-                        className="text-emerald-600"
+                        className="text-emerald-600 dark:text-emerald-400"
                       />
                     ) : insight.type === "warning" ? (
-                      <AlertTriangle size={14} className="text-amber-600" />
+                      <AlertTriangle size={14} className="text-amber-600 dark:text-amber-400" />
                     ) : (
-                      <Lightbulb size={14} className="text-blue-600" />
+                      <Lightbulb size={14} className="text-primary" />
                     )}
                   </div>
                   <div>
@@ -703,10 +705,10 @@ export function OperationalDashboard() {
                       className={cn(
                         "text-sm font-semibold",
                         insight.type === "positive"
-                          ? "text-emerald-800"
+                          ? "text-emerald-800 dark:text-emerald-100"
                           : insight.type === "warning"
-                            ? "text-amber-800"
-                            : "text-blue-800"
+                            ? "text-amber-800 dark:text-amber-100"
+                            : "text-primary-foreground dark:text-primary"
                       )}
                     >
                       {insight.title}
@@ -715,10 +717,10 @@ export function OperationalDashboard() {
                       className={cn(
                         "text-sm mt-1",
                         insight.type === "positive"
-                          ? "text-emerald-600"
+                          ? "text-emerald-600 dark:text-emerald-300"
                           : insight.type === "warning"
-                            ? "text-amber-600"
-                            : "text-blue-600"
+                            ? "text-amber-600 dark:text-amber-300"
+                            : "text-primary/70 dark:text-primary/70"
                       )}
                     >
                       {insight.description}
