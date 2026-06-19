@@ -1,5 +1,6 @@
 "use client"
 
+import { useState } from "react"
 import { ColumnDef } from "@tanstack/react-table"
 import { Lead } from "@/lib/types/leads"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -48,6 +49,41 @@ const getLeadFullName = (lead: Lead) => {
   return `${lead.first_name || ''} ${lead.last_name || ''}`.trim()
 }
 
+const RowCheckbox = ({ row }: { row: any }) => {
+  const [isLoading, setIsLoading] = useState(false)
+
+  const handleCheckedChange = (value: boolean) => {
+    setIsLoading(true)
+    setTimeout(() => {
+      row.toggleSelected(!!value)
+      setIsLoading(false)
+    }, 400)
+  }
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-4 w-4">
+        {/* <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" /> */}
+        <img
+          src="https://i.gifer.com/ZZ5H.gif"
+          alt="Loading..."
+          width={20}
+          height={20}
+        />
+      </div>
+    )
+  }
+
+  return (
+    <Checkbox
+      className="border-slate-500"
+      checked={row.getIsSelected()}
+      onCheckedChange={handleCheckedChange}
+      aria-label="Select row"
+    />
+  )
+}
+
 export const getLeadColumns = ({
   statuses,
   lists,
@@ -80,12 +116,7 @@ export const getLeadColumns = ({
       ),
       cell: ({ row }) => (
         <div className="px-1" onClick={(e) => e.stopPropagation()}>
-          <Checkbox
-            className="border-slate-500"
-            checked={row.getIsSelected()}
-            onCheckedChange={(value) => row.toggleSelected(!!value)}
-            aria-label="Select row"
-          />
+          <RowCheckbox row={row} />
         </div>
       ),
       enableSorting: false,
