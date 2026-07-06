@@ -175,6 +175,9 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
                 {canViewLeads && (
                   <MenuItemSub label="Leads" active={activeView === "leads"} onClick={() => handleNavClick("leads")} />
                 )}
+                {canViewLeads && (
+                  <MenuItemSub label="Lead Generation" active={activeView === "lead-generation"} onClick={() => handleNavClick("lead-generation")} />
+                )}
                 {canViewContacts && (
                   <MenuItemSub
                     label="Contacts"
