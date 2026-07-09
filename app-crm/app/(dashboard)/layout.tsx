@@ -80,7 +80,7 @@ export default function DashboardLayout({
                             <div className="flex-1">
                                 {children}
                             </div>
-                            <Footer />
+                            {!pathname.includes('/lead-generation') && <Footer />}
                         </div>
                     </main>
                 </div>

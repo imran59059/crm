@@ -4,40 +4,44 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  /* Button-Focused Modern Light */
-  --background: oklch(0.98 0.01 220);
-  --foreground: oklch(0.22 0.035 200);
-  
-  --card: oklch(0.995 0.005 220);
-  --card-foreground: oklch(0.22 0.035 200);
-  
-  --popover: oklch(0.995 0.005 220);
-  --popover-foreground: oklch(0.22 0.035 200);
+  /* Button-Focused Modern Light - Pure White */
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.22 0.01 200);
+
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.22 0.01 200);
+
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.22 0.01 200);
 
   /* 🚀 Primary Button: Bold lifted teal */
-  --primary: oklch(0.22 0.05 200);     /* Slightly lighter #002428 */
+  --primary: oklch(0.22 0.05 200);
+  /* Slightly lighter #002428 */
   --primary-foreground: oklch(0.995 0.01 220);
 
   /* Secondary: Perfect complement */
-  --secondary: oklch(0.92 0.04 210);   /* Teal-tinted gray */
-  --secondary-foreground: oklch(0.22 0.035 200);
+  --secondary: oklch(0.95 0.01 200);
+  /* Neutral gray */
+  --secondary-foreground: oklch(0.22 0.01 200);
 
   /* Premium accent */
-  --accent: oklch(0.28 0.08 195);      /* Vibrant teal */
+  --accent: oklch(0.28 0.08 195);
+  /* Vibrant teal */
   --accent-foreground: oklch(0.995 0.005 220);
 
   /* Muted */
-  --muted: oklch(0.96 0.015 215);
-  --muted-foreground: oklch(0.55 0.03 205);
+  --muted: oklch(0.97 0.01 200);
+  --muted-foreground: oklch(0.55 0.01 200);
 
   /* Danger */
   --destructive: oklch(0.58 0.20 25);
   --destructive-foreground: oklch(1 0 0);
 
   /* Forms */
-  --border: oklch(0.92 0.015 210);
-  --input: oklch(0.995 0.005 220);
-  --ring: oklch(0.28 0.08 195);        /* Teal ring */
+  --border: oklch(0.92 0.01 200);
+  --input: oklch(1 0 0);
+  --ring: oklch(0.28 0.08 195);
+  /* Teal ring */
 
   /* Charts */
   --chart-1: oklch(0.22 0.05 200);
@@ -45,17 +49,17 @@
   --chart-3: oklch(0.62 0.10 185);
   --chart-4: oklch(0.75 0.09 240);
   --chart-5: oklch(0.48 0.12 160);
-  
-  /* Sidebar (unchanged from previous) */
-  --sidebar: oklch(0.995 0.005 220);
-  --sidebar-foreground: oklch(0.22 0.035 200);
+
+  /* Sidebar */
+  --sidebar: oklch(1 0 0);
+  --sidebar-foreground: oklch(0.22 0.01 200);
   --sidebar-primary: oklch(0.18 0.03 200);
   --sidebar-primary-foreground: oklch(0.995 0.01 220);
-  --sidebar-accent: oklch(0.92 0.05 198);
+  --sidebar-accent: oklch(0.95 0.01 200);
   --sidebar-accent-foreground: oklch(0.18 0.03 200);
-  --sidebar-border: oklch(0.93 0.01 215);
+  --sidebar-border: oklch(0.93 0.01 200);
   --sidebar-ring: oklch(0.52 0.14 195);
-  
+
   --radius: 0.75rem;
 }
 
@@ -66,7 +70,7 @@
   /* Dark Mode: #002428 depth with neon accents */
   --background: oklch(0.14 0.025 200);
   --foreground: oklch(0.96 0.008 210);
-  
+
   --card: oklch(0.18 0.025 200);
   --card-foreground: oklch(0.96 0.008 210);
   --popover: oklch(0.16 0.03 200);
@@ -83,8 +87,9 @@
   /* Muted */
   --muted: oklch(0.22 0.02 200);
   --muted-foreground: oklch(0.72 0.03 210);
-  
-  --accent: oklch(0.48 0.14 195); /* Neon teal glow */
+
+  --accent: oklch(0.48 0.14 195);
+  /* Neon teal glow */
   --accent-foreground: oklch(0.14 0.025 200);
 
   /* Destructive */
@@ -95,14 +100,14 @@
   --border: oklch(0.28 0.035 200);
   --input: oklch(0.24 0.03 200);
   --ring: oklch(0.48 0.14 195);
-  
+
   /* Charts */
   --chart-1: oklch(0.38 0.07 200);
   --chart-2: oklch(0.55 0.10 220);
   --chart-3: oklch(0.72 0.14 180);
   --chart-4: oklch(0.85 0.12 240);
   --chart-5: oklch(0.60 0.18 150);
-  
+
   /* Dark sidebar - High contrast */
   --sidebar: oklch(0.20 0.03 200);
   --sidebar-foreground: oklch(0.96 0.008 210);
@@ -159,10 +164,11 @@
   * {
     @apply border-border outline-ring/50;
   }
+
   body {
     @apply bg-background text-foreground antialiased;
   }
-  
+
   /* Hide dev badges */
   [style*="position: fixed"][style*="bottom"][style*="left"],
   [class*="fixed"][class*="bottom"][class*="left"]:not([class*="sidebar"]):not([class*="toast"]) {

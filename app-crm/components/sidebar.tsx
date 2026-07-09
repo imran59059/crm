@@ -92,7 +92,7 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
       isCollapsed ? "w-16" : "w-64"
     )}>
       {/* Logo */}
-      <div className="py-6 px-2 border-b border-sidebar-border h-16 flex items-center">
+      <div className="py-6 px-2 h-16 flex items-center">
         <div className="flex items-center gap-2">
           <div className={cn("w-12 h-12 rounded-lg flex-shrink-0", isCollapsed ? "w-10 h-10" : "w-8 h-8")}>
             <Image

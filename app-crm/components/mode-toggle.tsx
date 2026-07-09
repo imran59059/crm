@@ -32,7 +32,7 @@ export function ModeToggle() {
       variant="outline"
       size="icon"
       onClick={toggleTheme}
-      className="h-9 w-9 border-border bg-background hover:bg-muted transition-all duration-300"
+      className="h-9 w-9 bg-background border-0 shadow-none hover:bg-muted transition-all duration-300"
       title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
     >
       <Sun className="h-[1.2rem] w-[1.2rem] rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0 text-muted-foreground" />

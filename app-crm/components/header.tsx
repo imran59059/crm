@@ -53,7 +53,7 @@ export function Header({ currentView, isCollapsed, onToggle, isMobileMenuOpen, o
   }
 
   return (
-    <header className="border-b border-border bg-card h-16 flex items-center justify-between px-6">
+    <header className="border-b border-border bg-card h-12 flex items-center justify-between px-6">
       <div className="flex items-center gap-4">
         {/* Mobile Menu Button */}
         <button
@@ -63,7 +63,6 @@ export function Header({ currentView, isCollapsed, onToggle, isMobileMenuOpen, o
         >
           <Menu size={20} className="text-muted-foreground" />
         </button>
-
         {/* Desktop Toggle Button */}
         <button
           onClick={onToggle}
