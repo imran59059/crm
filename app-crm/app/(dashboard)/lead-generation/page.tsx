@@ -49,6 +49,7 @@ import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/
 import { toast } from "sonner"
 import { useUsers } from "@/hooks/queries/use-users"
 import { useImportLeads } from "@/hooks/queries/use-leads"
+import { apiClient } from "@/lib/api/client"
 
 interface CompanyProfile {
     id: string
@@ -305,6 +306,7 @@ export default function LeadGenerationPage() {
 
     const [showFilters, setShowFilters] = useState(true)
     const [activeTab, setActiveTab] = useState<"total" | "net_new" | "saved">("total")
+    const [pageSize, setPageSize] = useState<number>(100)
 
     // 9 Categories Filter States
     // 1. Company Identity
@@ -487,28 +489,58 @@ export default function LeadGenerationPage() {
     }
 
     // Simulated PDL Search Execution
-    const triggerSearch = () => {
+    const triggerSearch = async () => {
         setIsSearching(true)
-        setTimeout(() => {
+        try {
+            const response = await apiClient.post<any>('/companies/search', { sql: compiledSQL, size: pageSize })
+            if (response.success && response.data) {
+                const mappedCompanies: CompanyProfile[] = response.data.map((c: any) => {
+                    const firstLetter = (c.display_name || c.name || "C").charAt(0).toUpperCase()
+                    const colors = [
+                        "bg-red-500 text-white",
+                        "bg-amber-500 text-black",
+                        "bg-blue-600 text-white",
+                        "bg-teal-600 text-white",
+                        "bg-rose-600 text-white",
+                        "bg-lime-600 text-white",
+                    ]
+                    const randomColor = colors[Math.floor(Math.random() * colors.length)]
+
+                    return {
+                        id: c.id || Math.random().toString(),
+                        name: c.name || "",
+                        display_name: c.display_name || c.name || "Unnamed Company",
+                        logo_color: randomColor,
+                        logo_letter: firstLetter,
+                        size: c.size || "1-10",
+                        employee_count: c.employee_count || 0,
+                        founded: c.founded || 0,
+                        industry: c.industry || "Unknown",
+                        location: {
+                            locality: c.location?.locality || "",
+                            region: c.location?.region || "",
+                            country: c.location?.country || ""
+                        },
+                        website: c.website || "",
+                        linkedin_url: c.linkedin_url || "",
+                        twitter_url: c.twitter_url || "",
+                        facebook_url: c.facebook_url || "",
+                        headline: c.headline || "",
+                        type: c.type || "private",
+                        inferred_revenue: c.inferred_revenue || "Unknown",
+                        growth_rate_12m: c.employee_growth_rate_12m || "0%"
+                    }
+                })
+                setCompanies(mappedCompanies)
+                toast.success(`Search completed. Found ${response.total || mappedCompanies.length} companies.`)
+            } else {
+                toast.error("Failed to retrieve matching companies")
+            }
+        } catch (error: any) {
+            toast.error(error.message || "An error occurred while connecting to the search service")
+        } finally {
             setIsSearching(false)
-            let results = [...initialMockCompanies]
-
-            if (displayName) {
-                results = results.filter(c => c.display_name.toLowerCase().includes(displayName.toLowerCase()))
-            }
-            if (country) {
-                results = results.filter(c => c.location.country.toLowerCase().includes(country.toLowerCase()))
-            }
-            if (industry) {
-                results = results.filter(c => c.industry.toLowerCase().includes(industry.toLowerCase()))
-            }
-            if (selectedSizes.length > 0) {
-                results = results.filter(c => selectedSizes.includes(c.size))
-            }
-
-            setCompanies(results)
-            toast.success(`Sandbox Search completed. Found ${results.length} companies matching schema filters.`)
-        }, 850)
+        }
     }
 
     // Import Leads logic
@@ -575,7 +607,7 @@ export default function LeadGenerationPage() {
     // SQL Query representation builder
     const compiledSQL = useMemo(() => {
         const conditions: string[] = []
-        if (canonicalName) conditions.push(`name = '${canonicalName}'`)
+        if (canonicalName) conditions.push(`name LIKE '%${canonicalName}%'`)
         if (displayName) conditions.push(`display_name LIKE '%${displayName}%'`)
         if (companyType) conditions.push(`type = '${companyType}'`)
         if (country) conditions.push(`location.country = '${country}'`)
@@ -588,7 +620,7 @@ export default function LeadGenerationPage() {
         if (inferredRevenue) conditions.push(`inferred_revenue = '${inferredRevenue}'`)
         if (totalFunding) conditions.push(`total_funding_raised > '${totalFunding}'`)
 
-        return `SELECT * FROM company ${conditions.length > 0 ? `\nWHERE ${conditions.join("\n  AND ")}` : ""}`
+        return `SELECT * FROM company${conditions.length > 0 ? ` WHERE ${conditions.join(" AND ")};` : ";"}`
     }, [canonicalName, displayName, companyType, country, locality, industry, selectedSizes, websiteDomain, inferredRevenue, totalFunding])
 
     return (
@@ -1233,14 +1265,15 @@ export default function LeadGenerationPage() {
                     <div className="flex items-center justify-between border-t border-border bg-card px-6 text-xs font-semibold text-muted-foreground shrink-0">
                         <div className="flex items-center gap-1.5">
                             <span>Show</span>
-                            <Select defaultValue="30">
+                            <Select value={pageSize.toString()} onValueChange={(val) => setPageSize(Number(val))}>
                                 <SelectTrigger className="h-7 text-xs">
-                                    <SelectValue placeholder="30" />
+                                    <SelectValue placeholder={pageSize.toString()} />
                                 </SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="10" className="text-xs">10</SelectItem>
                                     <SelectItem value="30" className="text-xs">30</SelectItem>
                                     <SelectItem value="50" className="text-xs">50</SelectItem>
+                                    <SelectItem value="100" className="text-xs">100</SelectItem>
                                 </SelectContent>
                             </Select>
                             <span>of 7.922M companies</span>
