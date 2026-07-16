@@ -10,10 +10,10 @@ export default function LoginPage() {
                     <div className="flex items-center gap-6">
                         {/* Logo */}
                         <div className="relative h-20 w-16">
-                            <Image src="/images/vitwo-logo.png" alt="ViTWO Logo" width={100} height={100} />
+                            <Image className="rounded-md" src="/images/android-chrome-192x192.png" alt="WAZO Logo" width={100} height={100} />
                         </div>
                         <h1 className="text-3xl font-medium tracking-wide text-foreground lg:text-4xl">
-                            ViTWO
+                            WAZO
                         </h1>
                     </div>
                     <p className="text-sm text-muted-foreground mt-1 font-medium italic text-center">Track, manage and resolve customer support requests seamlessly.</p>
@@ -26,7 +26,7 @@ export default function LoginPage() {
                         <p className="mb-10 text-[10px] uppercase tracking-[0.3em] text-muted-foreground">
                             Please login to admin dashboard.
                         </p>
-                        
+
                         <LoginForm />
                     </div>
                 </div>

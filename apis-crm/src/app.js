@@ -74,6 +74,7 @@ app.use('/api/support', supportRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/customers', customerRoutes);
 app.use('/api/companies', require('./routes/companies'));
+app.use('/api/person', require('./routes/person'));
 app.use('/api/scoring', scoringRoutes);
 app.use('/api/statuses', statusRoutes);
 app.use('/api/tasks', require('./routes/tasks'));

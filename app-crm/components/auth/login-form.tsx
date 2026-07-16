@@ -46,7 +46,7 @@ export function LoginForm() {
                         id="email"
                         type="email"
                         placeholder="USERNAME"
-                        className="h-12 border border-primary/10 rounded-sm text-black placeholder:text-gray-400 placeholder:tracking-widest focus-visible:ring-0 focus-visible:ring-offset-0 text-[11px]"
+                        className="h-12 border border-primary/200 rounded-sm text-primary/800 placeholder:text-gray-400 placeholder:tracking-widest focus-visible:ring-0 focus-visible:ring-offset-0 text-[11px]"
                         {...register("email")}
                         disabled={isSubmitting}
                     />
@@ -60,7 +60,7 @@ export function LoginForm() {
                         id="password"
                         type="password"
                         placeholder="PASSWORD"
-                        className="h-12 border border-primary/10 rounded-sm text-black placeholder:text-gray-400 placeholder:tracking-widest focus-visible:ring-0 focus-visible:ring-offset-0 text-[11px]"
+                        className="h-12 border border-primary/200 rounded-sm text-primary/800 placeholder:text-gray-400 placeholder:tracking-widest focus-visible:ring-0 focus-visible:ring-offset-0 text-[11px]"
                         {...register("password")}
                         disabled={isSubmitting}
                     />

@@ -1,0 +1,787 @@
+"use client"
+
+import { useState, useMemo } from "react"
+import { useRouter } from "next/navigation"
+import {
+    Building2,
+    Sparkles,
+    Search,
+    Database,
+    Plus,
+    Trash2,
+    Check,
+    ExternalLink,
+    Lock,
+    Loader2,
+    SlidersHorizontal,
+    FileCode,
+    Users,
+    Layers,
+    HelpCircle,
+    TrendingUp,
+    MapPin,
+    Calendar,
+    AlertCircle,
+    Eye,
+    EyeOff,
+    ChevronDown,
+    ArrowUpDown,
+    Settings,
+    Share2,
+"use client"
+
+import { useState, useMemo } from "react"
+import { useRouter } from "next/navigation"
+import {
+    Building2,
+    Sparkles,
+    Search,
+    Database,
+    Plus,
+    Trash2,
+    Check,
+    ExternalLink,
+    Lock,
+    Loader2,
+    SlidersHorizontal,
+    FileCode,
+    Users,
+    Layers,
+    HelpCircle,
+    TrendingUp,
+    MapPin,
+    Calendar,
+    AlertCircle,
+    Eye,
+    EyeOff,
+    ChevronDown,
+    ArrowUpDown,
+    Settings,
+    Share2,
+    Workflow,
+    Sparkle,
+    Link as LinkIcon,
+    Briefcase,
+    Facebook,
+    Twitter,
+    PlusCircle,
+    Info,
+    Mail,
+    Phone,
+    GraduationCap,
+    Clock,
+    ArrowUpRight,
+    Globe,
+    Copy,
+    Building
+} from "lucide-react"
+
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Badge } from "@/components/ui/badge"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+        if (jobTitle) count++
+        if (locality) count++
+        if (region) count++
+        if (country) count++
+        if (continent) count++
+        if (companyName) count++
+        if (companySize) count++
+        if (industry) count++
+        if (hasWorkEmail) count++
+        if (hasPersonalEmail) count++
+        if (hasMobilePhone) count++
+        if (linkedinUrl) count++
+        count += skills.length
+        count += interests.length
+        return count
+    }, [
+        firstName, lastName, jobTitle, locality, region, country, continent,
+        companyName, companySize, industry, hasWorkEmail, hasPersonalEmail, hasMobilePhone,
+        linkedinUrl, skills, interests
+    ])
+
+    // Clear all filters handler
+    const handleClearFilters = () => {
+        setFirstName("")
+        setLastName("")
+        setJobTitle("")
+        setLocality("")
+        setRegion("")
+        setCountry("")
+        setContinent("")
+        setCompanyName("")
+        setCompanySize("")
+        setIndustry("")
+        setHasWorkEmail(false)
+        setHasPersonalEmail(false)
+        setHasMobilePhone(false)
+        setLinkedinUrl("")
+        setSkills([])
+        setInterests([])
+        toast.info("All target search filters cleared")
+    }
+
+    // Simulated PDL Search Execution
+    const triggerSearch = async () => {
+        setIsSearching(true)
+        try {
+            const response = await apiClient.post<any>('/person/search', { sql: compiledSQL, size: pageSize })
+            if (response.success && response.data) {
+                const mappedPeople: PersonProfile[] = response.data.map((p: any) => {
+                    const firstLetter = (p.first_name || "U").charAt(0).toUpperCase()
+                    const colors = [
+                        "bg-red-500 text-white", "bg-amber-500 text-black", "bg-blue-600 text-white",
+                        "bg-teal-600 text-white", "bg-rose-600 text-white", "bg-lime-600 text-white",
+                    ]
+                    const randomColor = colors[Math.floor(Math.random() * colors.length)]
+
+                    return {
+                        id: p.id || Math.random().toString(),
+                        full_name: p.full_name || `${p.first_name} ${p.last_name}`,
+                        first_name: p.first_name || "",
+                        last_name: p.last_name || "",
+                        job_title: p.job_title || "",
+                        job_company_name: p.job_company_name || "",
+                        industry: p.industry || "",
+                        location_name: p.location_name || "",
+                        location: {
+                            locality: p.location_locality || "",
+                            region: p.location_region || "",
+                            country: p.location_country || "",
+                        },
+                        work_email: p.work_email || "",
+                        personal_emails: p.personal_emails || [],
+                        mobile_phone: p.mobile_phone || "",
+                        linkedin_url: p.linkedin_url || "",
+                        facebook_url: p.facebook_url || "",
+                        twitter_url: p.twitter_url || "",
+                        github_url: p.github_url || "",
+                        skills: p.skills || [],
+                        experience: p.experience || [],
+                        education: p.education || [],
+                        avatar_color: randomColor,
+                        avatar_letter: firstLetter
+                    }
+                })
+                setPeople(mappedPeople)
+                toast.success(`Search completed. Found ${response.total || mappedPeople.length} people.`)
+            } else {
+                toast.error("Failed to retrieve matching people")
+            }
+        } catch (error: any) {
+            toast.error(error.message || "An error occurred while connecting to the search service")
+        } finally {
+            setIsSearching(false)
+        }
+    }
+
+    // Import Leads logic
+    const handleBulkImport = () => {
+        if (selectedPersonIds.length === 0) {
+            toast.error("Please select at least one person to import")
+            return
+        }
+
+        const selectedList = people.filter(p => selectedPersonIds.includes(p.id))
+
+        const leadsToImport = selectedList.map(p => {
+            return {
+                first_name: p.first_name,
+                last_name: p.last_name,
+                email: p.work_email || p.personal_emails[0] || "",
+                company_name: p.job_company_name,
+                job_title: p.job_title,
+                industry: p.industry,
+                country: p.location.country,
+                website: "",
+                source: leadSource,
+                owner_id: leadOwnerId || undefined
+            }
+        })
+
+        importLeadsMutation.mutate(leadsToImport, {
+            onSuccess: () => {
+                setPeople(prev => prev.map(p =>
+                    selectedPersonIds.includes(p.id) ? { ...p, isSaved: true } : p
+                ))
+                setSelectedPersonIds([])
+            }
+        })
+    }
+
+    const handleSaveSingle = (personId: string) => {
+        const p = people.find(p => p.id === personId)
+        if (!p) return
+
+        const lead = {
+            first_name: p.first_name,
+            last_name: p.last_name,
+            email: p.work_email || p.personal_emails[0] || "",
+            company_name: p.job_company_name,
+            job_title: p.job_title,
+            industry: p.industry,
+            country: p.location.country,
+            website: "",
+            source: leadSource,
+            owner_id: leadOwnerId || undefined
+        }
+
+        importLeadsMutation.mutate([lead], {
+            onSuccess: () => {
+                setPeople(prev => prev.map(p =>
+                    p.id === personId ? { ...p, isSaved: true } : p
+                ))
+            }
+        })
+    }
+
+    // SQL Query representation builder
+    const compiledSQL = useMemo(() => {
+        const conditions: string[] = []
+        if (firstName) conditions.push(`first_name LIKE '%${firstName}%'`)
+        if (lastName) conditions.push(`last_name LIKE '%${lastName}%'`)
+        if (jobTitle) conditions.push(`job_title LIKE '%${jobTitle}%'`)
+        if (locality) conditions.push(`location_locality = '${locality}'`)
+        if (region) conditions.push(`location_region = '${region}'`)
+        if (country) conditions.push(`location_country = '${country}'`)
+        if (companyName) conditions.push(`job_company_name LIKE '%${companyName}%'`)
+        if (industry) conditions.push(`industry = '${industry}'`)
+        if (hasWorkEmail) conditions.push(`work_email IS NOT NULL`)
+        if (hasPersonalEmail) conditions.push(`personal_emails IS NOT NULL`)
+        if (hasMobilePhone) conditions.push(`mobile_phone IS NOT NULL`)
+
+        return `SELECT * FROM person${conditions.length > 0 ? ` WHERE ${conditions.join(" AND ")};` : ";"}`
+    }, [firstName, lastName, jobTitle, locality, region, country, companyName, industry, hasWorkEmail, hasPersonalEmail, hasMobilePhone])
+
+
+    return (
+        <div className="flex flex-col h-[calc(100vh-48px)] bg-background text-foreground overflow-hidden">
+            {/* Top Header */}
+            <div className="flex items-center justify-between px-6 pt-2.5 bg-card/60 backdrop-blur-sm">
+                <div className="flex items-center gap-3">
+                    <Tabs value="people" onValueChange={(v) => { if (v === 'companies') router.push('/lead-generation/company-data'); }}>
+                        <TabsList className="grid w-64 grid-cols-2 h-8">
+                            <TabsTrigger value="companies" className="text-xs">Company Data</TabsTrigger>
+                            <TabsTrigger value="people" className="text-xs">Person Data</TabsTrigger>
+                        </TabsList>
+                    </Tabs>
+                </div>
+
+                <div className="flex items-center gap-3">
+                    <div className="text-xs text-muted-foreground mr-2 font-medium flex items-center gap-1">
+                        <Database className="h-3.5 w-3.5 text-primary" /> <strong>75 credits</strong> remaining
+                    </div>
+
+                    <Select value={leadOwnerId} onValueChange={setLeadOwnerId}>
+                        <SelectTrigger className="w-[160px] text-xs !h-6 border border-primary/40 rounded-xs">
+                            <SelectValue placeholder="Assign Lead Owner" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {users.map((u: any) => (
+                                <SelectItem key={u.id} value={u.id} className="text-xs">
+                                    {u.first_name} {u.last_name || ""}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+
+                    <Button
+                        className="h-6 rounded-xs text-xs font-bold bg-primary hover:bg-primary/95 flex items-center gap-1"
+                        onClick={handleBulkImport}
+                        disabled={selectedPersonIds.length === 0 || importLeadsMutation.isPending}
+                    >
+                        {importLeadsMutation.isPending ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                            <Plus className="h-3.5 w-3.5" />
+                        )}
+                        Import ({selectedPersonIds.length})
+                    </Button>
+                </div>
+            </div>
+
+            {/* Apollo Action Bar */}
+            <div className="flex flex-wrap items-center justify-between border-b px-6 py-1.5 bg-card/30 gap-4">
+                <div className="flex items-center gap-3">
+                    <Select value="default" onValueChange={() => { }}>
+                        <SelectTrigger className="w-[140px] text-xs h-8 border-none bg-transparent hover:bg-muted font-semibold shadow-none">
+                            <SelectValue placeholder="Default view" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="default" className="text-xs">Default view</SelectItem>
+                            <SelectItem value="saved" className="text-xs">Saved Searches</SelectItem>
+                        </SelectContent>
+                    </Select>
+
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-8 text-xs border-none shadow-none font-bold text-muted-foreground flex items-center gap-1.5"
+                        onClick={() => setShowFilters(!showFilters)}
+                    >
+                        {showFilters ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                        {showFilters ? "Hide Filters" : "Show Filters"} {activeFiltersCount > 0 && `(${activeFiltersCount})`}
+                    </Button>
+
+                    <div className="relative w-[220px]">
+                        <Search className="absolute left-2.5 top-[5px] h-3.5 w-3.5 text-muted-foreground/60" />
+                        <Input
+                            placeholder="Search people..."
+                            className="pl-8 h-6 text-xs rounded-xs bg-background border-primary/40 focus-visible:ring-primary w-full"
+                        />
+                    </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                    <Button variant="ghost" size="sm" className="h-8 text-xs font-semibold text-primary hover:bg-primary/5 flex items-center gap-1">
+                        <Sparkle className="h-3.5 w-3.5 text-amber-500" /> Research with AI
+                    </Button>
+                    <Button variant="ghost" size="sm" className="h-8 text-xs font-medium text-muted-foreground flex items-center gap-1">
+                        <Workflow className="h-3.5 w-3.5" /> Create workflow
+                    </Button>
+                    <Button variant="ghost" size="sm" className="h-8 text-xs font-medium text-muted-foreground" onClick={triggerSearch}>
+                        Save as new search
+                    </Button>
+                    <Button variant="ghost" size="sm" className="h-8 text-xs font-medium text-muted-foreground flex items-center gap-1">
+                        <ArrowUpDown className="h-3.5 w-3.5" /> Sort
+                    </Button>
+                    <Button variant="ghost" size="sm" className="h-8 text-xs font-medium text-muted-foreground">
+                        <Settings className="h-3.5 w-3.5" />
+                    </Button>
+                </div>
+            </div>
+
+            {/* Main Content Area */}
+            <div className="flex flex-1 overflow-hidden">
+                {/* Left Sidebar: 9 Categories Accordion Filters */}
+                {showFilters && (
+                    <div className="w-[300px] border-r bg-card/40 flex flex-col justify-between shrink-0 h-full overflow-hidden">
+                        <div className="flex-1 overflow-y-auto">
+                            {/* Quick Tabs Grid */}
+                            <div className="px-6 border-b bg-card/10 flex items-center shrink-0">
+                                <div className="flex gap-4">
+                                    <button
+                                        className={`flex flex-col items-center justify-center px-4 py-2 border-b-2 transition-all ${activeTab === "total"
+                                            ? "border-primary text-primary"
+                                            : "border-transparent text-muted-foreground hover:text-foreground"
+                                            }`}
+                                        onClick={() => setActiveTab("total")}
+                                    >
+                                        <span className="text-xs font-bold">Total</span>
+                                        <span className="mt-1 bg-muted border font-bold px-2 py-0.5 rounded text-[10px] text-foreground">
+                                            7.9M
+                                        </span>
+                                    </button>
+
+                                    <button
+                                        className={`flex flex-col items-center justify-center px-4 py-2 border-b-2 transition-all ${activeTab === "net_new"
+                                            ? "border-primary text-primary"
+                                            : "border-transparent text-muted-foreground hover:text-foreground"
+                                            }`}
+                                        onClick={() => setActiveTab("net_new")}
+                                    >
+                                        <span className="text-xs font-bold">Net New</span>
+                                        <span className="mt-1 bg-muted border font-bold px-2 py-0.5 rounded text-[10px] text-foreground">
+                                            7.9M
+                                        </span>
+                                    </button>
+
+                                    <button
+                                        className={`flex flex-col items-center justify-center px-4 py-2 border-b-2 transition-all ${activeTab === "saved"
+                                            ? "border-primary text-primary"
+                                            : "border-transparent text-muted-foreground hover:text-foreground"
+                                            }`}
+                                        onClick={() => setActiveTab("saved")}
+                                    >
+                                        <span className="text-xs font-bold">Saved</span>
+                                        <span className="mt-1 bg-muted border font-bold px-2 py-0.5 rounded text-[10px] text-foreground">
+                                            0
+                                        </span>
+                                    </button>
+                                </div>
+                            </div>
+<Accordion type="multiple" defaultValue={["identity", "location"]} className="w-full">
+                                {/* 1. Person Identity */}
+                                <AccordionItem value="identity" className="border-b px-4 py-0.5">
+                                    <AccordionTrigger className="text-xs font-bold hover:no-underline py-3 text-muted-foreground uppercase tracking-wider flex justify-between">
+                                        <span>Person Identity</span>
+                                    </AccordionTrigger>
+                                    <AccordionContent className="pb-3 space-y-3">
+                                        <div className="space-y-1">
+                                            <Label className="text-[10px] font-medium text-muted-foreground">First Name</Label>
+                                            <Input placeholder="e.g. John" className="h-8 text-xs bg-background" value={firstName} onChange={(e) => setFirstName(e.target.value)} />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-[10px] font-medium text-muted-foreground">Last Name</Label>
+                                            <Input placeholder="e.g. Doe" className="h-8 text-xs bg-background" value={lastName} onChange={(e) => setLastName(e.target.value)} />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-[10px] font-medium text-muted-foreground">Job Title</Label>
+                                            <Input placeholder="e.g. Software Engineer" className="h-8 text-xs bg-background" value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} />
+                                        </div>
+                                    </AccordionContent>
+                                </AccordionItem>
+
+                                {/* 2. Location */}
+                                <AccordionItem value="location" className="border-b px-4 py-0.5">
+                                    <AccordionTrigger className="text-xs font-bold hover:no-underline py-3 text-muted-foreground uppercase tracking-wider flex justify-between">
+                                        <span>Location</span>
+                                    </AccordionTrigger>
+                                    <AccordionContent className="pb-3 space-y-3">
+                                        <div className="space-y-1">
+                                            <Label className="text-[10px] font-medium text-muted-foreground">Locality / City</Label>
+                                            <Input placeholder="e.g. Austin" className="h-8 text-xs bg-background" value={locality} onChange={(e) => setLocality(e.target.value)} />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-[10px] font-medium text-muted-foreground">Region / State</Label>
+                                            <Input placeholder="e.g. Texas" className="h-8 text-xs bg-background" value={region} onChange={(e) => setRegion(e.target.value)} />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-[10px] font-medium text-muted-foreground">Country</Label>
+                                            <Input placeholder="e.g. United States" className="h-8 text-xs bg-background" value={country} onChange={(e) => setCountry(e.target.value)} />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-[10px] font-medium text-muted-foreground">Continent</Label>
+                                            <Input placeholder="e.g. North America" className="h-8 text-xs bg-background" value={continent} onChange={(e) => setContinent(e.target.value)} />
+                                        </div>
+                                    </AccordionContent>
+                                </AccordionItem>
+
+                                {/* 3. Current Company */}
+                                <AccordionItem value="company" className="border-b px-4 py-0.5">
+                                    <AccordionTrigger className="text-xs font-bold hover:no-underline py-3 text-muted-foreground uppercase tracking-wider flex justify-between">
+                                        <span>Current Company</span>
+                                    </AccordionTrigger>
+                                    <AccordionContent className="pb-3 space-y-3">
+                                        <div className="space-y-1">
+                                            <Label className="text-[10px] font-medium text-muted-foreground">Company Name</Label>
+                                            <Input placeholder="e.g. Google" className="h-8 text-xs bg-background" value={companyName} onChange={(e) => setCompanyName(e.target.value)} />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-[10px] font-medium text-muted-foreground">Industry</Label>
+                                            <Input placeholder="e.g. software development" className="h-8 text-xs bg-background" value={industry} onChange={(e) => setIndustry(e.target.value)} />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-[10px] font-medium text-muted-foreground">Company Size</Label>
+                                            <Input placeholder="e.g. 1000-5000" className="h-8 text-xs bg-background" value={companySize} onChange={(e) => setCompanySize(e.target.value)} />
+                                        </div>
+                                    </AccordionContent>
+                                </AccordionItem>
+
+                                {/* 4. Contact Info */}
+                                <AccordionItem value="contact" className="border-b px-4 py-0.5">
+                                    <AccordionTrigger className="text-xs font-bold hover:no-underline py-3 text-muted-foreground uppercase tracking-wider flex justify-between">
+                                        <span>Contact Requirements</span>
+                                    </AccordionTrigger>
+                                    <AccordionContent className="pb-3 space-y-3">
+                                        <div className="flex items-center space-x-2">
+                                            <Checkbox id="work_email" checked={hasWorkEmail} onCheckedChange={(c) => setHasWorkEmail(c as boolean)} />
+                                            <label htmlFor="work_email" className="text-xs font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">Has Work Email</label>
+                                        </div>
+                                        <div className="flex items-center space-x-2">
+                                            <Checkbox id="personal_email" checked={hasPersonalEmail} onCheckedChange={(c) => setHasPersonalEmail(c as boolean)} />
+                                            <label htmlFor="personal_email" className="text-xs font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">Has Personal Email</label>
+                                        </div>
+                                        <div className="flex items-center space-x-2">
+                                            <Checkbox id="mobile_phone" checked={hasMobilePhone} onCheckedChange={(c) => setHasMobilePhone(c as boolean)} />
+                                            <label htmlFor="mobile_phone" className="text-xs font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">Has Mobile Phone</label>
+                                        </div>
+                                    </AccordionContent>
+                                </AccordionItem>
+
+                                {/* 5. Social & Attributes */}
+                                <AccordionItem value="social" className="border-b px-4 py-0.5">
+                                    <AccordionTrigger className="text-xs font-bold hover:no-underline py-3 text-muted-foreground uppercase tracking-wider flex justify-between">
+                                        <span>Social & Attributes</span>
+                                    </AccordionTrigger>
+                                    <AccordionContent className="pb-3 space-y-3">
+                                        <div className="space-y-1">
+                                            <Label className="text-[10px] font-medium text-muted-foreground">LinkedIn URL</Label>
+                                            <Input placeholder="linkedin.com/in/..." className="h-8 text-xs bg-background" value={linkedinUrl} onChange={(e) => setLinkedinUrl(e.target.value)} />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-[10px] font-medium text-muted-foreground">Skills</Label>
+                                            <form onSubmit={(e) => {
+                                                e.preventDefault()
+                                                if (skillInput.trim() && !skills.includes(skillInput.trim())) {
+                                                    setSkills(p => [...p, skillInput.trim()])
+                                                    setSkillInput("")
+                                                }
+                                            }} className="flex gap-1">
+                                                <Input placeholder="e.g. React" className="h-8 text-xs bg-background" value={skillInput} onChange={(e) => setSkillInput(e.target.value)} />
+                                                <Button type="submit" size="sm" variant="secondary" className="h-8 shrink-0">Add</Button>
+                                            </form>
+                                            <div className="flex flex-wrap gap-1 mt-1">
+                                                {skills.map(skill => (
+                                                    <Badge key={skill} variant="outline" className="text-[9px] px-1.5 py-0.5 flex items-center gap-1">
+                                                        {skill}
+                                                        <button type="button" onClick={() => setSkills(p => p.filter(s => s !== skill))}>?</button>
+                                                    </Badge>
+                                                ))}
+                                            </div>
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-[10px] font-medium text-muted-foreground">Interests</Label>
+                                            <form onSubmit={(e) => {
+                                                e.preventDefault()
+                                                if (interestInput.trim() && !interests.includes(interestInput.trim())) {
+                                                    setInterests(p => [...p, interestInput.trim()])
+                                                    setInterestInput("")
+                                                }
+                                            }} className="flex gap-1">
+                                                <Input placeholder="e.g. Machine Learning" className="h-8 text-xs bg-background" value={interestInput} onChange={(e) => setInterestInput(e.target.value)} />
+                                                <Button type="submit" size="sm" variant="secondary" className="h-8 shrink-0">Add</Button>
+                                            </form>
+                                            <div className="flex flex-wrap gap-1 mt-1">
+                                                {interests.map(interest => (
+                                                    <Badge key={interest} variant="outline" className="text-[9px] px-1.5 py-0.5 flex items-center gap-1">
+                                                        {interest}
+                                                        <button type="button" onClick={() => setInterests(p => p.filter(i => i !== interest))}>?</button>
+                                                    </Badge>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    </AccordionContent>
+                                </AccordionItem>
+                            </Accordion>
+
+                        </div>
+
+                        {/* Bottom Panel Actions */}
+                        <div className="px-4 border-t bg-card/60 flex items-center justify-between gap-3 shrink-0">
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                className="text-xs text-muted-foreground h-6 my-2 font-semibold flex-1"
+                                onClick={handleClearFilters}
+                            >
+                                Clear filters {activeFiltersCount > 0 && `(${activeFiltersCount})`}
+                            </Button>
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                className="text-xs h-6 font-semibold border-border/80 text-foreground flex-1 flex items-center justify-center gap-1.5"
+                                onClick={triggerSearch}
+                            >
+                                Apply
+                            </Button>
+                        </div>
+                    </div>
+                )}
+
+                {/* Right Content Table Area */}
+                <div className="flex-1 flex flex-col h-full overflow-hidden">
+
+
+                    {/* Companies Grid Table */}
+                    <div className="flex-1 overflow-auto space-y-6">
+                        <div className="relative">
+                            <div
+                                className="border border-border/80 overflow-x-auto bg-card"
+                                onScroll={(e) => {
+                                    const target = e.currentTarget;
+                                    setIsScrolled(target.scrollLeft > 0);
+                                }}
+                            >
+<table className="w-full text-sm">
+                                <thead>
+                                    <tr className="border-b bg-muted/40">
+                                        <th className="h-9 px-4 text-left font-medium text-muted-foreground w-10">
+                                            <Checkbox
+                                                checked={selectedPersonIds.length === people.length && people.length > 0}
+                                                onCheckedChange={(c) => setSelectedPersonIds(c ? people.map(p => p.id) : [])}
+                                            />
+                                        </th>
+                                        <th className="h-9 px-4 text-left font-medium text-muted-foreground">Full Name</th>
+                                        <th className="h-9 px-4 text-left font-medium text-muted-foreground">Company & Industry</th>
+                                        <th className="h-9 px-4 text-left font-medium text-muted-foreground">Location</th>
+                                        <th className="h-9 px-4 text-left font-medium text-muted-foreground">Contact</th>
+                                        <th className="h-9 px-4 text-left font-medium text-muted-foreground">Skills</th>
+                                        <th className="h-9 px-4 text-left font-medium text-muted-foreground">Links</th>
+                                        <th className="h-9 px-4 text-right font-medium text-muted-foreground w-[100px]">Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {isSearching ? (
+                                        <tr>
+                                            <td colSpan={8} className="h-32 text-center">
+                                                <div className="flex flex-col items-center justify-center text-muted-foreground">
+                                                    <Loader2 className="h-6 w-6 animate-spin mb-2" />
+                                                    <p className="text-sm">Searching people database...</p>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    ) : people.length === 0 ? (
+                                        <tr>
+                                            <td colSpan={8} className="h-32 text-center text-muted-foreground">
+                                                No people found matching your criteria.
+                                            </td>
+                                        </tr>
+                                    ) : (
+                                        people.map((p) => (
+                                            <tr key={p.id} className="border-b hover:bg-muted/20 transition-colors">
+                                                <td className="px-4 py-3">
+                                                    <Checkbox
+                                                        checked={selectedPersonIds.includes(p.id)}
+                                                        onCheckedChange={(c) => {
+                                                            if (c) setSelectedPersonIds(prev => [...prev, p.id])
+                                                            else setSelectedPersonIds(prev => prev.filter(id => id !== p.id))
+                                                        }}
+                                                    />
+                                                </td>
+                                                <td 
+                                                    className="px-4 py-3 cursor-pointer hover:bg-muted/30 transition-colors"
+                                                    onClick={() => setSelectedDrawerPerson(p)}
+                                                >
+                                                    <div className="flex items-center gap-3">
+                                                        <div className={`h-8 w-8 rounded flex items-center justify-center text-xs font-bold ${p.avatar_color || "bg-primary text-primary-foreground"}`}>
+                                                            {p.avatar_letter || p.first_name?.charAt(0) || "U"}
+                                                        </div>
+                                                        <div>
+                                                            <div className="font-semibold text-sm leading-none mb-1 text-foreground flex items-center gap-1.5">
+                                                                {p.full_name}
+                                                                {p.isSaved && <Badge variant="secondary" className="text-[9px] px-1 py-0 h-4 bg-primary/10 text-primary border-primary/20">Saved</Badge>}
+                                                            </div>
+                                                            <div className="text-xs text-muted-foreground line-clamp-1">{p.job_title}</div>
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                                <td className="px-4 py-3">
+                                                    <div className="text-sm font-medium text-foreground">{p.job_company_name || "Unknown"}</div>
+                                                    <div className="text-xs text-muted-foreground line-clamp-1 mt-0.5">{p.industry}</div>
+                                                </td>
+                                                <td className="px-4 py-3">
+                                                    <div className="flex items-center gap-1.5 text-sm text-foreground">
+                                                        <MapPin className="h-3 w-3 text-muted-foreground" />
+                                                        <span className="line-clamp-1">{p.location_name || "Unknown"}</span>
+                                                    </div>
+                                                </td>
+                                                <td className="px-4 py-3">
+                                                    <div className="flex flex-col gap-1">
+                                                        {(p.work_email || p.personal_emails?.length > 0) && (
+                                                            <div className="flex items-center gap-1.5 text-xs">
+                                                                <span className="h-2 w-2 rounded-full bg-emerald-500"></span>
+                                                                Email available
+                                                            </div>
+                                                        )}
+                                                        {p.mobile_phone && (
+                                                            <div className="flex items-center gap-1.5 text-xs">
+                                                                <span className="h-2 w-2 rounded-full bg-blue-500"></span>
+                                                                Phone available
+                                                            </div>
+                                                        )}
+                                                        {(!p.work_email && (!p.personal_emails || p.personal_emails.length === 0) && !p.mobile_phone) && (
+                                                            <span className="text-xs text-muted-foreground">No contact info</span>
+                                                        )}
+                                                    </div>
+                                                </td>
+                                                <td className="px-4 py-3">
+                                                    <div className="flex flex-wrap gap-1">
+                                                        {p.skills && p.skills.slice(0, 3).map((skill, i) => (
+                                                            <Badge key={i} variant="outline" className="text-[10px] font-normal px-1.5 py-0">
+                                                                {skill}
+                                                            </Badge>
+                                                        ))}
+                                                        {p.skills && p.skills.length > 3 && (
+                                                            <Badge variant="outline" className="text-[10px] font-normal px-1.5 py-0 bg-muted/50">
+                                                                +{p.skills.length - 3}
+                                                            </Badge>
+                                                        )}
+                                                    </div>
+                                                </td>
+                                                <td className="px-4 py-3">
+                                                    <div className="flex items-center gap-2">
+                                                        {p.linkedin_url && (
+                                                            <a href={`https://${p.linkedin_url}`} target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-blue-600 transition-colors">
+                                                                <LinkIcon className="h-4 w-4" />
+                                                            </a>
+                                                        )}
+                                                        {p.twitter_url && (
+                                                            <a href={`https://${p.twitter_url}`} target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-sky-500 transition-colors">
+                                                                <Twitter className="h-4 w-4" />
+                                                            </a>
+                                                        )}
+                                                        {p.github_url && (
+                                                            <a href={`https://${p.github_url}`} target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-foreground transition-colors">
+                                                                <FileCode className="h-4 w-4" />
+                                                            </a>
+                                                        )}
+                                                    </div>
+                                                </td>
+                                                <td className="px-4 py-3 text-right">
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        className={`h-8 px-2 text-xs font-semibold ${p.isSaved ? "text-primary bg-primary/10 hover:bg-primary/20" : "text-muted-foreground hover:text-primary hover:bg-primary/10"}`}
+                                                        onClick={() => !p.isSaved && handleSaveSingle(p.id)}
+                                                        disabled={p.isSaved || importLeadsMutation.isPending}
+                                                    >
+                                                        {p.isSaved ? (
+                                                            <><Check className="h-3.5 w-3.5 mr-1" /> Saved</>
+                                                        ) : (
+                                                            <><PlusCircle className="h-3.5 w-3.5 mr-1" /> Save</>
+                                                        )}
+                                                    </Button>
+                                                </td>
+                                            </tr>
+                                        ))
+                                    )}
+                                </tbody>
+                            </table>
+
+                            </div>
+                            {/* Sticky column right-edge shadow overlay — sits outside overflow container so it's never clipped */}
+                            {isScrolled && (
+                                <div
+                                    className="absolute top-0 bottom-0 pointer-events-none"
+                                    style={{
+                                        left: '305px',
+                                        width: '20px',
+                                        background: 'linear-gradient(to right, rgba(0,0,0,0.18), transparent)',
+                                        zIndex: 50,
+                                    }}
+                                />
+                            )}
+                        </div>
+                    </div>
+
+
+                    {/* Pagination Panel */}
+                    <div className="flex items-center justify-between border-t border-border bg-card px-6 text-xs font-semibold text-muted-foreground shrink-0">
+                        <div className="flex items-center gap-1.5">
+                            <span>Show</span>
+                            <Select value={pageSize.toString()} onValueChange={(val) => setPageSize(Number(val))}>
+                                <SelectTrigger className="h-7 text-xs">
+                                    <SelectValue placeholder={pageSize.toString()} />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="10" className="text-xs">10</SelectItem>
+                                    <SelectItem value="30" className="text-xs">30</SelectItem>
+                                    <SelectItem value="50" className="text-xs">50</SelectItem>
+                                    <SelectItem value="100" className="text-xs">100</SelectItem>
+                                </SelectContent>
+                            </Select>
+                            <span>of 15.4M people</span>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                            <Button variant="outline" size="sm" className="h-7 text-xs border-border/80 text-muted-foreground disabled:opacity-40" disabled>
+                                Prev
+                            </Button>
+                            <span className="font-bold text-foreground">1</span>
+                            <Button variant="outline" size="sm" className="h-7 text-xs border-border/80 text-muted-foreground">
+                                Next
+                            </Button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    )
+}
+

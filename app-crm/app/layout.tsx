@@ -10,25 +10,25 @@ const _geist = Geist({ subsets: ["latin"] });
 const _geistMono = Geist_Mono({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: 'ViTWO CRM',
+  title: 'WAZO CRM',
   description: 'Customer Relationship Management System',
   icons: {
     icon: [
       {
-        url: '/images/vitwo-logo.png',
+        url: '/images/favicon-32x32.png',
         media: '(prefers-color-scheme: light)',
       },
       {
-        url: '/images/vitwo-logo.png',
+        url: '/images/favicon-32x32.png',
         media: '(prefers-color-scheme: dark)',
       },
       {
-        url: '/images/vitwo-logo.png',
+        url: '/images/favicon-32x32.png',
         sizes: '64x64',
-        type: 'image/vitwo-logo.png',
+        type: 'image/favicon-32x32.png',
       },
     ],
-    apple: '/images/vitwo-logo.png',
+    apple: '/images/favicon-32x32.png',
   },
 }
 
@@ -51,7 +51,7 @@ export default function RootLayout({
             enableSystem
             disableTransitionOnChange
           >
-            {children}            
+            {children}
             <GlobalDrawer />
             <Toaster position="bottom-right" richColors />
           </ThemeProvider>

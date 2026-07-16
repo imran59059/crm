@@ -96,7 +96,7 @@ export function MobileSidebar({ activeView, setActiveView, isOpen, onClose }: Mo
                             <div className="flex items-center gap-2">
                                 <div className="w-8 h-8 rounded-lg flex-shrink-0">
                                     <Image
-                                        src="/images/vitwo-logo.png"
+                                        src="/images/android-chrome-192x192.png"
                                         alt="Logo"
                                         width={64}
                                         height={64}
@@ -104,8 +104,8 @@ export function MobileSidebar({ activeView, setActiveView, isOpen, onClose }: Mo
                                     />
                                 </div>
                                 <div className="flex flex-col overflow-hidden">
-                                    <span className="font-bold text-lg text-sidebar-foreground truncate" title={user?.tenant_name || "CRM"}>
-                                        {user?.tenant_name || "CRM"}
+                                    <span className="font-bold text-lg text-sidebar-foreground truncate" title={user?.tenant_name || "WAZO"}>
+                                        {user?.tenant_name || "WAZO"}
                                     </span>
                                     <span className="text-xs text-muted-foreground truncate" title={`${user?.first_name || ''} ${user?.last_name || ''} (${user?.role})`}>
                                         {user?.first_name ? `${user.first_name} ${user.last_name || ''}` : 'User'} <span className="opacity-75">({user?.role})</span>

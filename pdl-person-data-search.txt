@@ -1,0 +1,848 @@
+{
+"id":"MX0xE9V0TOgGRPpNQCLBLQ_0000"
+"full_name":"david winters"
+"first_name":"david"
+"middle_initial":"r"
+"middle_name":
+NULL
+"last_initial":"w"
+"last_name":"winters"
+"sex":"male"
+"birth_year":true
+"birth_date":true
+"linkedin_url":"linkedin.com/in/davidwinters"
+"linkedin_username":"davidwinters"
+"linkedin_id":"1688375"
+"facebook_url":"facebook.com/drwinters11"
+"facebook_username":"drwinters11"
+"facebook_id":"504165474"
+"twitter_url":"twitter.com/drwinters"
+"twitter_username":"drwinters"
+"github_url":"github.com/dwinters-gpsw"
+"github_username":"dwinters-gpsw"
+"work_email":true
+"personal_emails":true
+"recommended_personal_email":true
+"mobile_phone":true
+"industry":"computer software"
+"job_title":"senior data engineering manager"
+"job_title_role":"engineering"
+"job_title_sub_role":"data_engineering"
+"job_title_class":"research_and_development"
+"job_title_levels":[
+"senior"
+"manager"
+]
+"job_company_id":"RjhjJnYUCiAfXFyxCHLDQQ5opPrK"
+"job_company_name":"meta"
+"job_company_website":"meta.com"
+"job_company_size":"10001+"
+"job_company_founded":2004
+"job_company_industry":"computer software"
+"job_company_industry_v2":"software development"
+"job_company_linkedin_url":"linkedin.com/company/meta"
+"job_company_linkedin_id":"10667"
+"job_company_facebook_url":"facebook.com/meta"
+"job_company_twitter_url":
+NULL
+"job_company_location_name":"menlo park, california, united states"
+"job_company_location_locality":"menlo park"
+"job_company_location_metro":"san francisco, california"
+"job_company_location_region":"california"
+"job_company_location_geo":"37.43,-122.19"
+"job_company_location_street_address":"1 hacker way"
+"job_company_location_address_line_2":
+NULL
+"job_company_location_postal_code":"94025"
+"job_company_location_country":"united states"
+"job_company_location_continent":"north america"
+"job_last_changed":"2024-02-17"
+"job_last_verified":"2026-05-23"
+"job_start_date":"2020"
+"location_name":true
+"location_locality":true
+"location_metro":true
+"location_region":true
+"location_country":"united states"
+"location_continent":"north america"
+"location_street_address":true
+"location_address_line_2":
+NULL
+"location_postal_code":false
+"location_geo":true
+"location_last_updated":"2026-05-23"
+"phone_numbers":true
+"emails":true
+"interests":[
+"collecting"
+"collecting antiques"
+"cooking"
+"crafts"
+"donor"
+"electronics"
+"gourmet cooking"
+"home decoration"
+"home improvement"
+"investing"
+"kids"
+"movies"
+"music"
+"reading"
+"sports"
+"the arts"
+]
+"skills":[
+"agile methodologies"
+"amazon ec2"
+"amazon web services"
+"analytics"
+"angularjs"
+"apache"
+"apache hadoop"
+"apache hbase"
+"apache kafka"
+"apache spark"
+"apache spark streaming"
+"architecture"
+"architectures"
+"big data"
+"business intelligence"
+"cloud computing"
+"continuous integration"
+"data engineering"
+"data streaming"
+"databases"
+"e commerce"
+"engineering management"
+"enterprise software"
+"hadoop"
+"hbase"
+"hive"
+"integration"
+"java"
+"javascript"
+"jsp"
+]
+"location_names":true
+"regions":true
+"countries":[
+"united states"
+]
+"street_addresses":true
+"experience":[
+{
+"company":{
+"name":"meta"
+"size":"10001+"
+"id":"RjhjJnYUCiAfXFyxCHLDQQ5opPrK"
+"founded":2004
+"industry":"computer software"
+"industry_v2":"software development"
+"location":{
+"name":"menlo park, california, united states"
+"locality":"menlo park"
+"region":"california"
+"metro":"san francisco, california"
+"country":"united states"
+"continent":"north america"
+"street_address":"1 hacker way"
+"address_line_2":
+NULL
+"postal_code":"94025"
+"geo":"37.43,-122.19"
+}
+"linkedin_url":"linkedin.com/company/meta"
+"linkedin_id":"10667"
+"facebook_url":"facebook.com/meta"
+"twitter_url":
+NULL
+"website":"meta.com"
+}
+"location_names":[
+"menlo park, california, united states"
+]
+"end_date":
+NULL
+"start_date":"2020"
+"title":{
+"name":"senior data engineering manager"
+"class":"research_and_development"
+"role":"engineering"
+"sub_role":"data_engineering"
+"levels":[
+"senior"
+"manager"
+]
+}
+"is_primary":true
+}
+{
+"company":{
+"name":"meta"
+"size":"10001+"
+"id":"RjhjJnYUCiAfXFyxCHLDQQ5opPrK"
+"founded":2004
+"industry":"computer software"
+"industry_v2":"software development"
+"location":{
+"name":"menlo park, california, united states"
+"locality":"menlo park"
+"region":"california"
+"metro":"san francisco, california"
+"country":"united states"
+"continent":"north america"
+"street_address":"1 hacker way"
+"address_line_2":
+NULL
+"postal_code":"94025"
+"geo":"37.43,-122.19"
+}
+"linkedin_url":"linkedin.com/company/meta"
+"linkedin_id":"10667"
+"facebook_url":"facebook.com/meta"
+"twitter_url":
+NULL
+"website":"meta.com"
+}
+"location_names":[
+"menlo park, california, united states"
+]
+"end_date":
+NULL
+"start_date":"2024-01"
+"title":{
+"name":"senior data engineering manager - devinfra: developer ai productivity"
+"class":"research_and_development"
+"role":"engineering"
+"sub_role":
+NULL
+"levels":[
+"senior"
+"manager"
+]
+}
+"is_primary":false
+}
+{
+"company":{
+"name":"meta"
+"size":"10001+"
+"id":"RjhjJnYUCiAfXFyxCHLDQQ5opPrK"
+"founded":2004
+"industry":"computer software"
+"industry_v2":"software development"
+"location":{
+"name":"menlo park, california, united states"
+"locality":"menlo park"
+"region":"california"
+"metro":"san francisco, california"
+"country":"united states"
+"continent":"north america"
+"street_address":"1 hacker way"
+"address_line_2":
+NULL
+"postal_code":"94025"
+"geo":"37.43,-122.19"
+}
+"linkedin_url":"linkedin.com/company/meta"
+"linkedin_id":"10667"
+"facebook_url":"facebook.com/meta"
+"twitter_url":
+NULL
+"website":"meta.com"
+}
+"location_names":[
+"menlo park, california, united states"
+]
+"end_date":"2024"
+"start_date":"2022"
+"title":{
+"name":"senior data engineering manager - facebook: monetization, reels & ecosystems"
+"class":"research_and_development"
+"role":"engineering"
+"sub_role":"data_engineering"
+"levels":[
+"senior"
+"manager"
+]
+}
+"is_primary":false
+}
+{
+"company":{
+"name":"meta"
+"size":"10001+"
+"id":"RjhjJnYUCiAfXFyxCHLDQQ5opPrK"
+"founded":2004
+"industry":"computer software"
+"industry_v2":"software development"
+"location":{
+"name":"menlo park, california, united states"
+"locality":"menlo park"
+"region":"california"
+"metro":"san francisco, california"
+"country":"united states"
+"continent":"north america"
+"street_address":"1 hacker way"
+"address_line_2":
+NULL
+"postal_code":"94025"
+"geo":"37.43,-122.19"
+}
+"linkedin_url":"linkedin.com/company/meta"
+"linkedin_id":"10667"
+"facebook_url":"facebook.com/meta"
+"twitter_url":
+NULL
+"website":"meta.com"
+}
+"location_names":[
+"menlo park, california, united states"
+]
+"end_date":"2022"
+"start_date":"2020"
+"title":{
+"name":"senior staff data engineer - facebook: data foundations"
+"class":"research_and_development"
+"role":"engineering"
+"sub_role":"data_engineering"
+"levels":[
+"senior"
+]
+}
+"is_primary":false
+}
+{
+"company":{
+"name":"gopro"
+"size":"501-1000"
+"id":"io40eiCBtiClfCg9PIO1CgKHBetq"
+"founded":2002
+"industry":"consumer electronics"
+"industry_v2":"computers and electronics manufacturing"
+"location":{
+"name":"san mateo, california, united states"
+"locality":"san mateo"
+"region":"california"
+"metro":"san francisco, california"
+"country":"united states"
+"continent":"north america"
+"street_address":"3000 clearview way"
+"address_line_2":
+NULL
+"postal_code":"94402"
+"geo":"37.56,-122.31"
+}
+"linkedin_url":"linkedin.com/company/gopro_3"
+"linkedin_id":"631686"
+"facebook_url":"facebook.com/gopro"
+"twitter_url":"twitter.com/gopro"
+"website":"gopro.com"
+}
+"location_names":[
+"san mateo, california, united states"
+]
+"end_date":"2020"
+"start_date":"2015"
+"title":{
+"name":"big data architect"
+"class":
+NULL
+"role":
+NULL
+"sub_role":
+NULL
+"levels":[]
+}
+"is_primary":false
+}
+{
+"company":{
+"name":"splice machine"
+"size":"11-50"
+"id":"Xubp8ZhjpiGkUoZHSCiY1QGNXY0O"
+"founded":2012
+"industry":"information technology and services"
+"industry_v2":"it services and it consulting"
+"location":{
+"name":"san francisco, california, united states"
+"locality":"san francisco"
+"region":"california"
+"metro":"san francisco, california"
+"country":"united states"
+"continent":"north america"
+"street_address":"44 tehama street"
+"address_line_2":
+NULL
+"postal_code":
+NULL
+"geo":"37.79,-122.39"
+}
+"linkedin_url":"linkedin.com/company/splice-machine"
+"linkedin_id":"2764607"
+"facebook_url":"facebook.com/splicemachine"
+"twitter_url":"twitter.com/splicemachine"
+"website":"splicemachine.com"
+}
+"location_names":[
+"san francisco, california, united states"
+]
+"end_date":"2015"
+"start_date":"2014"
+"title":{
+"name":"principal engineer"
+"class":"research_and_development"
+"role":"engineering"
+"sub_role":
+NULL
+"levels":[]
+}
+"is_primary":false
+}
+{
+"company":{
+"name":"apple"
+"size":"10001+"
+"id":"q9dK2WXoX3CC6B9nfAtljgGTIX32"
+"founded":1976
+"industry":"consumer electronics"
+"industry_v2":"computers and electronics manufacturing"
+"location":{
+"name":"cupertino, california, united states"
+"locality":"cupertino"
+"region":"california"
+"metro":"san jose, california"
+"country":"united states"
+"continent":"north america"
+"street_address":"1 apple park way"
+"address_line_2":
+NULL
+"postal_code":"95014"
+"geo":"37.30,-122.05"
+}
+"linkedin_url":"linkedin.com/company/apple"
+"linkedin_id":"162479"
+"facebook_url":
+NULL
+"twitter_url":"twitter.com/apple"
+"website":"apple.com"
+}
+"location_names":[
+"cupertino, california, united states"
+]
+"end_date":"2014"
+"start_date":"2013"
+"title":{
+"name":"senior engineering manager, apple online store"
+"class":"research_and_development"
+"role":"engineering"
+"sub_role":
+NULL
+"levels":[
+"senior"
+"manager"
+]
+}
+"is_primary":false
+}
+{
+"company":{
+"name":"shutterfly"
+"size":"10001+"
+"id":"k9q9l0U3uNHaKOvgyN0bBAVPQdGd"
+"founded":1999
+"industry":"retail"
+"industry_v2":"retail"
+"location":{
+"name":"san jose, california, united states"
+"locality":"san jose"
+"region":"california"
+"metro":"san jose, california"
+"country":"united states"
+"continent":"north america"
+"street_address":"10 almaden boulevard"
+"address_line_2":"suite 900"
+"postal_code":"95113"
+"geo":"37.31,-121.84"
+}
+"linkedin_url":"linkedin.com/company/shutterfly"
+"linkedin_id":"165949"
+"facebook_url":"facebook.com/shutterfly"
+"twitter_url":"twitter.com/shutterfly"
+"website":"shutterfly.com"
+}
+"location_names":[
+"redwood city, california, united states"
+]
+"end_date":"2013"
+"start_date":"2012"
+"title":{
+"name":"director of engineering, ecommerce"
+"class":"research_and_development"
+"role":"engineering"
+"sub_role":
+NULL
+"levels":[
+"director"
+]
+}
+"is_primary":false
+}
+{
+"company":{
+"name":"nextag"
+"size":"201-500"
+"id":"wZ6e8PDBOSBIgMhDBLN8sgS0y4tl"
+"founded":1999
+"industry":"internet"
+"industry_v2":"technology, information and internet"
+"location":{
+"name":"san mateo, california, united states"
+"locality":"san mateo"
+"region":"california"
+"metro":"san francisco, california"
+"country":"united states"
+"continent":"north america"
+"street_address":"2955 campus drive"
+"address_line_2":"suite 300"
+"postal_code":"94403"
+"geo":"37.56,-122.31"
+}
+"linkedin_url":"linkedin.com/company/wize-commerce"
+"linkedin_id":"7938"
+"facebook_url":"facebook.com/nextag"
+"twitter_url":
+NULL
+"website":"nextag.com"
+}
+"location_names":[
+"san mateo, california, united states"
+]
+"end_date":"2012"
+"start_date":"2006"
+"title":{
+"name":"director of engineering"
+"class":"research_and_development"
+"role":"engineering"
+"sub_role":
+NULL
+"levels":[
+"director"
+]
+}
+"is_primary":false
+}
+{
+"company":{
+"name":"blue martini software"
+"size":"201-500"
+"id":"TusY61rsSgw25RWmHABbIwn5Opdp"
+"founded":1998
+"industry":"computer software"
+"industry_v2":"software development"
+"location":{
+"name":"delray beach, florida, united states"
+"locality":"delray beach"
+"region":"florida"
+"metro":"miami, florida"
+"country":"united states"
+"continent":"north america"
+"street_address":
+NULL
+"address_line_2":
+NULL
+"postal_code":
+NULL
+"geo":"26.45,-80.12"
+}
+"linkedin_url":"linkedin.com/company/blue-martini-software"
+"linkedin_id":"2945644"
+"facebook_url":
+NULL
+"twitter_url":
+NULL
+"website":"bluemartini.com"
+}
+"location_names":[
+"san mateo, california, united states"
+]
+"end_date":"2006"
+"start_date":"2004"
+"title":{
+"name":"director of engineering"
+"class":"research_and_development"
+"role":"engineering"
+"sub_role":
+NULL
+"levels":[
+"director"
+]
+}
+"is_primary":false
+}
+{
+"company":{
+"name":"blue martini software"
+"size":"201-500"
+"id":"TusY61rsSgw25RWmHABbIwn5Opdp"
+"founded":1998
+"industry":"computer software"
+"industry_v2":"software development"
+"location":{
+"name":"delray beach, florida, united states"
+"locality":"delray beach"
+"region":"florida"
+"metro":"miami, florida"
+"country":"united states"
+"continent":"north america"
+"street_address":
+NULL
+"address_line_2":
+NULL
+"postal_code":
+NULL
+"geo":"26.45,-80.12"
+}
+"linkedin_url":"linkedin.com/company/blue-martini-software"
+"linkedin_id":"2945644"
+"facebook_url":
+NULL
+"twitter_url":
+NULL
+"website":"bluemartini.com"
+}
+"location_names":[
+"san mateo, california, united states"
+]
+"end_date":"2004"
+"start_date":"2000"
+"title":{
+"name":"senior techical lead"
+"class":
+NULL
+"role":
+NULL
+"sub_role":
+NULL
+"levels":[
+"senior"
+"manager"
+]
+}
+"is_primary":false
+}
+{
+"company":{
+"name":"sgi"
+"size":"1001-5000"
+"id":"7xyTAeKLIQqOGb1JC8n9XADM4S8N"
+"founded":1980
+"industry":"computer hardware"
+"industry_v2":"computer hardware manufacturing"
+"location":{
+"name":"milpitas, california, united states"
+"locality":"milpitas"
+"region":"california"
+"metro":"san jose, california"
+"country":"united states"
+"continent":"north america"
+"street_address":"900 north mccarthy boulevard"
+"address_line_2":
+NULL
+"postal_code":"95035"
+"geo":"37.43,-121.88"
+}
+"linkedin_url":"linkedin.com/company/sgi"
+"linkedin_id":"1972"
+"facebook_url":"facebook.com/sgiglobal"
+"twitter_url":"twitter.com/sgi_corp"
+"website":"sgi.com"
+}
+"location_names":[
+"mountain view, california, united states"
+]
+"end_date":"2000"
+"start_date":"1997"
+"title":{
+"name":"solutions architect"
+"class":"research_and_development"
+"role":"engineering"
+"sub_role":
+NULL
+"levels":[]
+}
+"is_primary":false
+}
+{
+"company":{
+"name":"sgi"
+"size":"1001-5000"
+"id":"7xyTAeKLIQqOGb1JC8n9XADM4S8N"
+"founded":1980
+"industry":"computer hardware"
+"industry_v2":"computer hardware manufacturing"
+"location":{
+"name":"milpitas, california, united states"
+"locality":"milpitas"
+"region":"california"
+"metro":"san jose, california"
+"country":"united states"
+"continent":"north america"
+"street_address":"900 north mccarthy boulevard"
+"address_line_2":
+NULL
+"postal_code":"95035"
+"geo":"37.43,-121.88"
+}
+"linkedin_url":"linkedin.com/company/sgi"
+"linkedin_id":"1972"
+"facebook_url":"facebook.com/sgiglobal"
+"twitter_url":"twitter.com/sgi_corp"
+"website":"sgi.com"
+}
+"location_names":[
+"mountain view, california, united states"
+]
+"end_date":"1997"
+"start_date":"1995"
+"title":{
+"name":"programmer"
+"class":"research_and_development"
+"role":"engineering"
+"sub_role":
+NULL
+"levels":[]
+}
+"is_primary":false
+}
+]
+"education":[
+{
+"school":{
+"name":"the ohio state university"
+"type":"post-secondary institution"
+"id":"6CWOUUAxfBNsf4Ilo7-VkA_0"
+"location":{
+"name":"columbus, ohio, united states"
+"locality":"columbus"
+"region":"ohio"
+"country":"united states"
+"continent":"north america"
+}
+"linkedin_url":"linkedin.com/school/the-ohio-state-university"
+"facebook_url":"facebook.com/osu"
+"twitter_url":"twitter.com/ohiostate"
+"linkedin_id":"3173"
+"website":"osu.edu"
+"domain":"osu.edu"
+}
+"degrees":[]
+"start_date":
+NULL
+"end_date":
+NULL
+"majors":[]
+"minors":[]
+"gpa":
+NULL
+}
+{
+"school":{
+"name":"the ohio state university"
+"type":"post-secondary institution"
+"id":"6CWOUUAxfBNsf4Ilo7-VkA_0"
+"location":{
+"name":"columbus, ohio, united states"
+"locality":"columbus"
+"region":"ohio"
+"country":"united states"
+"continent":"north america"
+}
+"linkedin_url":"linkedin.com/school/the-ohio-state-university"
+"facebook_url":"facebook.com/osu"
+"twitter_url":"twitter.com/ohiostate"
+"linkedin_id":"3173"
+"website":"osu.edu"
+"domain":"osu.edu"
+}
+"degrees":[
+"bachelor of science"
+"bachelors"
+]
+"start_date":
+NULL
+"end_date":
+NULL
+"majors":[
+"computer science"
+"computer science and engineering"
+"engineering"
+]
+"minors":[]
+"gpa":
+NULL
+}
+{
+"school":{
+"name":"xavier university - association of the college of engineering students"
+"type":"post-secondary institution"
+"id":"tKbgXtZeBC9Vi67xC4th7g_0"
+"location":{
+"name":"cagayan de oro, cgo, philippines"
+"locality":"cagayan de oro"
+"region":"cgo"
+"country":"philippines"
+"continent":"asia"
+}
+"linkedin_url":"linkedin.com/company/xuaces"
+"facebook_url":
+NULL
+"twitter_url":
+NULL
+"linkedin_id":"74550277"
+"website":"xuaces.org"
+"domain":"xuaces.org"
+}
+"degrees":[
+"bachelors"
+"bachelor of science"
+]
+"start_date":
+NULL
+"end_date":
+NULL
+"majors":[]
+"minors":[]
+"gpa":
+NULL
+}
+]
+"profiles":[
+{
+"network":"linkedin"
+"id":"1688375"
+"url":"linkedin.com/in/davidwinters"
+"username":"davidwinters"
+}
+{
+"network":"facebook"
+"id":"504165474"
+"url":"facebook.com/drwinters11"
+"username":"drwinters11"
+}
+{
+"network":"twitter"
+"id":
+NULL
+"url":"twitter.com/drwinters"
+"username":"drwinters"
+}
+{
+"network":"github"
+"id":"MDQ6VXNlcjE2NjY5NDI2"
+"url":"github.com/dwinters-gpsw"
+"username":"dwinters-gpsw"
+}
+]
+"dataset_version":"34.2"
+}

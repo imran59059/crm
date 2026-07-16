@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { useQueryClient } from "@tanstack/react-query"
-import { Home, Users, Settings, Zap, Send, BarChart3, MessageSquare, ShoppingBag, ChevronDown, LogOut, Shield } from "lucide-react"
+import { Home, Users, Settings, Zap, Send, BarChart3, MessageSquare, ShoppingBag, ChevronDown, LogOut, Shield, Building2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useAuthStore } from "@/lib/store/auth-store"
 import { Button } from "@/components/ui/button"
@@ -96,7 +96,7 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
         <div className="flex items-center gap-2">
           <div className={cn("w-12 h-12 rounded-lg flex-shrink-0", isCollapsed ? "w-10 h-10" : "w-8 h-8")}>
             <Image
-              src="/images/vitwo-logo.png"
+              src="/images/android-chrome-192x192.png"
               alt="Logo"
               width={64}
               height={64}
@@ -161,6 +161,38 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
                 "text-sidebar-foreground hover:bg-sidebar-accent/30",
                 isCollapsed && "justify-center px-0"
               )}
+              title={isCollapsed ? "Lead Generation" : ""}
+            >
+              <div className="flex items-center gap-3">
+                <Building2 size={18} />
+                {!isCollapsed && "Lead Generation"}
+              </div>
+              {!isCollapsed && <ChevronDown size={16} className={cn("transition-transform", expandedMenu === "crm" && "rotate-180")} />}
+            </button>
+
+            {expandedMenu === "crm" && !isCollapsed && (
+              <div className="ml-2 space-y-1 mt-1">
+                {canViewLeads && (
+                  <MenuItemSub label="Company Data" active={activeView === "lead-generation/company-data"} onClick={() => handleNavClick("lead-generation/company-data")} />
+                )}
+                {canViewLeads && (
+                  <MenuItemSub label="Person Data" active={activeView === "lead-generation/person-data"} onClick={() => handleNavClick("lead-generation/person-data")} />
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* CRM Menu */}
+        {showCrmMenu && (
+          <div className="px-2 mt-2">
+            <button
+              onClick={() => toggleMenu("crm")}
+              className={cn(
+                "w-full px-2 py-3 flex items-center justify-between text-sm font-medium transition-colors rounded-md",
+                "text-sidebar-foreground hover:bg-sidebar-accent/30",
+                isCollapsed && "justify-center px-0"
+              )}
               title={isCollapsed ? "CRM" : ""}
             >
               <div className="flex items-center gap-3">
@@ -174,9 +206,6 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
               <div className="ml-2 space-y-1 mt-1">
                 {canViewLeads && (
                   <MenuItemSub label="Leads" active={activeView === "leads"} onClick={() => handleNavClick("leads")} />
-                )}
-                {canViewLeads && (
-                  <MenuItemSub label="Lead Generation" active={activeView === "lead-generation"} onClick={() => handleNavClick("lead-generation")} />
                 )}
                 {canViewContacts && (
                   <MenuItemSub

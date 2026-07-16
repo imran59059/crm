@@ -1,0 +1,144 @@
+<Accordion type="multiple" defaultValue={["identity", "location"]} className="w-full">
+                                {/* 1. Person Identity */}
+                                <AccordionItem value="identity" className="border-b px-4 py-0.5">
+                                    <AccordionTrigger className="text-xs font-bold hover:no-underline py-3 text-muted-foreground uppercase tracking-wider flex justify-between">
+                                        <span>Person Identity</span>
+                                    </AccordionTrigger>
+                                    <AccordionContent className="pb-3 space-y-3">
+                                        <div className="space-y-1">
+                                            <Label className="text-[10px] font-medium text-muted-foreground">First Name</Label>
+                                            <Input placeholder="e.g. John" className="h-8 text-xs bg-background" value={firstName} onChange={(e) => setFirstName(e.target.value)} />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-[10px] font-medium text-muted-foreground">Last Name</Label>
+                                            <Input placeholder="e.g. Doe" className="h-8 text-xs bg-background" value={lastName} onChange={(e) => setLastName(e.target.value)} />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-[10px] font-medium text-muted-foreground">Job Title</Label>
+                                            <Input placeholder="e.g. Software Engineer" className="h-8 text-xs bg-background" value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} />
+                                        </div>
+                                    </AccordionContent>
+                                </AccordionItem>
+
+                                {/* 2. Location */}
+                                <AccordionItem value="location" className="border-b px-4 py-0.5">
+                                    <AccordionTrigger className="text-xs font-bold hover:no-underline py-3 text-muted-foreground uppercase tracking-wider flex justify-between">
+                                        <span>Location</span>
+                                    </AccordionTrigger>
+                                    <AccordionContent className="pb-3 space-y-3">
+                                        <div className="space-y-1">
+                                            <Label className="text-[10px] font-medium text-muted-foreground">Locality / City</Label>
+                                            <Input placeholder="e.g. Austin" className="h-8 text-xs bg-background" value={locality} onChange={(e) => setLocality(e.target.value)} />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-[10px] font-medium text-muted-foreground">Region / State</Label>
+                                            <Input placeholder="e.g. Texas" className="h-8 text-xs bg-background" value={region} onChange={(e) => setRegion(e.target.value)} />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-[10px] font-medium text-muted-foreground">Country</Label>
+                                            <Input placeholder="e.g. United States" className="h-8 text-xs bg-background" value={country} onChange={(e) => setCountry(e.target.value)} />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-[10px] font-medium text-muted-foreground">Continent</Label>
+                                            <Input placeholder="e.g. North America" className="h-8 text-xs bg-background" value={continent} onChange={(e) => setContinent(e.target.value)} />
+                                        </div>
+                                    </AccordionContent>
+                                </AccordionItem>
+
+                                {/* 3. Current Company */}
+                                <AccordionItem value="company" className="border-b px-4 py-0.5">
+                                    <AccordionTrigger className="text-xs font-bold hover:no-underline py-3 text-muted-foreground uppercase tracking-wider flex justify-between">
+                                        <span>Current Company</span>
+                                    </AccordionTrigger>
+                                    <AccordionContent className="pb-3 space-y-3">
+                                        <div className="space-y-1">
+                                            <Label className="text-[10px] font-medium text-muted-foreground">Company Name</Label>
+                                            <Input placeholder="e.g. Google" className="h-8 text-xs bg-background" value={companyName} onChange={(e) => setCompanyName(e.target.value)} />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-[10px] font-medium text-muted-foreground">Industry</Label>
+                                            <Input placeholder="e.g. software development" className="h-8 text-xs bg-background" value={industry} onChange={(e) => setIndustry(e.target.value)} />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-[10px] font-medium text-muted-foreground">Company Size</Label>
+                                            <Input placeholder="e.g. 1000-5000" className="h-8 text-xs bg-background" value={companySize} onChange={(e) => setCompanySize(e.target.value)} />
+                                        </div>
+                                    </AccordionContent>
+                                </AccordionItem>
+
+                                {/* 4. Contact Info */}
+                                <AccordionItem value="contact" className="border-b px-4 py-0.5">
+                                    <AccordionTrigger className="text-xs font-bold hover:no-underline py-3 text-muted-foreground uppercase tracking-wider flex justify-between">
+                                        <span>Contact Requirements</span>
+                                    </AccordionTrigger>
+                                    <AccordionContent className="pb-3 space-y-3">
+                                        <div className="flex items-center space-x-2">
+                                            <Checkbox id="work_email" checked={hasWorkEmail} onCheckedChange={(c) => setHasWorkEmail(c as boolean)} />
+                                            <label htmlFor="work_email" className="text-xs font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">Has Work Email</label>
+                                        </div>
+                                        <div className="flex items-center space-x-2">
+                                            <Checkbox id="personal_email" checked={hasPersonalEmail} onCheckedChange={(c) => setHasPersonalEmail(c as boolean)} />
+                                            <label htmlFor="personal_email" className="text-xs font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">Has Personal Email</label>
+                                        </div>
+                                        <div className="flex items-center space-x-2">
+                                            <Checkbox id="mobile_phone" checked={hasMobilePhone} onCheckedChange={(c) => setHasMobilePhone(c as boolean)} />
+                                            <label htmlFor="mobile_phone" className="text-xs font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">Has Mobile Phone</label>
+                                        </div>
+                                    </AccordionContent>
+                                </AccordionItem>
+
+                                {/* 5. Social & Attributes */}
+                                <AccordionItem value="social" className="border-b px-4 py-0.5">
+                                    <AccordionTrigger className="text-xs font-bold hover:no-underline py-3 text-muted-foreground uppercase tracking-wider flex justify-between">
+                                        <span>Social & Attributes</span>
+                                    </AccordionTrigger>
+                                    <AccordionContent className="pb-3 space-y-3">
+                                        <div className="space-y-1">
+                                            <Label className="text-[10px] font-medium text-muted-foreground">LinkedIn URL</Label>
+                                            <Input placeholder="linkedin.com/in/..." className="h-8 text-xs bg-background" value={linkedinUrl} onChange={(e) => setLinkedinUrl(e.target.value)} />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-[10px] font-medium text-muted-foreground">Skills</Label>
+                                            <form onSubmit={(e) => {
+                                                e.preventDefault()
+                                                if (skillInput.trim() && !skills.includes(skillInput.trim())) {
+                                                    setSkills(p => [...p, skillInput.trim()])
+                                                    setSkillInput("")
+                                                }
+                                            }} className="flex gap-1">
+                                                <Input placeholder="e.g. React" className="h-8 text-xs bg-background" value={skillInput} onChange={(e) => setSkillInput(e.target.value)} />
+                                                <Button type="submit" size="sm" variant="secondary" className="h-8 shrink-0">Add</Button>
+                                            </form>
+                                            <div className="flex flex-wrap gap-1 mt-1">
+                                                {skills.map(skill => (
+                                                    <Badge key={skill} variant="outline" className="text-[9px] px-1.5 py-0.5 flex items-center gap-1">
+                                                        {skill}
+                                                        <button type="button" onClick={() => setSkills(p => p.filter(s => s !== skill))}>?</button>
+                                                    </Badge>
+                                                ))}
+                                            </div>
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-[10px] font-medium text-muted-foreground">Interests</Label>
+                                            <form onSubmit={(e) => {
+                                                e.preventDefault()
+                                                if (interestInput.trim() && !interests.includes(interestInput.trim())) {
+                                                    setInterests(p => [...p, interestInput.trim()])
+                                                    setInterestInput("")
+                                                }
+                                            }} className="flex gap-1">
+                                                <Input placeholder="e.g. Machine Learning" className="h-8 text-xs bg-background" value={interestInput} onChange={(e) => setInterestInput(e.target.value)} />
+                                                <Button type="submit" size="sm" variant="secondary" className="h-8 shrink-0">Add</Button>
+                                            </form>
+                                            <div className="flex flex-wrap gap-1 mt-1">
+                                                {interests.map(interest => (
+                                                    <Badge key={interest} variant="outline" className="text-[9px] px-1.5 py-0.5 flex items-center gap-1">
+                                                        {interest}
+                                                        <button type="button" onClick={() => setInterests(p => p.filter(i => i !== interest))}>?</button>
+                                                    </Badge>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    </AccordionContent>
+                                </AccordionItem>
+                            </Accordion>

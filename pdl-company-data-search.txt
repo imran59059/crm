@@ -1,0 +1,262 @@
+Company Base:
+
+affiliated_profiles
+Company IDs that are affiliated with the queried company (parents and subsidiaries)
+View Example
+alternative_domains
+A list of alternate domains associated with this company
+View Example
+alternative_names
+A list of names associated with this company
+View Example
+dataset_version
+The major or minor release number
+View Example
+display_name
+The company name, capitalized using the company's self-reported name
+View Example
+employee_count
+The current number of employees working at the company based on our number of profiles
+View Example
+employee_count_by_country
+The number of current employees broken out by country
+View Example
+facebook_url
+The main Facebook profile URL for the company based on source agreement
+View Example
+founded
+The founding year of the company
+View Example
+funding_stages
+All disclosed funding stages for the company
+View Example
+headline
+The company's headline summary
+View Example
+id
+The identifier for the company
+View Example
+industry
+The self-reported industry of the company
+View Example
+industry_v2
+The self-reported industry_v2 of the company
+View Example
+last_funding_date
+The date of the company's most recent funding event
+View Example
+latest_funding_stage
+The stage of the company's most recent funding event
+View Example
+linkedin_id
+The main LinkedIn profile ID for the company based on source agreement
+View Example
+linkedin_slug
+The company's LinkedIn URL slug
+View Example
+linkedin_url
+The main LinkedIn profile URL for the company based on source agreement
+View Example
+location
+The location of the company's headquarters
+View Example
+location.address_line_2
+The street address line 2 of the company HQ address
+View Example
+location.continent
+The continent the company HQ is in
+View Example
+location.country
+The country the company HQ is in
+View Example
+location.geo
+City-center geo code of the company HQ, in the format "latitude, longitude"
+View Example
+location.locality
+The locality the company HQ is in
+View Example
+location.metro
+The metro area the company HQ is in
+View Example
+location.name
+Our cleaned values for the company HQ location in the format "locality, region, country"
+View Example
+location.postal_code
+The postal code of the company HQ address
+View Example
+location.region
+The region the company HQ is in
+View Example
+location.street_address
+The street address of the company HQ
+View Example
+mic_exchange
+The MIC code for the stock exchange that the company's ticker is listed on
+View Example
+naics
+An array of objects containing NAICS the industry classifications for a company
+View Example
+naics.industry_group
+The industry classification according to the first four digits in the NAICS code
+View Example
+naics.naics_code
+The NAICS code associated with a company's industry classification
+View Example
+naics.naics_industry
+The industry classification according to the first five digits in the NAICS code
+View Example
+naics.national_industry
+The industry classification according to all six digits in the NAICS code
+View Example
+naics.sector
+The industry classification according to the first two digits in the NAICS code
+View Example
+naics.sub_sector
+The industry classification according to the first three digits in the NAICS code
+View Example
+name
+The company's main common name
+View Example
+number_funding_rounds
+The number of funding rounds announced by the company
+View Example
+profiles
+A list of all known social profile URLs for the company from our known sources
+View Example
+sic
+An array of objects containing the industry classifications for a company according to the Standard Industrial Classification (SIC) system
+View Example
+sic.industry_group
+The industry classification according to the first three digits in the SIC code
+View Example
+sic.industry_sector
+The industry classification according to all four digits in the SIC code
+View Example
+sic.major_group
+The industry classification according to the first two digits in the SIC code
+View Example
+sic.sic_code
+The SIC code associated with a company's industry classification
+View Example
+size
+A range representing the number of people working at the company
+View Example
+summary
+A description of the company
+View Example
+tags
+Tags associated with the company
+View Example
+ticker
+The company ticker (only for public companies.)
+View Example
+total_funding_raised
+The cumulative amount raised by the company in USD
+View Example
+twitter_url
+The main Twitter profile URL for the company based on source agreement
+View Example
+type
+The company type
+View Example
+website
+The primary company website
+
+
+{
+"id":"BWQPM3BsLKhIgrCSYa2DDQkYHxs0"
+"name":"antmicro"
+"display_name":"Antmicro"
+"size":"51-200"
+"employee_count":88
+"founded":2009
+"industry":"computer software"
+"industry_v2":"software development"
+"naics":[
+{
+"naics_code":"5112"
+"sector":"information"
+"sub_sector":"publishing industries (except internet)"
+"industry_group":"software publishers"
+"naics_industry":
+NULL
+"national_industry":
+NULL
+}
+]
+"sic":[
+{
+"sic_code":"7372"
+"major_group":"business services"
+"industry_group":"computer programming, data processing, and other computer related services"
+"industry_sector":"prepackaged software"
+}
+]
+"location":{
+"name":"gothenburg, västra götaland, sweden"
+"locality":"gothenburg"
+"region":"västra götaland"
+"metro":
+NULL
+"country":"sweden"
+"continent":"europe"
+"street_address":"1 fabrikstorget"
+"address_line_2":
+NULL
+"postal_code":
+NULL
+"geo":"57.7,11.96"
+}
+"linkedin_id":"3267482"
+"linkedin_url":"linkedin.com/company/antmicro-ltd"
+"linkedin_slug":"antmicro-ltd"
+"facebook_url":"facebook.com/antmicroltd"
+"twitter_url":"twitter.com/antmicro"
+"profiles":[
+"linkedin.com/company/antmicro-ltd"
+"crunchbase.com/organization/antmicro"
+"linkedin.com/company/3267482"
+"twitter.com/antmicro"
+"facebook.com/antmicroltd"
+]
+"website":"antmicro.com"
+"ticker":
+NULL
+"mic_exchange":
+NULL
+"type":"private"
+"summary":"antmicro is a software-driven tech company providing development services, platforms, know-how and guidance to customers looking to innovate by applying new technological developments in hardware, software, fpga, asic and edge-to-cloud ai systems. antmicro offers applied r&d services, prototyping, new product development and assistance in adoption of modern, open source and software-centric technologies and workflows, including antmicro’s own open source technologies such as renode. antmicro is a strategic founding member of risc-v international, as well as a platinum member of zephyr project and chips alliance. we believe in the power of open source to transform entire industries and provide unique business value to our customers."
+"tags":[
+"rtos"
+"asic prototyping"
+"risc-v"
+"open source"
+"open hardware"
+"embedded systems"
+"fpga"
+"linux"
+"edge-to-cloud"
+"edge ai"
+]
+"headline":"Antmicro is a software-driven tech company developing open and modern industrial edge and cloud AI systems."
+"alternative_names":[
+"antmicro ltd"
+]
+"alternative_domains":[]
+"affiliated_profiles":[]
+"total_funding_raised":
+NULL
+"latest_funding_stage":
+NULL
+"last_funding_date":
+NULL
+"number_funding_rounds":
+NULL
+"funding_stages":[]
+"employee_count_by_country":{
+"poland":80
+"sweden":7
+"switzerland":1
+}
+"dataset_version":"34.2"
+}
