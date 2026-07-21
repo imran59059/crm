@@ -2,6 +2,7 @@
 
 import { Search, Plus, Settings, PanelLeftClose, PanelLeftOpen, Menu } from "lucide-react"
 import { ModeToggle } from "@/components/mode-toggle"
+import { CreditBalance } from "@/components/credit-balance"
 
 interface HeaderProps {
   currentView: string
@@ -86,7 +87,10 @@ export function Header({ currentView, isCollapsed, onToggle, isMobileMenuOpen, o
         </div> */}
 
         {/* Theme Toggle */}
-        <ModeToggle />
+        <div className="flex items-center gap-3">
+          <CreditBalance />
+          <ModeToggle />
+        </div>
 
         {/* Settings */}
         {/* <button className="p-2 hover:bg-muted rounded-lg transition-colors">

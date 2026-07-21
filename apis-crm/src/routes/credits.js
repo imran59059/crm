@@ -18,4 +18,16 @@ router.get('/balance', requireAuth, creditController.getBalance);
 // POST /api/credits/recharge
 router.post('/recharge', requireAuth, requireAdmin, creditController.rechargeCredits);
 
+// GET /api/credits/exchange-rate
+router.get('/exchange-rate', requireAuth, requireAdmin, creditController.getExchangeRate);
+
+// PUT /api/credits/exchange-rate
+router.put('/exchange-rate', requireAuth, requireAdmin, creditController.updateExchangeRate);
+
+// GET /api/credits/pricing
+router.get('/pricing', requireAuth, requireAdmin, creditController.getAllServicePricing);
+
+// PUT /api/credits/pricing
+router.put('/pricing', requireAuth, requireAdmin, creditController.updateServicePricing);
+
 module.exports = router;

@@ -53,19 +53,25 @@ exports.addUser = async (req, res, next) => {
 exports.getUsers = async (req, res, next) => {
   try {
     const { tenant_id } = req.user;
-    const { search, role_id, is_active, limit = 50, offset = 0 } = req.query;
+    const { search, role_id, is_active, include_admins, limit = 50, offset = 0 } = req.query;
 
     let query = `
       SELECT u.id, u.email, u.first_name, u.last_name, u.avatar, 
-             u.is_active, u.last_login, u.created_at,
-             r.name as role_name, r.id as role_id
+             u.is_active, u.last_login, u.created_at, u.is_super_admin,
+             r.name as role_name, r.id as role_id,
+             COALESCE(uc.credit_balance, 0) as credit_balance
       FROM users u
       LEFT JOIN roles r ON u.role_id = r.id
-      WHERE u.tenant_id = $1 AND u.is_super_admin = FALSE
+      LEFT JOIN user_credits uc ON u.id = uc.user_id
+      WHERE u.tenant_id = $1
     `;
 
     const params = [tenant_id];
     let paramIndex = 2;
+
+    if (include_admins !== 'true') {
+      query += ` AND u.is_super_admin = FALSE`;
+    }
 
     if (search) {
       query += ` AND (u.email ILIKE $${paramIndex} OR u.first_name ILIKE $${paramIndex} OR u.last_name ILIKE $${paramIndex})`;
@@ -106,7 +112,7 @@ exports.getUserById = async (req, res, next) => {
 
     const result = await pool.query(
       `SELECT u.id, u.email, u.first_name, u.last_name, u.avatar, 
-              u.is_active, u.last_login, u.created_at,
+              u.is_active, u.last_login, u.created_at, u.is_super_admin,
               r.name as role_name, r.id as role_id
        FROM users u
        LEFT JOIN roles r ON u.role_id = r.id

@@ -218,20 +218,6 @@ export function MobileSidebar({ activeView, setActiveView, isOpen, onClose }: Mo
                         )}
 
                         {/* Workflows */}
-                        {/* {(hasPermission("manage_workflows") || isAdmin) && (
-                            <button
-                                onClick={() => handleNavClick("workflows")}
-                                className={cn(
-                                    "w-full px-4 py-3 flex items-center gap-3 text-sm font-medium transition-colors",
-                                    activeView === "workflows"
-                                        ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                                        : "text-sidebar-foreground hover:bg-sidebar-accent/50",
-                                )}
-                            >
-                                <Zap size={18} />
-                                Workflows
-                            </button>
-                        )} */}
 
                         {/* Tickets */}
                         {canViewTickets && (
@@ -321,6 +307,9 @@ export function MobileSidebar({ activeView, setActiveView, isOpen, onClose }: Mo
                                         )}
                                         {canViewAuditLogs && (
                                             <MenuItemSub label="Lead Pipeline" active={activeView === "lead-pipeline"} onClick={() => handleNavClick("lead-pipeline")} />
+                                        )}
+                                        {isAdmin && (
+                                            <MenuItemSub label="Credit Settings" active={activeView === "credit-settings"} onClick={() => handleNavClick("credit-settings")} />
                                         )}
                                     </div>
                                 )}

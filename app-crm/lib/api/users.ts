@@ -11,11 +11,12 @@ import type {
 } from '@/lib/types/users'
 
 export const usersApi = {
-    getAll: (params?: { search?: string; role_id?: string; is_active?: boolean }) => {
+    getAll: (params?: { search?: string; role_id?: string; is_active?: boolean; include_admins?: boolean }) => {
         const queryParams = new URLSearchParams()
         if (params?.search) queryParams.append('search', params.search)
         if (params?.role_id) queryParams.append('role_id', params.role_id)
         if (params?.is_active !== undefined) queryParams.append('is_active', String(params.is_active))
+        if (params?.include_admins) queryParams.append('include_admins', 'true')
 
         const query = queryParams.toString()
         return apiClient.get<UsersResponse>(`/users${query ? `?${query}` : ''}`)

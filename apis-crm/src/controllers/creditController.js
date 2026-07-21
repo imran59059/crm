@@ -126,6 +126,86 @@ const creditController = {
     } finally {
       if (manageConnection) client.release();
     }
+  },
+
+  // 4. Get Exchange Rate
+  async getExchangeRate(req, res, next) {
+    try {
+      const query = `SELECT value FROM credit_settings WHERE key = 'EXCHANGE_RATE'`;
+      const result = await pool.query(query);
+      
+      let rate = 1; // Default
+      if (result.rows.length > 0) {
+        rate = parseFloat(result.rows[0].value) || 1;
+      }
+
+      res.status(200).json({ success: true, data: { rate } });
+    } catch (error) {
+      console.error('Error fetching exchange rate:', error);
+      next(error);
+    }
+  },
+
+  // 5. Update Exchange Rate
+  async updateExchangeRate(req, res, next) {
+    try {
+      const { rate } = req.body;
+      if (!rate || isNaN(rate) || rate <= 0) {
+        return res.status(400).json({ success: false, message: 'Invalid rate' });
+      }
+
+      const query = `
+        INSERT INTO credit_settings (key, value) 
+        VALUES ('EXCHANGE_RATE', $1)
+        ON CONFLICT (key) DO UPDATE 
+        SET value = $1, updated_at = CURRENT_TIMESTAMP
+      `;
+      await pool.query(query, [String(rate)]);
+
+      res.status(200).json({ success: true, message: 'Exchange rate updated successfully', data: { rate } });
+    } catch (error) {
+      console.error('Error updating exchange rate:', error);
+      next(error);
+    }
+  },
+
+  // 6. Get Service Pricing
+  async getAllServicePricing(req, res, next) {
+    try {
+      const query = `SELECT id, service_name, cost_in_credits, is_active FROM service_pricing ORDER BY service_name ASC`;
+      const result = await pool.query(query);
+      res.status(200).json({ success: true, data: result.rows });
+    } catch (error) {
+      console.error('Error fetching service pricing:', error);
+      next(error);
+    }
+  },
+
+  // 7. Update Service Pricing
+  async updateServicePricing(req, res, next) {
+    try {
+      const { serviceName, costInCredits } = req.body;
+      if (!serviceName || typeof costInCredits !== 'number' || costInCredits < 0) {
+        return res.status(400).json({ success: false, message: 'Invalid service pricing parameters' });
+      }
+
+      const query = `
+        UPDATE service_pricing 
+        SET cost_in_credits = $1, updated_at = CURRENT_TIMESTAMP
+        WHERE service_name = $2
+        RETURNING *
+      `;
+      const result = await pool.query(query, [costInCredits, serviceName]);
+
+      if (result.rows.length === 0) {
+        return res.status(404).json({ success: false, message: 'Service not found' });
+      }
+
+      res.status(200).json({ success: true, message: 'Service pricing updated', data: result.rows[0] });
+    } catch (error) {
+      console.error('Error updating service pricing:', error);
+      next(error);
+    }
   }
 };
 

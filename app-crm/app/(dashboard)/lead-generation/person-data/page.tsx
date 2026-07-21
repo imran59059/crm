@@ -57,6 +57,15 @@ import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet"
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion"
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from "@/components/ui/dialog"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { toast } from "sonner"
 import { useUsers } from "@/hooks/queries/use-users"
 import { useImportLeads } from "@/hooks/queries/use-leads"
@@ -142,9 +151,16 @@ export default function PersonDataPage() {
     const [selectedDrawerPerson, setSelectedDrawerPerson] = useState<PersonProfile | null>(null)
     const [enrichingIds, setEnrichingIds] = useState<Set<string>>(new Set())
 
-    const enrichPerson = async (e: React.MouseEvent, person: PersonProfile) => {
-        e.stopPropagation();
-        
+    // Confirmation dialog state
+    const [confirmEnrichPerson, setConfirmEnrichPerson] = useState<any | null>(null)
+
+    const handleEnrich = (person: any) => {
+        setConfirmEnrichPerson(person)
+    }
+
+    const executeEnrich = async (person: any) => {
+        setConfirmEnrichPerson(null)
+
         if (!person.linkedin_url) {
             toast.error("LinkedIn URL is required to enrich");
             return;
@@ -160,12 +176,14 @@ export default function PersonDataPage() {
                 company: person.job_company_name,
                 location: [person.location?.locality, person.location?.region, person.location?.country].filter(Boolean).join(", ") || person.location_name || undefined,
                 min_likelihood: 6,
-                data_include: "work_email,mobile_phone"
+                data_include: "work_email,mobile_phone",
+                service_name: "ENRICH_FULL" // Costs 10 credits by default in seed, or whatever the backend uses
             });
-            
+
             if (data && data.success && data.data) {
                 const workEmail = data.data.work_email;
-                const personalEmail = data.data.personal_emails?.[0];
+                const personalEmailObj = data.data.personal_emails;
+                const personalEmail = Array.isArray(personalEmailObj) ? personalEmailObj[0] : personalEmailObj;
                 const bestEmail = workEmail || personalEmail || null;
                 const mobile = data.data.mobile_phone || null;
 
@@ -195,17 +213,22 @@ export default function PersonDataPage() {
                 // Since true/false can be returned by Match API, check if it's string
                 if (typeof bestEmail === 'string' || typeof mobile === 'string') {
                     toast.success(`Successfully enriched ${person.first_name}`);
+                    window.dispatchEvent(new Event('credit-balance-updated')); // Instantly update header balance
                 } else if (bestEmail === true || mobile === true) {
-                    toast.info(`Contact data exists but requires Premium bundle for ${person.first_name}`);
+                    toast.info(`There was a temporary issue retrieving data for ${person.first_name}. Please try again.`);
+                    window.dispatchEvent(new Event('credit-balance-updated')); // Deducted because data exists
                 } else {
-                    toast.info(`No contact info found for ${person.first_name}`);
+                    // toast.info(`No contact info found for ${person.first_name}`);
+                    window.dispatchEvent(new Event('credit-balance-updated')); // Just in case of refund
                 }
             } else {
-                toast.error("Failed to enrich person");
+                toast.error(data?.message || "Failed to enrich person");
+                window.dispatchEvent(new Event('credit-balance-updated'));
             }
-        } catch (error) {
+        } catch (error: any) {
             console.error("Enrichment failed:", error);
-            toast.error("Failed to connect to enrichment service");
+            toast.error(error?.message || "Failed to connect to enrichment service");
+            window.dispatchEvent(new Event('credit-balance-updated')); // Update balance in case of refund
         } finally {
             setEnrichingIds(prev => {
                 const next = new Set(prev);
@@ -410,10 +433,6 @@ export default function PersonDataPage() {
                 </div>
 
                 <div className="flex items-center gap-3">
-                    <div className="text-xs text-muted-foreground mr-2 font-medium flex items-center gap-1">
-                        <Database className="h-3.5 w-3.5 text-primary" /> <strong>75 credits</strong> remaining
-                    </div>
-
                     <Select value={leadOwnerId} onValueChange={setLeadOwnerId}>
                         <SelectTrigger className="w-[160px] text-xs !h-6 border border-primary/40 rounded-xs">
                             <SelectValue placeholder="Assign Lead Owner" />
@@ -426,20 +445,29 @@ export default function PersonDataPage() {
                             ))}
                         </SelectContent>
                     </Select>
-
-                    <Button
-                        className="h-6 rounded-xs text-xs font-bold bg-primary hover:bg-primary/95 flex items-center gap-1"
-                        onClick={handleBulkImport}
-                        disabled={selectedPersonIds.length === 0 || importLeadsMutation.isPending}
-                    >
-                        {importLeadsMutation.isPending ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                            <Plus className="h-3.5 w-3.5" />
-                        )}
-                        Import ({selectedPersonIds.length})
-                    </Button>
+                <div className="flex gap-2">
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <Button
+                                className="h-6 rounded-xs text-xs font-bold bg-primary hover:bg-primary/95 flex items-center gap-1"
+                                onClick={handleBulkImport}
+                                disabled={selectedPersonIds.length === 0 || importLeadsMutation.isPending}
+                            >
+                                {importLeadsMutation.isPending ? (
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                    <Database className="h-3.5 w-3.5" />
+                                )}
+                                Export ({selectedPersonIds.length})
+                            </Button>
+                        </TooltipTrigger>
+                        <TooltipContent side="bottom" className="flex items-center gap-1.5 border border-primary/20 bg-background text-foreground shadow-lg">
+                            <Database className="h-3.5 w-3.5 text-primary" />
+                            <p>Exporting costs <strong>1 credit</strong> per person.</p>
+                        </TooltipContent>
+                    </Tooltip>
                 </div>
+            </div>
             </div>
 
             {/* Apollo Action Bar */}
@@ -848,21 +876,34 @@ export default function PersonDataPage() {
                                                                 )}
                                                             </div>
                                                         ) : (
-                                                            <div className="flex justify-center">
-                                                                <Button 
-                                                                    variant="secondary" 
-                                                                    size="sm" 
-                                                                    className="text-[10px] font-semibold px-3 rounded-full h-7 bg-blue-50 text-blue-600 hover:bg-blue-100 border border-blue-200" 
-                                                                    onClick={(e) => enrichPerson(e, p)}
-                                                                    disabled={enrichingIds.has(p.id) || !p.linkedin_url}
-                                                                    title={!p.linkedin_url ? "LinkedIn URL required to enrich" : "Find email & phone"}
-                                                                >
-                                                                    {enrichingIds.has(p.id) ? (
-                                                                        <><Loader2 className="h-3 w-3 mr-1 animate-spin" /> Enriching</>
-                                                                    ) : (
-                                                                        <><Sparkles className="h-3 w-3 mr-1" /> Enrich</>
-                                                                    )}
-                                                                </Button>
+                                                            <div className="flex items-center gap-2">
+                                                                <Tooltip>
+                                                                    <TooltipTrigger asChild>
+                                                                        <Button 
+                                                                            variant="secondary" 
+                                                                            size="sm" 
+                                                                            className="text-[10px] font-semibold px-3 rounded-full h-7 bg-blue-50 text-blue-600 hover:bg-blue-100 border border-blue-200" 
+                                                                            onClick={() => handleEnrich(p)}
+                                                                            disabled={enrichingIds.has(p.id) || !p.linkedin_url}
+                                                                        >
+                                                                            {enrichingIds.has(p.id) ? (
+                                                                                <><Loader2 className="h-3 w-3 mr-1 animate-spin" /> Unlocking</>
+                                                                            ) : (
+                                                                                <><Database className="h-3 w-3 mr-1" /> Unlock</>
+                                                                            )}
+                                                                        </Button>
+                                                                    </TooltipTrigger>
+                                                                    <TooltipContent side="top" className="flex items-center gap-1.5 border border-primary/20 bg-background text-foreground shadow-lg">
+                                                                        {!p.linkedin_url ? (
+                                                                            <p>LinkedIn URL required to enrich</p>
+                                                                        ) : (
+                                                                            <>
+                                                                                <Database className="h-3.5 w-3.5 text-primary" />
+                                                                                <p>Unlocking costs <strong>1 credit</strong>.</p>
+                                                                            </>
+                                                                        )}
+                                                                    </TooltipContent>
+                                                                </Tooltip>
                                                             </div>
                                                         )}
                                                     </td>
@@ -1051,15 +1092,6 @@ export default function PersonDataPage() {
                                                 </div>
                                             </div>
                                         </div>
-                                        {/* <div className="flex items-center gap-2">
-                                        <Button variant="outline" size="sm" className="h-8">
-                                            <Plus className="h-3.5 w-3.5 mr-1" /> Add to List
-                                        </Button>
-                                        <Button size="sm" className="h-8" disabled={selectedDrawerPerson.isSaved || importLeadsMutation.isPending}>
-                                            {selectedDrawerPerson.isSaved ? <Check className="h-3.5 w-3.5 mr-1" /> : <PlusCircle className="h-3.5 w-3.5 mr-1" />}
-                                            {selectedDrawerPerson.isSaved ? "Saved" : "Save Person"}
-                                        </Button>
-                                    </div> */}
                                     </div>
                                 </SheetHeader>
 
@@ -1216,8 +1248,27 @@ export default function PersonDataPage() {
                     </SheetContent>
                 </Sheet>
             </div>
-        </div>
 
+            {/* Enrich Confirmation Dialog */}
+            <Dialog open={!!confirmEnrichPerson} onOpenChange={(open) => !open && setConfirmEnrichPerson(null)}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Unlock Contact Info?</DialogTitle>
+                        <DialogDescription>
+                            This will use <strong>10 credit</strong> to find the email and phone number for {confirmEnrichPerson?.first_name} {confirmEnrichPerson?.last_name}. Do you want to proceed?
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => setConfirmEnrichPerson(null)}>
+                            Cancel
+                        </Button>
+                        <Button onClick={() => executeEnrich(confirmEnrichPerson)} className="gap-2">
+                            <Sparkles className="h-4 w-4 text-amber-300" />
+                            Unlock Data
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+        </div>
     )
 }
-

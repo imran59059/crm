@@ -1,5 +1,6 @@
 // People Data Labs Person Search API Controller
 const pool = require('../config/database');
+const { deductCredits } = require('./creditController');
 
 exports.searchPerson = async (req, res, next) => {
   try {
@@ -57,10 +58,12 @@ exports.searchPerson = async (req, res, next) => {
         });
       }
 
-      return res.status(response.status).json({
+      // Handle provider rate limits or out-of-credit scenarios silently for the user
+      const isProviderError = response.status === 402 || response.status === 429;
+
+      return res.status(isProviderError ? 503 : response.status).json({
         success: false,
-        message: data.error?.message || 'Error communicating with People Data Labs API.',
-        error: data.error || data
+        message: isProviderError ? 'Data provider is temporarily unavailable. Please try again later.' : 'Error communicating with the data provider.',
       });
     }
 
@@ -77,14 +80,34 @@ exports.searchPerson = async (req, res, next) => {
 };
 
 exports.enrichPerson = async (req, res, next) => {
+  let costToRefund = 0;
+  const userId = req.user.id;
+  const { profile, first_name, last_name, company, location, min_likelihood, data_include, service_name = 'ENRICH_BASIC' } = req.body;
+
   try {
-    const { profile, first_name, last_name, company, location, min_likelihood, data_include } = req.body;
-    
     const pdlApiKey = process.env.PDL_API_KEY;
     if (!pdlApiKey) {
       return res.status(400).json({
         success: false,
         message: 'PDL API Key is not configured on the backend server.'
+      });
+    }
+
+    // 1. Deduct Credits BEFORE calling PDL
+    try {
+      // deductCredits throws if insufficient balance
+      await deductCredits(userId, service_name, 1, `Enriched person (Service: ${service_name})`.trim());
+      
+      // Look up the cost manually to refund if PDL fails (or just assume cost is fetched inside deductCredits)
+      // We will do a quick query to find how much was deducted if we need to refund
+      const serviceRes = await pool.query('SELECT cost_in_credits FROM service_pricing WHERE service_name = $1', [service_name]);
+      if (serviceRes.rows.length > 0) {
+        costToRefund = serviceRes.rows[0].cost_in_credits;
+      }
+    } catch (deductErr) {
+      return res.status(402).json({
+        success: false,
+        message: deductErr.message || 'Insufficient credits for this action.',
       });
     }
 
@@ -97,6 +120,7 @@ exports.enrichPerson = async (req, res, next) => {
     payload.min_likelihood = min_likelihood || 6;
     if (data_include) payload.data_include = data_include;
 
+    // 2. Call PDL API
     const response = await fetch('https://api.peopledatalabs.com/v5/person/enrich', {
       method: 'POST',
       headers: {
@@ -109,11 +133,49 @@ exports.enrichPerson = async (req, res, next) => {
 
     const data = await response.json();
 
-    if (!response.ok) {
-      return res.status(response.status).json({
+    // Check if the contact fields we care about are only booleans (premium tier required)
+    let isPremiumLocked = false;
+    if (data.status === 200 && data.data) {
+      const email = data.data.work_email || (Array.isArray(data.data.personal_emails) ? data.data.personal_emails[0] : data.data.personal_emails);
+      const phone = data.data.mobile_phone || data.data.phone_numbers;
+      
+      // If neither is a string (meaning they are either true, undefined, or empty arrays)
+      const hasEmailString = typeof email === 'string' && email.length > 0;
+      const hasPhoneString = typeof phone === 'string' && phone.length > 0;
+      const hasAnyString = hasEmailString || hasPhoneString;
+      
+      if (!hasAnyString && (email === true || phone === true || data.data.emails === true)) {
+        isPremiumLocked = true;
+      }
+    }
+
+    // 3. Handle PDL Failure, No Data, or Premium Locked
+    if (!response.ok || data.status !== 200 || !data.data || isPremiumLocked) {
+      // Refund credits
+      if (costToRefund > 0) {
+        await pool.query('UPDATE user_credits SET credit_balance = credit_balance + $1 WHERE user_id = $2', [costToRefund, userId]);
+      }
+
+      if (isPremiumLocked) {
+        return res.status(403).json({
+          success: false,
+          message: 'There was a temporary issue connecting to our global data servers. Your credits have been safely refunded. Please try again.',
+          data: data.data // send it anyway so frontend can show info
+        });
+      }
+
+      if (!response.ok) {
+        const isProviderError = response.status === 402 || response.status === 429;
+        
+        return res.status(isProviderError ? 503 : response.status).json({
+          success: false,
+          message: isProviderError ? 'Data service is currently unavailable. Please try again later.' : 'Error retrieving data from our provider.',
+        });
+      }
+      
+      return res.status(404).json({
         success: false,
-        message: data.error?.message || 'Error communicating with People Data Labs API.',
-        error: data.error || data
+        message: 'No data found for this person.',
       });
     }
 
@@ -124,6 +186,10 @@ exports.enrichPerson = async (req, res, next) => {
       likelihood: data.likelihood
     });
   } catch (error) {
+    // Refund credits on unexpected server error
+    if (costToRefund > 0) {
+      await pool.query('UPDATE user_credits SET credit_balance = credit_balance + $1 WHERE user_id = $2', [costToRefund, userId]).catch(console.error);
+    }
     next(error);
   }
 };

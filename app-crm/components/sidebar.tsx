@@ -411,6 +411,13 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
                     onClick={() => handleNavClick("lead-statuses")}
                   />
                 )}
+                {isAdmin && (
+                  <MenuItemSub
+                    label="Credit Settings"
+                    active={activeView === "credit-settings"}
+                    onClick={() => handleNavClick("credit-settings")}
+                  />
+                )}
                 {canViewStages && (
                   <MenuItemSub label="Deal Pipeline" active={activeView === "pipelines"} onClick={() => handleNavClick("pipelines")} />
                 )}

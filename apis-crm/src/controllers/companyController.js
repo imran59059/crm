@@ -1,9 +1,13 @@
 // People Data Labs Company Search API Controller
 const pool = require('../config/database');
+const { deductCredits } = require('./creditController');
 
 exports.searchCompanies = async (req, res, next) => {
+  let costToRefund = 0;
+  const userId = req.user.id;
+
   try {
-    const { sql, query, size = 10, scroll_token } = req.body;
+    const { sql, query, size = 10, scroll_token, service_name = 'COMPANY_SEARCH' } = req.body;
 
     const pdlApiKey = process.env.PDL_API_KEY;
     if (!pdlApiKey) {
@@ -34,6 +38,21 @@ exports.searchCompanies = async (req, res, next) => {
     if (size) requestBody.size = Number(size);
     if (scroll_token) requestBody.scroll_token = scroll_token;
 
+    // Deduct credits before searching if it's an advanced filter
+    try {
+      await deductCredits(userId, service_name, 1, `Company Search (Service: ${service_name})`.trim());
+      
+      const serviceRes = await pool.query('SELECT cost_in_credits FROM service_pricing WHERE service_name = $1', [service_name]);
+      if (serviceRes.rows.length > 0) {
+        costToRefund = serviceRes.rows[0].cost_in_credits;
+      }
+    } catch (deductErr) {
+      return res.status(402).json({
+        success: false,
+        message: deductErr.message || 'Insufficient credits for this action.',
+      });
+    }
+
     // Call PDL Sandbox API
     const response = await fetch('https://sandbox.api.peopledatalabs.com/v5/company/search', {
       method: 'POST',
@@ -47,6 +66,11 @@ exports.searchCompanies = async (req, res, next) => {
     const data = await response.json();
 
     if (!response.ok) {
+      // Refund credits
+      if (costToRefund > 0) {
+        await pool.query('UPDATE user_credits SET credit_balance = credit_balance + $1 WHERE user_id = $2', [costToRefund, userId]);
+      }
+
       // PDL Sandbox returns 404 if no records match the query.
       // We should return success: true with empty data instead of treating it as a system failure.
       if (response.status === 404 && (data.error?.message?.includes('No records') || data.message?.includes('No records'))) {
@@ -57,13 +81,15 @@ exports.searchCompanies = async (req, res, next) => {
         });
       }
 
-      return res.status(response.status).json({
+      const isProviderError = response.status === 402 || response.status === 429;
+      return res.status(isProviderError ? 503 : response.status).json({
         success: false,
-        message: data.error?.message || 'Error communicating with People Data Labs API.',
-        error: data.error || data
+        message: isProviderError ? 'Data service is currently unavailable. Please try again later.' : 'Error retrieving data from our provider.',
       });
     }
 
+    // Refund credits if there are 0 results? Usually searches cost credits regardless of result.
+    // However, if we wanted to refund on 0 results, we'd do it here. But PDL charges for searches anyway, so we keep the deduction.
     return res.json({
       success: true,
       data: data.data || [],
@@ -72,6 +98,9 @@ exports.searchCompanies = async (req, res, next) => {
       dataset_version: data.dataset_version
     });
   } catch (error) {
+    if (costToRefund > 0) {
+      await pool.query('UPDATE user_credits SET credit_balance = credit_balance + $1 WHERE user_id = $2', [costToRefund, userId]).catch(console.error);
+    }
     next(error);
   }
 };
