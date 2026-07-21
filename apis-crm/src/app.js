@@ -13,6 +13,7 @@ const inventoryRoutes = require('./routes/inventory');
 const salesRoutes = require('./routes/sales');
 const marketingRoutes = require('./routes/marketing');
 const leadRoutes = require('./routes/leads');
+const creditRoutes = require('./routes/credits'); // NEW
 const contactRoutes = require('./routes/contacts'); // NEW
 const activityRoutes = require('./routes/activities');
 const supportRoutes = require('./routes/support');
@@ -67,6 +68,7 @@ app.use('/api/roles', require('./routes/roles')); // NEW - Role Management
 app.use('/api/inventory', inventoryRoutes);
 app.use('/api/sales', salesRoutes);
 app.use('/api/marketing', marketingRoutes);
+app.use('/api/credits', creditRoutes); // NEW
 app.use('/api/leads', leadRoutes);
 app.use('/api/contacts', contactRoutes); // NEW
 app.use('/api/activities', activityRoutes);

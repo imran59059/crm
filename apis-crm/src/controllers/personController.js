@@ -34,8 +34,8 @@ exports.searchPerson = async (req, res, next) => {
     if (size) requestBody.size = Number(size);
     if (scroll_token) requestBody.scroll_token = scroll_token;
 
-    // Call PDL Sandbox API for Persons
-    const response = await fetch('https://sandbox.api.peopledatalabs.com/v5/person/search', {
+    // Call PDL API for Persons
+    const response = await fetch('https://api.peopledatalabs.com/v5/person/search', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -71,6 +71,89 @@ exports.searchPerson = async (req, res, next) => {
       scroll_token: data.scroll_token,
       dataset_version: data.dataset_version
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.enrichPerson = async (req, res, next) => {
+  try {
+    const { profile, first_name, last_name, company, location, min_likelihood, data_include } = req.body;
+    
+    const pdlApiKey = process.env.PDL_API_KEY;
+    if (!pdlApiKey) {
+      return res.status(400).json({
+        success: false,
+        message: 'PDL API Key is not configured on the backend server.'
+      });
+    }
+
+    const payload = {};
+    if (profile) payload.profile = profile;
+    if (first_name) payload.first_name = first_name;
+    if (last_name) payload.last_name = last_name;
+    if (company) payload.company = company;
+    if (location) payload.location = location;
+    payload.min_likelihood = min_likelihood || 6;
+    if (data_include) payload.data_include = data_include;
+
+    const response = await fetch('https://api.peopledatalabs.com/v5/person/enrich', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        'X-Api-Key': pdlApiKey
+      },
+      body: JSON.stringify(payload)
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      return res.status(response.status).json({
+        success: false,
+        message: data.error?.message || 'Error communicating with People Data Labs API.',
+        error: data.error || data
+      });
+    }
+
+    return res.json({
+      success: true,
+      data: data.data || {},
+      status: data.status,
+      likelihood: data.likelihood
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.searchProspeoPerson = async (req, res, next) => {
+  try {
+    const prospeoApiKey = process.env.PROSPEO_API_KEY;
+    if (!prospeoApiKey) {
+      return res.status(400).json({
+        success: false,
+        message: 'Prospeo API Key is not configured on the backend server.'
+      });
+    }
+
+    const response = await fetch('https://api.prospeo.io/search-person', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-KEY': prospeoApiKey
+      },
+      body: JSON.stringify(req.body)
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      return res.status(response.status).json(data);
+    }
+
+    return res.json(data);
   } catch (error) {
     next(error);
   }

@@ -1,0 +1,132 @@
+const pool = require('../config/database');
+
+const creditController = {
+  // 1. Get current balance
+  async getBalance(req, res, next) {
+    try {
+      const userId = req.user.id;
+
+      // Ensure user_credits row exists, if not, create it with 0 balance
+      const query = `
+        INSERT INTO user_credits (user_id, credit_balance) 
+        VALUES ($1, 0)
+        ON CONFLICT (user_id) DO UPDATE 
+        SET updated_at = CURRENT_TIMESTAMP
+        RETURNING credit_balance;
+      `;
+      
+      const result = await pool.query(query, [userId]);
+      const balance = result.rows[0].credit_balance;
+
+      res.status(200).json({
+        success: true,
+        data: {
+          balance
+        }
+      });
+    } catch (error) {
+      console.error('Error fetching balance:', error);
+      next(error);
+    }
+  },
+
+  // 2. Admin Recharges Credit
+  async rechargeCredits(req, res, next) {
+    const client = await pool.connect();
+    try {
+      const { targetUserId, amount, description } = req.body;
+
+      if (!targetUserId || !amount || amount <= 0) {
+        return res.status(400).json({ success: false, message: 'Invalid recharge parameters.' });
+      }
+
+      await client.query('BEGIN');
+
+      // Add to balance
+      const updateQuery = `
+        INSERT INTO user_credits (user_id, credit_balance) 
+        VALUES ($1, $2)
+        ON CONFLICT (user_id) DO UPDATE 
+        SET credit_balance = user_credits.credit_balance + $2,
+            updated_at = CURRENT_TIMESTAMP
+        RETURNING credit_balance;
+      `;
+      const updateResult = await client.query(updateQuery, [targetUserId, amount]);
+      const newBalance = updateResult.rows[0].credit_balance;
+
+      // Log transaction
+      const logQuery = `
+        INSERT INTO credit_logs (user_id, amount, transaction_type, description)
+        VALUES ($1, $2, $3, $4)
+      `;
+      await client.query(logQuery, [targetUserId, amount, 'RECHARGE_BY_ADMIN', description || 'Admin manually recharged credits']);
+
+      await client.query('COMMIT');
+
+      res.status(200).json({
+        success: true,
+        message: 'Credits recharged successfully',
+        data: { newBalance }
+      });
+    } catch (error) {
+      await client.query('ROLLBACK');
+      console.error('Error recharging credits:', error);
+      next(error);
+    } finally {
+      client.release();
+    }
+  },
+
+  // 3. Helper function to deduct credits internally
+  async deductCredits(userId, serviceName, quantity = 1, description = null, clientParam = null) {
+    const client = clientParam || await pool.connect();
+    let manageConnection = !clientParam;
+
+    try {
+      if (manageConnection) await client.query('BEGIN');
+
+      // 1. Get Service Cost
+      const serviceRes = await client.query('SELECT cost_in_credits FROM service_pricing WHERE service_name = $1 AND is_active = true', [serviceName]);
+      if (serviceRes.rows.length === 0) {
+        throw new Error(`Service ${serviceName} pricing not found or inactive.`);
+      }
+      const unitCost = serviceRes.rows[0].cost_in_credits;
+      const totalCost = unitCost * quantity;
+
+      if (totalCost === 0) {
+        if (manageConnection) await client.query('COMMIT');
+        return true; // Free service
+      }
+
+      // 2. Lock and Check Balance
+      const balanceRes = await client.query('SELECT credit_balance FROM user_credits WHERE user_id = $1 FOR UPDATE', [userId]);
+      const currentBalance = balanceRes.rows.length > 0 ? balanceRes.rows[0].credit_balance : 0;
+
+      if (currentBalance < totalCost) {
+        throw new Error('Insufficient credits');
+      }
+
+      // 3. Deduct Balance
+      await client.query(
+        'UPDATE user_credits SET credit_balance = credit_balance - $1, updated_at = CURRENT_TIMESTAMP WHERE user_id = $2',
+        [totalCost, userId]
+      );
+
+      // 4. Log Transaction
+      await client.query(
+        'INSERT INTO credit_logs (user_id, amount, transaction_type, description) VALUES ($1, $2, $3, $4)',
+        [userId, -totalCost, 'SERVICE_USAGE', description || `Usage of ${serviceName} (x${quantity})`]
+      );
+
+      if (manageConnection) await client.query('COMMIT');
+      return true;
+    } catch (error) {
+      if (manageConnection) await client.query('ROLLBACK');
+      throw error; // Re-throw to be handled by caller
+    } finally {
+      if (manageConnection) client.release();
+    }
+  }
+};
+
+module.exports = creditController;

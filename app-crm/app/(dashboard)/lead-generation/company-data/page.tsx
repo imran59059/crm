@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useMemo } from "react"
+import { useState, useMemo, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import {
     Building2,
@@ -35,7 +35,11 @@ import {
     Facebook,
     Twitter,
     PlusCircle,
-    Info
+    Info,
+    Mail,
+    Phone,
+    ArrowLeft,
+    Linkedin
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -1081,7 +1085,7 @@ export default function LeadGenerationPage() {
                                                         onClick={() => setSelectedDrawerCompany(company)}
                                                     >
                                                         <div className="flex items-center gap-3 max-w-50">
-                                                            <div className={`h-8 w-8 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 shadow-sm border ${company.logo_color || "bg-primary text-white"}`}>
+                                                            <div className={`h-8 w-8 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 shadow-sm border bg-primary/30 text-primary`}>
                                                                 {company.logo_letter}
                                                             </div>
                                                             <div className="flex-1 min-w-0">
@@ -1345,7 +1349,7 @@ export default function LeadGenerationPage() {
                                 {/* Top Header - Apollo style */}
                                 <div className="bg-white dark:bg-card border-b px-6 py-5 flex items-center justify-between sticky top-0 z-10 shadow-sm">
                                     <div className="flex items-center gap-4">
-                                        <div className={`h-14 w-14 rounded-lg flex items-center justify-center font-bold text-2xl shrink-0 shadow-sm border ${selectedDrawerCompany.logo_color || "bg-primary text-white"}`}>
+                                        <div className={`h-14 w-14 rounded-lg flex items-center justify-center font-bold text-2xl shrink-0 shadow-sm border bg-primary/20 text-primary`}>
                                             {selectedDrawerCompany.logo_letter}
                                         </div>
                                         <div className="flex flex-col">
@@ -1631,6 +1635,10 @@ export default function LeadGenerationPage() {
                                                     </div>
                                                 </div>
                                             </TabsContent>
+
+                                            <TabsContent value="people" className="m-0 space-y-6">
+                                                <PeopleTabContent companyName={selectedDrawerCompany.display_name} />
+                                            </TabsContent>
                                         </Tabs>
                                     </div>
                                 </div>
@@ -1642,3 +1650,511 @@ export default function LeadGenerationPage() {
         </div>
     )
 }
+
+// Prospeo API Integration
+interface ProspeoResult {
+    person: {
+        person_id: string;
+        full_name: string;
+        first_name: string;
+        last_name: string;
+        current_job_title: string;
+        headline: string;
+        linkedin_url: string;
+        location: {
+            country: string;
+            state: string | null;
+            city: string | null;
+        };
+        email: {
+            status: string;
+            email: string | null;
+        };
+        mobile: {
+            status: string;
+            mobile_international: string | null;
+        };
+        job_history: Array<{
+            title: string;
+            company_name: string;
+            start_year: number;
+            start_month: number | null;
+            end_year: number | null;
+            end_month: number | null;
+            current: boolean;
+            duration_in_months: number;
+        }>;
+    };
+    company: {
+        name: string;
+        description: string;
+        industry: string;
+        employee_count: number;
+        website: string;
+        linkedin_url: string;
+        logo_url: string;
+    };
+}
+
+const PeopleTabContent = ({ companyName }: { companyName: string }) => {
+    const [page, setPage] = useState(1);
+    const [loading, setLoading] = useState(false);
+    const [results, setResults] = useState<ProspeoResult[]>([]);
+    const [totalPages, setTotalPages] = useState(1);
+    const [totalResults, setTotalResults] = useState(0);
+    const [selectedPerson, setSelectedPerson] = useState<ProspeoResult | null>(null);
+    const [enrichingIds, setEnrichingIds] = useState<Set<string>>(new Set());
+
+    const enrichPerson = async (e: React.MouseEvent, person: ProspeoResult['person']) => {
+        e.stopPropagation();
+
+        if (!person.linkedin_url) {
+            toast.error("LinkedIn URL is required to enrich");
+            return;
+        }
+
+        setEnrichingIds(prev => new Set(prev).add(person.person_id));
+
+        try {
+            const data = await apiClient.post<any>("/person/enrich", {
+                profile: person.linkedin_url,
+                first_name: person.first_name,
+                last_name: person.last_name,
+                company: companyName, // From component props
+                location: [person.location?.city, person.location?.state, person.location?.country].filter(Boolean).join(", ") || undefined,
+                min_likelihood: 6,
+                data_include: "work_email,mobile_phone"
+            });
+
+            if (data && data.success && data.data) {
+                const workEmail = data.data.work_email;
+                const personalEmail = data.data.personal_emails?.[0];
+                const bestEmail = workEmail || personalEmail || null;
+                const mobile = data.data.mobile_phone || null;
+
+                setResults(prevResults => prevResults.map(r => {
+                    if (r.person.person_id === person.person_id) {
+                        return {
+                            ...r,
+                            person: {
+                                ...r.person,
+                                email: {
+                                    status: bestEmail ? 'VERIFIED' : 'UNAVAILABLE',
+                                    email: bestEmail
+                                },
+                                mobile: {
+                                    status: mobile ? 'VERIFIED' : 'UNAVAILABLE',
+                                    mobile_international: mobile
+                                }
+                            }
+                        };
+                    }
+                    return r;
+                }));
+
+                // Update selectedPerson too if they are currently viewing it
+                setSelectedPerson(prev => {
+                    if (prev && prev.person.person_id === person.person_id) {
+                        return {
+                            ...prev,
+                            person: {
+                                ...prev.person,
+                                email: {
+                                    status: bestEmail ? 'VERIFIED' : 'UNAVAILABLE',
+                                    email: bestEmail
+                                },
+                                mobile: {
+                                    status: mobile ? 'VERIFIED' : 'UNAVAILABLE',
+                                    mobile_international: mobile
+                                }
+                            }
+                        };
+                    }
+                    return prev;
+                });
+
+                if (bestEmail || mobile) {
+                    toast.success(`Successfully enriched ${person.first_name}`);
+                } else {
+                    toast.info(`No contact info found for ${person.first_name}`);
+                }
+            } else {
+                toast.error("Failed to enrich person");
+            }
+        } catch (error) {
+            console.error("Enrichment failed:", error);
+            toast.error("Failed to connect to enrichment service");
+        } finally {
+            setEnrichingIds(prev => {
+                const next = new Set(prev);
+                next.delete(person.person_id);
+                return next;
+            });
+        }
+    };
+
+    const fetchPeople = async (pageNum: number) => {
+        setLoading(true);
+        try {
+            const data = await apiClient.post<any>("/person/search-prospeo", {
+                page: pageNum,
+                filters: {
+                    company: {
+                        names: {
+                            include: [companyName]
+                        }
+                    }
+                }
+            });
+
+            if (data.error && data.error_code === "NO_RESULTS") {
+                setResults([]);
+                setTotalPages(1);
+                setTotalResults(0);
+            } else if (!data.error && data.results) {
+                setResults(data.results);
+                setTotalPages(data.pagination?.total_page || 1);
+                setTotalResults(data.pagination?.total_count || 0);
+                setTotalPages(1);
+                setTotalResults(0);
+            } else {
+                console.error("Prospeo API Error:", data);
+                setResults([]);
+                setTotalPages(1);
+                setTotalResults(0);
+            }
+        } catch (error) {
+            console.error("Failed to fetch people:", error);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        if (companyName) {
+            setPage(1);
+            fetchPeople(1);
+            setSelectedPerson(null);
+        }
+    }, [companyName]);
+
+    if (selectedPerson) {
+        const { person, company } = selectedPerson;
+        const loc = [person.location?.city, person.location?.country].filter(Boolean).join(", ");
+        return (
+            <div className="bg-white dark:bg-card p-6 rounded-md shadow-sm border border-border/60 mb-10 animate-in fade-in zoom-in-95 duration-200">
+                <Button variant="ghost" size="sm" onClick={() => setSelectedPerson(null)} className="mb-4 text-muted-foreground hover:text-foreground -ml-2">
+                    <ArrowLeft className="h-4 w-4 mr-1.5" /> Back to list
+                </Button>
+
+                <div className="flex flex-col md:flex-row items-start justify-between gap-6 mb-8 pb-6 border-b border-border/40">
+                    <div className="flex items-start gap-5">
+                        <div className="h-20 w-20 rounded-full bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center text-primary font-bold text-3xl shrink-0 uppercase border border-primary/10 shadow-sm mt-1">
+                            {person.first_name?.[0]}{person.last_name?.[0]}
+                        </div>
+                        <div className="flex flex-col">
+                            <h2 className="text-2xl font-bold text-foreground flex items-center gap-2.5">
+                                {person.full_name}
+                                {person.linkedin_url && (
+                                    <a href={person.linkedin_url} target="_blank" rel="noopener noreferrer" className="text-muted-foreground/70 hover:text-[#0a66c2] transition-colors bg-muted/40 p-1.5 rounded-md hover:bg-[#0a66c2]/10" title="View LinkedIn Profile">
+                                        <Linkedin className="h-4 w-4" />
+                                    </a>
+                                )}
+                            </h2>
+
+                            {person.current_job_title && (
+                                <div className="text-[15px] font-semibold text-foreground/80 mt-1 flex items-center gap-2">
+                                    <Briefcase className="h-4 w-4 text-primary/70" />
+                                    {person.current_job_title}
+                                </div>
+                            )}
+
+                            {person.headline && person.headline !== person.current_job_title && (
+                                <p className="text-sm text-muted-foreground mt-1.5 leading-relaxed max-w-xl">
+                                    {person.headline}
+                                </p>
+                            )}
+
+                            {loc && (
+                                <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground mt-3 bg-muted/30 w-fit px-2.5 py-1 rounded-md border border-border/40">
+                                    <MapPin className="h-3.5 w-3.5 text-muted-foreground/70" />
+                                    {loc}
+                                </div>
+                            )}
+                        </div>
+                    </div>
+
+                    <div className="flex flex-row md:flex-col items-center md:items-end gap-2.5 shrink-0 mt-2 md:mt-0">
+                        {person.email?.status === 'VERIFIED' && person.email?.email ? (
+                            <Badge className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800 flex items-center gap-2 px-3.5 py-2 hover:bg-emerald-500/20 shadow-sm transition-all text-sm font-medium cursor-pointer w-full md:w-auto justify-center" onClick={() => {
+                                navigator.clipboard.writeText(person.email.email!);
+                                toast.success("Email copied to clipboard");
+                            }}>
+                                <Mail className="h-4 w-4" />
+                                {person.email.email}
+                            </Badge>
+                        ) : (
+                            <Badge variant="outline" className="bg-muted/40 text-muted-foreground/60 border-border/50 flex items-center gap-2 px-3.5 py-2 text-sm font-medium w-full md:w-auto justify-center">
+                                <Mail className="h-4 w-4 opacity-70" />
+                                No Email
+                            </Badge>
+                        )}
+
+                        {person.mobile?.status === 'VERIFIED' && person.mobile?.mobile_international ? (
+                            <Badge className="bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-800 flex items-center gap-2 px-3.5 py-2 hover:bg-blue-500/20 shadow-sm transition-all text-sm font-medium cursor-pointer w-full md:w-auto justify-center" onClick={() => {
+                                navigator.clipboard.writeText(person.mobile.mobile_international!);
+                                toast.success("Phone copied to clipboard");
+                            }}>
+                                <Phone className="h-4 w-4" />
+                                {person.mobile.mobile_international}
+                            </Badge>
+                        ) : (
+                            <Badge variant="outline" className="bg-muted/40 text-muted-foreground/60 border-border/50 flex items-center gap-2 px-3.5 py-2 text-sm font-medium w-full md:w-auto justify-center">
+                                <Phone className="h-4 w-4 opacity-70" />
+                                No Phone
+                            </Badge>
+                        )}
+                    </div>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <div>
+                        <h3 className="text-lg font-bold text-foreground mb-4">Job History</h3>
+                        {person.job_history && person.job_history.length > 0 ? (
+                            <div className="space-y-4">
+                                {person.job_history.map((job, idx) => (
+                                    <div key={idx} className="relative pl-6 before:absolute before:left-2.5 before:top-2 before:bottom-[-1rem] before:w-px before:bg-border/60 last:before:hidden">
+                                        <div className={`absolute left-0 top-1.5 h-5 w-5 rounded-full border-4 border-background flex items-center justify-center ${job.current ? 'bg-primary' : 'bg-muted-foreground/30'}`}></div>
+                                        <h4 className="font-semibold text-foreground text-sm">{job.title}</h4>
+                                        <p className="text-[13px] text-muted-foreground font-medium">{job.company_name}</p>
+                                        <p className="text-xs text-muted-foreground/80 mt-0.5">
+                                            {job.start_month ? `${job.start_month}/` : ''}{job.start_year} - {job.current ? 'Present' : (job.end_year ? `${job.end_month ? job.end_month + '/' : ''}${job.end_year}` : 'Unknown')}
+                                            {job.duration_in_months ? ` (${Math.floor(job.duration_in_months / 12)}y ${job.duration_in_months % 12}m)` : ''}
+                                        </p>
+                                    </div>
+                                ))}
+                            </div>
+                        ) : (
+                            <p className="text-sm text-muted-foreground">No job history available.</p>
+                        )}
+                    </div>
+
+                    <div>
+                        <h3 className="text-lg font-bold text-foreground mb-4">Company Details</h3>
+                        {company ? (
+                            <Card className="shadow-none border-border/60 bg-muted/10">
+                                <CardContent className="p-5">
+                                    <div className="flex items-start gap-4 mb-4">
+                                        {company.logo_url && (
+                                            // eslint-disable-next-line @next/next/no-img-element
+                                            <img src={company.logo_url} alt={company.name} className="h-12 w-12 rounded-md border border-border/40 object-contain bg-white" />
+                                        )}
+                                        <div>
+                                            <h4 className="font-bold text-foreground">{company.name}</h4>
+                                            <p className="text-sm text-muted-foreground flex items-center gap-2 mt-0.5">
+                                                {company.industry} • {company.employee_count} employees
+                                            </p>
+                                            <div className="flex items-center gap-2 mt-2">
+                                                {company.website && (
+                                                    <a href={company.website} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline flex items-center gap-1">
+                                                        <LinkIcon className="h-3 w-3" /> Website
+                                                    </a>
+                                                )}
+                                                {company.linkedin_url && (
+                                                    <a href={company.linkedin_url} target="_blank" rel="noopener noreferrer" className="text-xs text-[#0a66c2] hover:underline flex items-center gap-1">
+                                                        <Briefcase className="h-3 w-3" /> LinkedIn
+                                                    </a>
+                                                )}
+                                            </div>
+                                        </div>
+                                    </div>
+                                    {company.description && (
+                                        <div className="text-sm text-muted-foreground whitespace-pre-wrap leading-relaxed border-t border-border/40 pt-4 mt-2">
+                                            {company.description}
+                                        </div>
+                                    )}
+                                </CardContent>
+                            </Card>
+                        ) : (
+                            <p className="text-sm text-muted-foreground">No company details available in response.</p>
+                        )}
+                    </div>
+                </div>
+            </div>
+        );
+    }
+
+    return (
+        <div className="bg-white dark:bg-card rounded-md shadow-sm border border-border/60 mb-10 overflow-hidden">
+            <div className="p-6 pb-4 flex items-center justify-between border-b border-border/40 bg-muted/10">
+                <h3 className="text-lg font-bold text-foreground flex items-center">
+                    People <Badge variant="secondary" className="ml-3 font-bold bg-primary/15 text-primary rounded-full px-2.5">{totalResults}</Badge>
+                </h3>
+            </div>
+
+            {loading ? (
+                <div className="flex flex-col items-center justify-center py-20">
+                    <Loader2 className="h-8 w-8 animate-spin text-primary mb-4" />
+                    <p className="text-sm font-medium text-muted-foreground">Searching for people at {companyName}...</p>
+                </div>
+            ) : results.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-20 text-center">
+                    <Users className="h-16 w-16 text-muted-foreground/30 mb-5" />
+                    <p className="text-lg font-bold text-foreground mb-1">No people found</p>
+                    <p className="text-sm text-muted-foreground">We couldn't find any employee data for {companyName}.</p>
+                </div>
+            ) : (
+                <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
+                        <thead>
+                            <tr className="bg-muted/20 border-b border-border/60 text-xs font-bold text-muted-foreground uppercase tracking-wider">
+                                <th className="py-3 px-6 font-semibold">Employee</th>
+                                {/* <th className="py-3 px-6 font-semibold">Job Title</th> */}
+                                <th className="py-3 px-6 font-semibold">Location</th>
+                                <th className="py-3 px-6 font-semibold text-center">Enrich</th>
+                                <th className="py-3 px-6 font-semibold text-right">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border/40 text-sm">
+                            {results.map((result) => {
+                                const { person } = result;
+                                const loc = [person.location?.city, person.location?.country].filter(Boolean).join(", ");
+                                return (
+                                    <tr key={person.person_id} className="hover:bg-muted/30 transition-colors group cursor-pointer" onClick={() => setSelectedPerson(result)}>
+                                        <td className="py-4 px-6 max-w-100">
+                                            <div className="flex items-center gap-3">
+                                                <div className="h-9 w-9 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-xs shrink-0 uppercase border border-primary/20">
+                                                    {person.first_name?.[0]}{person.last_name?.[0]}
+                                                </div>
+
+                                                <div className="min-w-0">
+                                                    <div className="font-bold text-foreground flex items-center gap-1.5 group-hover:text-primary transition-colors break-words whitespace-normal">
+                                                        {person.full_name}
+                                                    </div>
+
+                                                    <div
+                                                        className="font-medium text-muted-foreground break-words whitespace-normal"
+                                                        title={person.current_job_title || person.headline}
+                                                    >
+                                                        {person.current_job_title || person.headline || "-"}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td className="py-4 px-6 w-50">
+                                            <div className="text-muted-foreground flex items-start gap-1.5 text-xs font-medium whitespace-normal break-words">
+                                                {loc ? (
+                                                    <>
+                                                        <MapPin className="h-3 w-3 mt-0.5 shrink-0" />
+                                                        <span>{loc}</span>
+                                                    </>
+                                                ) : (
+                                                    "-"
+                                                )}
+                                            </div>
+                                        </td>
+                                        <td className="py-4 px-6 text-center">
+                                            {/* enrich */}
+                                            {(person.email?.status === 'VERIFIED' && person.email?.email) || (person.mobile?.status === 'VERIFIED' && person.mobile?.mobile_international) ? (
+                                                <div className="flex items-center justify-center gap-2">
+                                                    {person.email?.status === 'VERIFIED' ? (
+                                                        <div title={person.email.email || "Email Verified"} className="h-7 w-7 rounded-full bg-emerald-500/10 text-emerald-600 flex items-center justify-center border border-emerald-500/20">
+                                                            <Mail className="h-3.5 w-3.5" />
+                                                        </div>
+                                                    ) : (
+                                                        <div title="No Email" className="h-7 w-7 rounded-full bg-muted text-muted-foreground/50 flex items-center justify-center">
+                                                            <Mail className="h-3.5 w-3.5 opacity-50" />
+                                                        </div>
+                                                    )}
+                                                    {person.mobile?.status === 'VERIFIED' ? (
+                                                        <div title={person.mobile.mobile_international || "Phone Verified"} className="h-7 w-7 rounded-full bg-blue-500/10 text-blue-600 flex items-center justify-center border border-blue-500/20">
+                                                            <Phone className="h-3.5 w-3.5" />
+                                                        </div>
+                                                    ) : (
+                                                        <div title="No Phone" className="h-7 w-7 rounded-full bg-muted text-muted-foreground/50 flex items-center justify-center">
+                                                            <Phone className="h-3.5 w-3.5 opacity-50" />
+                                                        </div>
+                                                    )}
+                                                    <Button
+                                                        variant="secondary"
+                                                        size="sm"
+                                                        className="text-xs font-semibold px-4 rounded-full h-8 bg-blue-50 text-blue-600 hover:bg-blue-100 border border-blue-200"
+                                                        onClick={(e) => enrichPerson(e, person)}
+                                                        disabled={enrichingIds.has(person.person_id) || !person.linkedin_url}
+                                                        title={!person.linkedin_url ? "LinkedIn URL required to enrich" : "Find email & phone"}
+                                                    >
+                                                        {enrichingIds.has(person.person_id) ? (
+                                                            <><Loader2 className="h-3 w-3 mr-1.5 animate-spin" /> Enriching</>
+                                                        ) : (
+                                                            <><Sparkles className="h-3 w-3 mr-1.5" /> Enrich</>
+                                                        )}
+                                                    </Button>
+                                                </div>
+                                            ) : (
+                                                <div className="flex justify-center">
+                                                    <Button
+                                                        variant="secondary"
+                                                        size="sm"
+                                                        className="text-xs font-semibold px-4 rounded-full h-8 bg-blue-50 text-blue-600 hover:bg-blue-100 border border-blue-200"
+                                                        onClick={(e) => enrichPerson(e, person)}
+                                                        disabled={enrichingIds.has(person.person_id) || !person.linkedin_url}
+                                                        title={!person.linkedin_url ? "LinkedIn URL required to enrich" : "Find email & phone"}
+                                                    >
+                                                        {enrichingIds.has(person.person_id) ? (
+                                                            <><Loader2 className="h-3 w-3 mr-1.5 animate-spin" /> Enriching</>
+                                                        ) : (
+                                                            <><Sparkles className="h-3 w-3 mr-1.5" /> Enrich</>
+                                                        )}
+                                                    </Button>
+                                                </div>
+                                            )}
+                                        </td>
+                                        <td className="py-4 px-6 text-right">
+                                            <Button variant="ghost" size="sm" className="text-xs font-bold" onClick={(e) => { e.stopPropagation(); setSelectedPerson(result); }}>
+                                                View
+                                            </Button>
+                                        </td>
+                                    </tr>
+                                );
+                            })}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+
+            {totalPages > 1 && !loading && results.length > 0 && (
+                <div className="flex items-center justify-between px-6 py-4 border-t border-border/40 bg-muted/10">
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        className="font-medium bg-white dark:bg-card"
+                        disabled={page === 1}
+                        onClick={() => {
+                            const newPage = page - 1;
+                            setPage(newPage);
+                            fetchPeople(newPage);
+                        }}
+                    >
+                        Previous Page
+                    </Button>
+                    <div className="text-xs font-semibold text-muted-foreground">
+                        Page {page} of {totalPages}
+                    </div>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        className="font-medium bg-white dark:bg-card"
+                        disabled={page === totalPages}
+                        onClick={() => {
+                            const newPage = page + 1;
+                            setPage(newPage);
+                            fetchPeople(newPage);
+                        }}
+                    >
+                        Next Page
+                    </Button>
+                </div>
+            )}
+        </div>
+    );
+};

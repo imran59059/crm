@@ -140,6 +140,80 @@ export default function PersonDataPage() {
     const [isSearching, setIsSearching] = useState(false)
     const [totalCount, setTotalCount] = useState<number>(0)
     const [selectedDrawerPerson, setSelectedDrawerPerson] = useState<PersonProfile | null>(null)
+    const [enrichingIds, setEnrichingIds] = useState<Set<string>>(new Set())
+
+    const enrichPerson = async (e: React.MouseEvent, person: PersonProfile) => {
+        e.stopPropagation();
+        
+        if (!person.linkedin_url) {
+            toast.error("LinkedIn URL is required to enrich");
+            return;
+        }
+
+        setEnrichingIds(prev => new Set(prev).add(person.id));
+
+        try {
+            const data = await apiClient.post<any>("/person/enrich", {
+                profile: person.linkedin_url,
+                first_name: person.first_name,
+                last_name: person.last_name,
+                company: person.job_company_name,
+                location: [person.location?.locality, person.location?.region, person.location?.country].filter(Boolean).join(", ") || person.location_name || undefined,
+                min_likelihood: 6,
+                data_include: "work_email,mobile_phone"
+            });
+            
+            if (data && data.success && data.data) {
+                const workEmail = data.data.work_email;
+                const personalEmail = data.data.personal_emails?.[0];
+                const bestEmail = workEmail || personalEmail || null;
+                const mobile = data.data.mobile_phone || null;
+
+                setPeople(prevPeople => prevPeople.map(p => {
+                    if (p.id === person.id) {
+                        return {
+                            ...p,
+                            work_email: bestEmail || p.work_email,
+                            mobile_phone: mobile || p.mobile_phone,
+                        };
+                    }
+                    return p;
+                }));
+
+                // Update selectedDrawerPerson too if they are currently viewing it
+                setSelectedDrawerPerson(prev => {
+                    if (prev && prev.id === person.id) {
+                        return {
+                            ...prev,
+                            work_email: bestEmail || prev.work_email,
+                            mobile_phone: mobile || prev.mobile_phone,
+                        };
+                    }
+                    return prev;
+                });
+
+                // Since true/false can be returned by Match API, check if it's string
+                if (typeof bestEmail === 'string' || typeof mobile === 'string') {
+                    toast.success(`Successfully enriched ${person.first_name}`);
+                } else if (bestEmail === true || mobile === true) {
+                    toast.info(`Contact data exists but requires Premium bundle for ${person.first_name}`);
+                } else {
+                    toast.info(`No contact info found for ${person.first_name}`);
+                }
+            } else {
+                toast.error("Failed to enrich person");
+            }
+        } catch (error) {
+            console.error("Enrichment failed:", error);
+            toast.error("Failed to connect to enrichment service");
+        } finally {
+            setEnrichingIds(prev => {
+                const next = new Set(prev);
+                next.delete(person.id);
+                return next;
+            });
+        }
+    }
 
     // Active filters count calculation
     const activeFiltersCount = useMemo(() => {
@@ -686,7 +760,7 @@ export default function PersonDataPage() {
                                                 <th className="py-2.5 px-4 w-64 sticky left-12 bg-background dark:bg-card z-40 border-r border-border/80">Full Name</th>
                                                 <th className="py-2.5 px-4 w-60">Company Context</th>
                                                 <th className="py-2.5 px-4 w-48">Location</th>
-                                                <th className="py-2.5 px-4 w-56">Contact Info</th>
+                                                <th className="py-2.5 px-4 w-56 text-center">Enrich</th>
                                                 <th className="py-2.5 px-4 w-64">Skills</th>
                                                 <th className="py-2.5 px-4 w-60">Experience (Latest)</th>
                                                 <th className="py-2.5 px-4 w-60">Education (Latest)</th>
@@ -750,32 +824,47 @@ export default function PersonDataPage() {
                                                         </div>
                                                     </td>
 
-                                                    {/* 5. Contact Info */}
+                                                    {/* 5. Contact Info / Enrich */}
                                                     <td className="py-3 px-4 overflow-hidden border-b border-border/80">
-                                                        <div className="flex flex-col gap-1 text-[10px]">
-                                                            {(p.work_email || p.personal_emails?.length > 0) ? (
-                                                                <div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-medium">
-                                                                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
-                                                                    Email available
-                                                                </div>
-                                                            ) : (
-                                                                <div className="flex items-center gap-1.5 text-muted-foreground">
-                                                                    <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/40"></span>
-                                                                    No Email
-                                                                </div>
-                                                            )}
-                                                            {p.mobile_phone ? (
-                                                                <div className="flex items-center gap-1.5 text-blue-600 dark:text-blue-400 font-medium">
-                                                                    <span className="h-1.5 w-1.5 rounded-full bg-blue-500"></span>
-                                                                    Phone available
-                                                                </div>
-                                                            ) : (
-                                                                <div className="flex items-center gap-1.5 text-muted-foreground">
-                                                                    <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/40"></span>
-                                                                    No Phone
-                                                                </div>
-                                                            )}
-                                                        </div>
+                                                        {(typeof p.work_email === 'string' && p.work_email) || (typeof p.mobile_phone === 'string' && p.mobile_phone) ? (
+                                                            <div className="flex items-center justify-center gap-2">
+                                                                {typeof p.work_email === 'string' && p.work_email ? (
+                                                                    <div title={p.work_email} className="h-7 w-7 rounded-full bg-emerald-500/10 text-emerald-600 flex items-center justify-center border border-emerald-500/20">
+                                                                        <Mail className="h-3.5 w-3.5" />
+                                                                    </div>
+                                                                ) : (
+                                                                    <div title="No Email" className="h-7 w-7 rounded-full bg-muted text-muted-foreground/50 flex items-center justify-center">
+                                                                        <Mail className="h-3.5 w-3.5 opacity-50" />
+                                                                    </div>
+                                                                )}
+                                                                {typeof p.mobile_phone === 'string' && p.mobile_phone ? (
+                                                                    <div title={p.mobile_phone} className="h-7 w-7 rounded-full bg-blue-500/10 text-blue-600 flex items-center justify-center border border-blue-500/20">
+                                                                        <Phone className="h-3.5 w-3.5" />
+                                                                    </div>
+                                                                ) : (
+                                                                    <div title="No Phone" className="h-7 w-7 rounded-full bg-muted text-muted-foreground/50 flex items-center justify-center">
+                                                                        <Phone className="h-3.5 w-3.5 opacity-50" />
+                                                                    </div>
+                                                                )}
+                                                            </div>
+                                                        ) : (
+                                                            <div className="flex justify-center">
+                                                                <Button 
+                                                                    variant="secondary" 
+                                                                    size="sm" 
+                                                                    className="text-[10px] font-semibold px-3 rounded-full h-7 bg-blue-50 text-blue-600 hover:bg-blue-100 border border-blue-200" 
+                                                                    onClick={(e) => enrichPerson(e, p)}
+                                                                    disabled={enrichingIds.has(p.id) || !p.linkedin_url}
+                                                                    title={!p.linkedin_url ? "LinkedIn URL required to enrich" : "Find email & phone"}
+                                                                >
+                                                                    {enrichingIds.has(p.id) ? (
+                                                                        <><Loader2 className="h-3 w-3 mr-1 animate-spin" /> Enriching</>
+                                                                    ) : (
+                                                                        <><Sparkles className="h-3 w-3 mr-1" /> Enrich</>
+                                                                    )}
+                                                                </Button>
+                                                            </div>
+                                                        )}
                                                     </td>
 
                                                     {/* 6. Skills */}
@@ -861,7 +950,7 @@ export default function PersonDataPage() {
                                                             variant="ghost"
                                                             size="sm"
                                                             className={`h-7 px-2 text-[10px] font-semibold ${p.isSaved ? "text-primary bg-primary/10 hover:bg-primary/20" : "text-muted-foreground hover:text-primary hover:bg-primary/10"}`}
-                                                            onClick={() => !p.isSaved && handleSaveSingle(p.id)}
+                                                            // onClick={() => !p.isSaved && handleSaveSingle(p.id)}
                                                             disabled={p.isSaved || importLeadsMutation.isPending}
                                                         >
                                                             {p.isSaved ? (
