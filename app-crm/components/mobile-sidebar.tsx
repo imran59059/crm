@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { useQueryClient } from "@tanstack/react-query"
-import { Home, Users, Settings, Zap, Send, BarChart3, MessageSquare, ShoppingBag, ChevronDown, LogOut, Shield, X } from "lucide-react"
+import { Home, Users, Settings, Zap, Send, BarChart3, MessageSquare, ShoppingBag, ChevronDown, LogOut, Shield, Building2, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useAuthStore } from "@/lib/store/auth-store"
 import { Button } from "@/components/ui/button"
@@ -29,14 +29,28 @@ interface MobileSidebarProps {
 export function MobileSidebar({ activeView, setActiveView, isOpen, onClose }: MobileSidebarProps) {
     const router = useRouter()
     const queryClient = useQueryClient()
-    const [expandedMenu, setExpandedMenu] = useState<string | null>("crm")
+    const [expandedMenus, setExpandedMenus] = useState<Record<string, boolean>>({
+        leadGen: true,
+        crm: true,
+    })
     const user = useAuthStore((state) => state.user)
     const logout = useAuthStore((state) => state.logout)
     const hasPermission = useAuthStore((state) => state.hasPermission)
     const hasAnyPermission = useAuthStore((state) => state.hasAnyPermission)
 
     const toggleMenu = (menu: string) => {
-        setExpandedMenu(expandedMenu === menu ? null : menu)
+        setExpandedMenus((prev) => ({
+            ...prev,
+            [menu]: !prev[menu],
+        }))
+    }
+
+    const handleLeadGenClick = () => {
+        setExpandedMenus((prev) => ({
+            ...prev,
+            leadGen: !prev.leadGen,
+            crm: true,
+        }))
     }
 
     const handleNavClick = (view: string) => {
@@ -71,6 +85,7 @@ export function MobileSidebar({ activeView, setActiveView, isOpen, onClose }: Mo
     const canViewReports = hasPermission("view_reports")
 
     const isAdmin = user?.role === "Admin" || user?.role === "super_admin"
+    const isPlatformAdmin = user?.is_platform_admin || false
 
     const showCrmMenu = canViewContacts || canViewCustomers || canViewDeals || canViewLeads || isAdmin
     const showMarketingMenu = canViewCampaigns || isAdmin
@@ -133,6 +148,36 @@ export function MobileSidebar({ activeView, setActiveView, isOpen, onClose }: Mo
                             </button>
                         )}
 
+                        {/* Lead Generation Menu */}
+                        {showCrmMenu && (
+                            <div className="px-2 mt-2">
+                                <button
+                                    onClick={handleLeadGenClick}
+                                    className={cn(
+                                        "w-full px-2 py-3 flex items-center justify-between text-sm font-medium transition-colors",
+                                        "text-sidebar-foreground hover:bg-sidebar-accent/30",
+                                    )}
+                                >
+                                    <div className="flex items-center gap-3">
+                                        <Building2 size={18} />
+                                        Lead Generation
+                                    </div>
+                                    <ChevronDown size={16} className={cn("transition-transform", expandedMenus.leadGen && "rotate-180")} />
+                                </button>
+
+                                {expandedMenus.leadGen && (
+                                    <div className="ml-2 space-y-1 mt-1">
+                                        {canViewLeads && (
+                                            <MenuItemSub label="Company Data" active={activeView === "lead-generation/company-data"} onClick={() => handleNavClick("lead-generation/company-data")} />
+                                        )}
+                                        {canViewLeads && (
+                                            <MenuItemSub label="Person Data" active={activeView === "lead-generation/person-data"} onClick={() => handleNavClick("lead-generation/person-data")} />
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+                        )}
+
                         {/* CRM Menu */}
                         {showCrmMenu && (
                             <div className="px-2 mt-2">
@@ -147,16 +192,13 @@ export function MobileSidebar({ activeView, setActiveView, isOpen, onClose }: Mo
                                         <Users size={18} />
                                         CRM
                                     </div>
-                                    <ChevronDown size={16} className={cn("transition-transform", expandedMenu === "crm" && "rotate-180")} />
+                                    <ChevronDown size={16} className={cn("transition-transform", expandedMenus.crm && "rotate-180")} />
                                 </button>
 
-                                {expandedMenu === "crm" && (
+                                {expandedMenus.crm && (
                                     <div className="ml-2 space-y-1 mt-1">
                                         {canViewLeads && (
                                             <MenuItemSub label="Leads" active={activeView === "leads"} onClick={() => handleNavClick("leads")} />
-                                        )}
-                                        {canViewLeads && (
-                                            <MenuItemSub label="Lead Generation" active={activeView === "lead-generation"} onClick={() => handleNavClick("lead-generation")} />
                                         )}
                                         {canViewContacts && (
                                             <MenuItemSub label="Contacts" active={activeView === "contacts"} onClick={() => handleNavClick("contacts")} />
@@ -192,10 +234,10 @@ export function MobileSidebar({ activeView, setActiveView, isOpen, onClose }: Mo
                                         <Send size={18} />
                                         Marketing
                                     </div>
-                                    <ChevronDown size={16} className={cn("transition-transform", expandedMenu === "marketing" && "rotate-180")} />
+                                    <ChevronDown size={16} className={cn("transition-transform", expandedMenus.marketing && "rotate-180")} />
                                 </button>
 
-                                {expandedMenu === "marketing" && (
+                                {expandedMenus.marketing && (
                                     <div className="ml-2 space-y-1 mt-1">
                                         <MenuItemSub
                                             label="SMTP Settings"
@@ -249,10 +291,10 @@ export function MobileSidebar({ activeView, setActiveView, isOpen, onClose }: Mo
                                         <BarChart3 size={18} />
                                         Reports
                                     </div>
-                                    <ChevronDown size={16} className={cn("transition-transform", expandedMenu === "reports" && "rotate-180")} />
+                                    <ChevronDown size={16} className={cn("transition-transform", expandedMenus.reports && "rotate-180")} />
                                 </button>
 
-                                {expandedMenu === "reports" && (
+                                {expandedMenus.reports && (
                                     <div className="ml-2 space-y-1 mt-1">
                                         <MenuItemSub label="Lead Source Performance" active={activeView === "lead-source-performance"} onClick={() => handleNavClick("lead-source-performance")} />
                                         <MenuItemSub label="Lead Funnel Tracking" active={activeView === "lead-funnel-tracking"} onClick={() => handleNavClick("lead-funnel-tracking")} />
@@ -285,10 +327,10 @@ export function MobileSidebar({ activeView, setActiveView, isOpen, onClose }: Mo
                                         <Shield size={18} />
                                         Admin
                                     </div>
-                                    <ChevronDown size={16} className={cn("transition-transform", expandedMenu === "admin" && "rotate-180")} />
+                                    <ChevronDown size={16} className={cn("transition-transform", expandedMenus.admin && "rotate-180")} />
                                 </button>
 
-                                {expandedMenu === "admin" && (
+                                {expandedMenus.admin && (
                                     <div className="ml-2 space-y-1 mt-1">
                                         {canManageUsers && (
                                             <MenuItemSub label="Users" active={activeView === "users"} onClick={() => handleNavClick("users")} />
@@ -308,7 +350,7 @@ export function MobileSidebar({ activeView, setActiveView, isOpen, onClose }: Mo
                                         {canViewAuditLogs && (
                                             <MenuItemSub label="Lead Pipeline" active={activeView === "lead-pipeline"} onClick={() => handleNavClick("lead-pipeline")} />
                                         )}
-                                        {isAdmin && (
+                                        {isPlatformAdmin && (
                                             <MenuItemSub label="Credit Settings" active={activeView === "credit-settings"} onClick={() => handleNavClick("credit-settings")} />
                                         )}
                                     </div>

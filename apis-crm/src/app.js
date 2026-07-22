@@ -63,6 +63,7 @@ app.use('/api/email', emailTraceRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/config', configRoutes);
 app.use('/api/users', userRoutes);
+app.use('/api/tenants', require('./routes/tenants')); // NEW
 app.use('/api/permissions', require('./routes/permissions')); // NEW
 app.use('/api/roles', require('./routes/roles')); // NEW - Role Management
 app.use('/api/inventory', inventoryRoutes);

@@ -40,7 +40,7 @@ exports.searchCompanies = async (req, res, next) => {
 
     // Deduct credits before searching if it's an advanced filter
     try {
-      await deductCredits(userId, service_name, 1, `Company Search (Service: ${service_name})`.trim());
+      await deductCredits(req.user.tenant_id, userId, service_name, 1, `Company Search (Service: ${service_name})`.trim());
       
       const serviceRes = await pool.query('SELECT cost_in_credits FROM service_pricing WHERE service_name = $1', [service_name]);
       if (serviceRes.rows.length > 0) {
@@ -67,8 +67,9 @@ exports.searchCompanies = async (req, res, next) => {
 
     if (!response.ok) {
       // Refund credits
-      if (costToRefund > 0) {
-        await pool.query('UPDATE user_credits SET credit_balance = credit_balance + $1 WHERE user_id = $2', [costToRefund, userId]);
+      if (costToRefund > 0 && !req.user.is_platform_admin) {
+        await pool.query('UPDATE tenant_credits SET credit_balance = credit_balance + $1 WHERE tenant_id = $2', [costToRefund, req.user.tenant_id]);
+        await pool.query('INSERT INTO credit_logs (tenant_id, user_id, amount, transaction_type, description) VALUES ($1, $2, $3, $4, $5)', [req.user.tenant_id, userId, costToRefund, 'REFUND', `Refund for failed company search: ${service_name}`]);
       }
 
       // PDL Sandbox returns 404 if no records match the query.
@@ -98,8 +99,9 @@ exports.searchCompanies = async (req, res, next) => {
       dataset_version: data.dataset_version
     });
   } catch (error) {
-    if (costToRefund > 0) {
-      await pool.query('UPDATE user_credits SET credit_balance = credit_balance + $1 WHERE user_id = $2', [costToRefund, userId]).catch(console.error);
+    if (costToRefund > 0 && !req.user.is_platform_admin) {
+      await pool.query('UPDATE tenant_credits SET credit_balance = credit_balance + $1 WHERE tenant_id = $2', [costToRefund, req.user.tenant_id]).catch(console.error);
+      await pool.query('INSERT INTO credit_logs (tenant_id, user_id, amount, transaction_type, description) VALUES ($1, $2, $3, $4, $5)', [req.user.tenant_id, userId, costToRefund, 'REFUND', `Refund due to error: ${service_name}`]).catch(console.error);
     }
     next(error);
   }

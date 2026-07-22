@@ -96,7 +96,7 @@ exports.enrichPerson = async (req, res, next) => {
     // 1. Deduct Credits BEFORE calling PDL
     try {
       // deductCredits throws if insufficient balance
-      await deductCredits(userId, service_name, 1, `Enriched person (Service: ${service_name})`.trim());
+      await deductCredits(req.user.tenant_id, userId, service_name, 1, `Enriched person (Service: ${service_name})`.trim());
       
       // Look up the cost manually to refund if PDL fails (or just assume cost is fetched inside deductCredits)
       // We will do a quick query to find how much was deducted if we need to refund
@@ -151,9 +151,10 @@ exports.enrichPerson = async (req, res, next) => {
 
     // 3. Handle PDL Failure, No Data, or Premium Locked
     if (!response.ok || data.status !== 200 || !data.data || isPremiumLocked) {
-      // Refund credits
-      if (costToRefund > 0) {
-        await pool.query('UPDATE user_credits SET credit_balance = credit_balance + $1 WHERE user_id = $2', [costToRefund, userId]);
+      // Refund credits (only if not platform admin since they are not charged)
+      if (costToRefund > 0 && !req.user.is_platform_admin) {
+        await pool.query('UPDATE tenant_credits SET credit_balance = credit_balance + $1 WHERE tenant_id = $2', [costToRefund, req.user.tenant_id]);
+        await pool.query('INSERT INTO credit_logs (tenant_id, user_id, amount, transaction_type, description) VALUES ($1, $2, $3, $4, $5)', [req.user.tenant_id, userId, costToRefund, 'REFUND', `Refund for failed enrichment: ${service_name}`]);
       }
 
       if (isPremiumLocked) {
@@ -186,9 +187,10 @@ exports.enrichPerson = async (req, res, next) => {
       likelihood: data.likelihood
     });
   } catch (error) {
-    // Refund credits on unexpected server error
-    if (costToRefund > 0) {
-      await pool.query('UPDATE user_credits SET credit_balance = credit_balance + $1 WHERE user_id = $2', [costToRefund, userId]).catch(console.error);
+    // Refund credits on unexpected server error (only if not platform admin)
+    if (costToRefund > 0 && !req.user.is_platform_admin) {
+      await pool.query('UPDATE tenant_credits SET credit_balance = credit_balance + $1 WHERE tenant_id = $2', [costToRefund, req.user.tenant_id]).catch(console.error);
+      await pool.query('INSERT INTO credit_logs (tenant_id, user_id, amount, transaction_type, description) VALUES ($1, $2, $3, $4, $5)', [req.user.tenant_id, userId, costToRefund, 'REFUND', `Refund due to error: ${service_name}`]).catch(console.error);
     }
     next(error);
   }

@@ -8,6 +8,7 @@ export interface User {
     role: string
     permissions: string[]
     is_super_admin?: boolean
+    is_platform_admin?: boolean
 }
 
 export interface AuthState {

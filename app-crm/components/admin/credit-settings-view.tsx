@@ -1,13 +1,13 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { Search, Loader2, Coins, Plus, Settings } from "lucide-react"
+import { Search, Loader2, Coins, Plus, Settings, Building2 } from "lucide-react"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
-import { usersApi } from "@/lib/api/users"
+import { tenantsApi } from "@/lib/api/tenants"
 import { apiClient } from "@/lib/api/client"
-import type { User } from "@/lib/types/users"
+import type { Tenant } from "@/lib/types/tenant"
 import {
   Dialog,
   DialogContent,
@@ -19,10 +19,10 @@ import {
 import { Input } from "@/components/ui/input"
 
 export function CreditSettingsView() {
-  const [users, setUsers] = useState<User[]>([])
+  const [tenants, setTenants] = useState<Tenant[]>([])
   const [searchTerm, setSearchTerm] = useState("")
   const [isLoading, setIsLoading] = useState(true)
-  const [rechargeUser, setRechargeUser] = useState<User | null>(null)
+  const [rechargeTenant, setRechargeTenant] = useState<Tenant | null>(null)
   const [amount, setAmount] = useState<string>("")
   const [description, setDescription] = useState<string>("Admin recharge")
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -39,7 +39,7 @@ export function CreditSettingsView() {
   const [isSavingPricing, setIsSavingPricing] = useState(false)
 
   useEffect(() => {
-    fetchUsers()
+    fetchTenants()
     fetchExchangeRate()
   }, [])
 
@@ -114,49 +114,39 @@ export function CreditSettingsView() {
     }
   }
 
-  const fetchUsers = async () => {
+  const fetchTenants = async () => {
     try {
       setIsLoading(true)
-      const response = await usersApi.getAll({
-        search: searchTerm || undefined,
-        include_admins: true
-      })
-      setUsers(response.data)
-      // Note: Ideally, user balances are fetched with users or fetched separately.
-      // If we don't have balances in user list, we can just show "Manage" 
-      // or we can add a specific API for fetching all balances if it existed.
+      const response = await tenantsApi.getAll()
+      if (response && response.data) {
+        setTenants(response.data)
+      }
     } catch (error) {
-      toast.error("Failed to load users")
+      toast.error("Failed to load tenants. (Are you a platform admin?)")
       console.error(error)
     } finally {
       setIsLoading(false)
     }
   }
 
-  const filteredUsers = users.filter((user) => {
+  const filteredTenants = tenants.filter((tenant) => {
     return (
       searchTerm === "" ||
-      user.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (user.first_name && user.first_name.toLowerCase().includes(searchTerm.toLowerCase())) ||
-      (user.last_name && user.last_name.toLowerCase().includes(searchTerm.toLowerCase()))
+      tenant.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      tenant.subdomain.toLowerCase().includes(searchTerm.toLowerCase())
     )
   })
 
-  const getUserFullName = (user: User) => {
-    if (user.first_name || user.last_name) {
-      return `${user.first_name || ""} ${user.last_name || ""}`.trim()
+  const getTenantInitials = (tenant: Tenant) => {
+    const nameParts = tenant.name.split(' ')
+    if (nameParts.length > 1) {
+      return (nameParts[0].charAt(0) + nameParts[1].charAt(0)).toUpperCase()
     }
-    return user.email
-  }
-
-  const getUserInitials = (user: User) => {
-    const first = user.first_name?.charAt(0) || user.email.charAt(0)
-    const last = user.last_name?.charAt(0) || ""
-    return (first + last).toUpperCase()
+    return tenant.name.charAt(0).toUpperCase()
   }
 
   const handleRecharge = async () => {
-    if (!rechargeUser) return
+    if (!rechargeTenant) return
     const numAmount = parseInt(amount, 10)
     if (isNaN(numAmount) || numAmount <= 0) {
       toast.error("Please enter a valid amount greater than 0")
@@ -169,9 +159,9 @@ export function CreditSettingsView() {
       setIsSubmitting(true)
 
       const res = await apiClient.post('/credits/recharge', {
-        targetUserId: rechargeUser.id,
+        targetTenantId: rechargeTenant.id,
         amount: calculatedCredits, // Send calculated credits to backend
-        description: description || `Admin recharged (Amount: ${numAmount}, Rate: ${exchangeRate})`
+        description: description || `Platform Admin recharged (Amount: ${numAmount}, Rate: ${exchangeRate})`
       })
 
       const data: any = res
@@ -180,21 +170,18 @@ export function CreditSettingsView() {
         throw new Error(data.message || "Failed to recharge")
       }
 
-      toast.success(`Successfully added ${calculatedCredits} credits to ${getUserFullName(rechargeUser)}`)
+      toast.success(`Successfully added ${calculatedCredits} credits to ${rechargeTenant.name}`)
 
-      // Dispatch event to update global header balance instantly
-      window.dispatchEvent(new Event('credit-balance-updated'))
-
-      // Update the user list locally to reflect the new balance instantly
-      setUsers(prev => prev.map(u => 
-        u.id === rechargeUser.id 
-          ? { ...u, credit_balance: Number((u as any).credit_balance || 0) + calculatedCredits } as any
-          : u
+      // Update the tenant list locally to reflect the new balance instantly
+      setTenants(prev => prev.map(t => 
+        t.id === rechargeTenant.id 
+          ? { ...t, credit_balance: Number(t.credit_balance || 0) + calculatedCredits }
+          : t
       ))
 
-      setRechargeUser(null)
+      setRechargeTenant(null)
       setAmount("")
-      setDescription("Admin recharge")
+      setDescription("Platform Admin recharge")
     } catch (error: any) {
       toast.error(error.message || "An error occurred during recharge")
     } finally {
@@ -216,9 +203,9 @@ export function CreditSettingsView() {
         <div>
           <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
             <Coins className="w-6 h-6 text-yellow-500" />
-            Credit Settings
+            Platform Credit Management
           </h1>
-          <p className="text-muted-foreground mt-1">Manage and recharge credits for users.</p>
+          <p className="text-muted-foreground mt-1">Manage and recharge credits for tenants.</p>
         </div>
         <div className="flex gap-2">
           <Button
@@ -252,7 +239,7 @@ export function CreditSettingsView() {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
             <input
               type="text"
-              placeholder="Search users by name or email..."
+              placeholder="Search tenants by name or subdomain..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full pl-10 pr-4 py-2 border border-border bg-background text-foreground rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary"
@@ -261,38 +248,33 @@ export function CreditSettingsView() {
         </div>
 
         <div className="flex-1 overflow-auto p-4">
-          {filteredUsers.length === 0 ? (
+          {filteredTenants.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
-              <Coins className="w-12 h-12 mb-2 opacity-20" />
-              <p>No users found</p>
+              <Building2 className="w-12 h-12 mb-2 opacity-20" />
+              <p>No tenants found</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {filteredUsers.map((user) => (
-                <div key={user.id} className="p-4 rounded-xl border border-border bg-background hover:shadow-md transition-shadow flex items-center justify-between">
+              {filteredTenants.map((tenant) => (
+                <div key={tenant.id} className="p-4 rounded-xl border border-border bg-background hover:shadow-md transition-shadow flex items-center justify-between">
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary font-medium text-sm flex-shrink-0">
-                      {getUserInitials(user)}
+                      {getTenantInitials(tenant)}
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <p className="font-medium text-sm text-foreground truncate" title={getUserFullName(user)}>
-                          {getUserFullName(user)}
+                        <p className="font-medium text-sm text-foreground truncate" title={tenant.name}>
+                          {tenant.name}
                         </p>
-                        {user.is_super_admin && (
-                          <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-blue-100 text-blue-700 border border-blue-200">
-                            Admin
-                          </span>
-                        )}
                       </div>
                       <div className="flex items-center gap-2 mt-1">
-                        <p className="text-xs text-muted-foreground truncate max-w-[150px]" title={user.email}>
-                          {user.email}
+                        <p className="text-xs text-muted-foreground truncate max-w-[150px]" title={tenant.subdomain}>
+                          {tenant.subdomain}.crm.com
                         </p>
                       </div>
                       <span className="flex mt-2 w-fit items-center text-[10px] font-medium bg-amber-50 text-amber-700 px-1.5 py-0.5 rounded border border-amber-200">
                         <Coins className="w-3 h-3 mr-1" />
-                        {(user as any).credit_balance || 0}
+                        {tenant.credit_balance || 0}
                       </span>
                     </div>
                   </div>
@@ -300,7 +282,7 @@ export function CreditSettingsView() {
                     variant="outline"
                     size="sm"
                     className="ml-4 flex-shrink-0 bg-yellow-500/10 text-yellow-700 hover:bg-yellow-500/20 hover:text-yellow-800 border-yellow-500/20"
-                    onClick={() => setRechargeUser(user)}
+                    onClick={() => setRechargeTenant(tenant)}
                   >
                     <Plus className="w-4 h-4 mr-1" />
                     Recharge
@@ -313,18 +295,18 @@ export function CreditSettingsView() {
       </div>
 
       {/* Recharge Dialog */}
-      <Dialog open={!!rechargeUser} onOpenChange={(open) => {
+      <Dialog open={!!rechargeTenant} onOpenChange={(open) => {
         if (!open) {
-          setRechargeUser(null)
+          setRechargeTenant(null)
           setAmount("")
-          setDescription("Admin recharge")
+          setDescription("Platform Admin recharge")
         }
       }}>
         <DialogContent className="sm:max-w-[425px]">
           <DialogHeader>
             <DialogTitle>Recharge Credits</DialogTitle>
             <DialogDescription>
-              Add credits to <strong>{rechargeUser && getUserFullName(rechargeUser)}</strong>'s account.
+              Add credits to <strong>{rechargeTenant?.name}</strong>'s account.
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">
@@ -363,9 +345,9 @@ export function CreditSettingsView() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => {
-              setRechargeUser(null)
+              setRechargeTenant(null)
               setAmount("")
-              setDescription("Admin recharge")
+              setDescription("Platform Admin recharge")
             }} disabled={isSubmitting}>
               Cancel
             </Button>
@@ -389,7 +371,7 @@ export function CreditSettingsView() {
           <DialogHeader>
             <DialogTitle>Configure Exchange Rate</DialogTitle>
             <DialogDescription>
-              Set how many credits a user receives for 1 unit of payment amount.
+              Set how many credits a tenant receives for 1 unit of payment amount.
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">

@@ -28,14 +28,28 @@ interface SidebarProps {
 export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps) {
   const router = useRouter()
   const queryClient = useQueryClient()
-  const [expandedMenu, setExpandedMenu] = useState<string | null>("crm")
+  const [expandedMenus, setExpandedMenus] = useState<Record<string, boolean>>({
+    leadGen: true,
+    crm: true,
+  })
   const user = useAuthStore((state) => state.user)
   const logout = useAuthStore((state) => state.logout)
   const hasPermission = useAuthStore((state) => state.hasPermission)
   const hasAnyPermission = useAuthStore((state) => state.hasAnyPermission)
 
   const toggleMenu = (menu: string) => {
-    setExpandedMenu(expandedMenu === menu ? null : menu)
+    setExpandedMenus((prev) => ({
+      ...prev,
+      [menu]: !prev[menu],
+    }))
+  }
+
+  const handleLeadGenClick = () => {
+    setExpandedMenus((prev) => ({
+      ...prev,
+      leadGen: !prev.leadGen,
+      crm: true,
+    }))
   }
 
   const handleNavClick = (view: string) => {
@@ -68,6 +82,7 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
   const canViewReports = hasPermission("view_reports")
 
   const isAdmin = user?.role === "Admin" || user?.role === "super_admin"
+  const isPlatformAdmin = user?.is_platform_admin || false
 
   // Show CRM menu if user has any CRM view permissions
   const showCrmMenu = canViewContacts || canViewCustomers || canViewDeals || canViewLeads || isAdmin
@@ -151,11 +166,11 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
           </button>
         )}
 
-        {/* CRM Menu */}
+        {/* Lead Generation Menu */}
         {showCrmMenu && (
           <div className="px-2 mt-2">
             <button
-              onClick={() => toggleMenu("crm")}
+              onClick={handleLeadGenClick}
               className={cn(
                 "w-full px-2 py-3 flex items-center justify-between text-sm font-medium transition-colors rounded-md",
                 "text-sidebar-foreground hover:bg-sidebar-accent/30",
@@ -167,10 +182,10 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
                 <Building2 size={18} />
                 {!isCollapsed && "Lead Generation"}
               </div>
-              {!isCollapsed && <ChevronDown size={16} className={cn("transition-transform", expandedMenu === "crm" && "rotate-180")} />}
+              {!isCollapsed && <ChevronDown size={16} className={cn("transition-transform", expandedMenus.leadGen && "rotate-180")} />}
             </button>
 
-            {expandedMenu === "crm" && !isCollapsed && (
+            {expandedMenus.leadGen && !isCollapsed && (
               <div className="ml-2 space-y-1 mt-1">
                 {canViewLeads && (
                   <MenuItemSub label="Company Data" active={activeView === "lead-generation/company-data"} onClick={() => handleNavClick("lead-generation/company-data")} />
@@ -199,10 +214,10 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
                 <Users size={18} />
                 {!isCollapsed && "CRM"}
               </div>
-              {!isCollapsed && <ChevronDown size={16} className={cn("transition-transform", expandedMenu === "crm" && "rotate-180")} />}
+              {!isCollapsed && <ChevronDown size={16} className={cn("transition-transform", expandedMenus.crm && "rotate-180")} />}
             </button>
 
-            {expandedMenu === "crm" && !isCollapsed && (
+            {expandedMenus.crm && !isCollapsed && (
               <div className="ml-2 space-y-1 mt-1">
                 {canViewLeads && (
                   <MenuItemSub label="Leads" active={activeView === "leads"} onClick={() => handleNavClick("leads")} />
@@ -248,10 +263,10 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
                 <Send size={18} />
                 {!isCollapsed && "Marketing"}
               </div>
-              {!isCollapsed && <ChevronDown size={16} className={cn("transition-transform", expandedMenu === "marketing" && "rotate-180")} />}
+              {!isCollapsed && <ChevronDown size={16} className={cn("transition-transform", expandedMenus.marketing && "rotate-180")} />}
             </button>
 
-            {expandedMenu === "marketing" && !isCollapsed && (
+            {expandedMenus.marketing && !isCollapsed && (
               <div className="ml-2 space-y-1 mt-1">
                 <MenuItemSub
                   label="SMTP Settings"
@@ -326,10 +341,10 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
                 <BarChart3 size={18} />
                 {!isCollapsed && "Reports"}
               </div>
-              {!isCollapsed && <ChevronDown size={16} className={cn("transition-transform", expandedMenu === "reports" && "rotate-180")} />}
+              {!isCollapsed && <ChevronDown size={16} className={cn("transition-transform", expandedMenus.reports && "rotate-180")} />}
             </button>
 
-            {expandedMenu === "reports" && !isCollapsed && (
+            {expandedMenus.reports && !isCollapsed && (
               <div className="ml-2 space-y-1 mt-1">
                 <MenuItemSub label="Lead Source Performance" active={activeView === "lead-source-performance"} onClick={() => handleNavClick("lead-source-performance")} />
                 <MenuItemSub label="Lead Funnel Tracking" active={activeView === "lead-funnel-tracking"} onClick={() => handleNavClick("lead-funnel-tracking")} />
@@ -364,10 +379,10 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
                 <Shield size={18} />
                 {!isCollapsed && "Admin"}
               </div>
-              {!isCollapsed && <ChevronDown size={16} className={cn("transition-transform", expandedMenu === "admin" && "rotate-180")} />}
+              {!isCollapsed && <ChevronDown size={16} className={cn("transition-transform", expandedMenus.admin && "rotate-180")} />}
             </button>
 
-            {expandedMenu === "admin" && !isCollapsed && (
+            {expandedMenus.admin && !isCollapsed && (
               <div className="ml-2 space-y-1 mt-1">
                 {canManageUsers && (
                   <MenuItemSub
@@ -411,7 +426,7 @@ export function Sidebar({ activeView, setActiveView, isCollapsed }: SidebarProps
                     onClick={() => handleNavClick("lead-statuses")}
                   />
                 )}
-                {isAdmin && (
+                {isPlatformAdmin && (
                   <MenuItemSub
                     label="Credit Settings"
                     active={activeView === "credit-settings"}

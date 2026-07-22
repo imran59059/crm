@@ -3,6 +3,7 @@
 import { Search, Plus, Settings, PanelLeftClose, PanelLeftOpen, Menu } from "lucide-react"
 import { ModeToggle } from "@/components/mode-toggle"
 import { CreditBalance } from "@/components/credit-balance"
+import { useAuthStore } from "@/lib/store/auth-store"
 
 interface HeaderProps {
   currentView: string
@@ -13,6 +14,8 @@ interface HeaderProps {
 }
 
 export function Header({ currentView, isCollapsed, onToggle, isMobileMenuOpen, onMobileMenuToggle }: HeaderProps) {
+  const user = useAuthStore((state) => state.user)
+
   const getTitle = () => {
     const titles: Record<string, string> = {
       deals: "Deals",
@@ -88,7 +91,7 @@ export function Header({ currentView, isCollapsed, onToggle, isMobileMenuOpen, o
 
         {/* Theme Toggle */}
         <div className="flex items-center gap-3">
-          <CreditBalance />
+          {!user?.is_platform_admin && <CreditBalance />}
           <ModeToggle />
         </div>
 

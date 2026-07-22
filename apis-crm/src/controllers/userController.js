@@ -57,12 +57,10 @@ exports.getUsers = async (req, res, next) => {
 
     let query = `
       SELECT u.id, u.email, u.first_name, u.last_name, u.avatar, 
-             u.is_active, u.last_login, u.created_at, u.is_super_admin,
-             r.name as role_name, r.id as role_id,
-             COALESCE(uc.credit_balance, 0) as credit_balance
+             u.is_active, u.last_login, u.created_at, u.is_super_admin, u.is_platform_admin,
+             r.name as role_name, r.id as role_id
       FROM users u
       LEFT JOIN roles r ON u.role_id = r.id
-      LEFT JOIN user_credits uc ON u.id = uc.user_id
       WHERE u.tenant_id = $1
     `;
 

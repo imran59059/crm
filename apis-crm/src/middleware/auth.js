@@ -27,6 +27,7 @@ const authMiddleware = (req, res, next) => {
       tenant_id: decoded.tenant_id,
       role_id: decoded.role_id,
       is_super_admin: decoded.is_super_admin || false,
+      is_platform_admin: decoded.is_platform_admin || false,
     };
 
     next();

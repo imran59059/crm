@@ -115,7 +115,7 @@ exports.login = async (req, res, next) => {
     const result = await pool.query(
       `SELECT u.id, u.tenant_id, u.email, u.password_hash, u.role_id, 
               u.first_name, u.last_name,
-              u.is_super_admin, u.is_active, 
+              u.is_super_admin, u.is_platform_admin, u.is_active, 
               t.name as tenant_name,
               r.name as role_name
        FROM users u
@@ -236,6 +236,7 @@ exports.login = async (req, res, next) => {
       tenant_id: user.tenant_id,
       role_id: user.role_id,
       is_super_admin: user.is_super_admin,
+      is_platform_admin: user.is_platform_admin,
     });
 
     return res.json({
@@ -250,7 +251,8 @@ exports.login = async (req, res, next) => {
           last_name: user.last_name,
           tenant_id: user.tenant_id,
           tenant_name: user.tenant_name,
-          role: user.role_name || (user.is_super_admin ? 'Super Admin' : 'No Role'),
+          role: user.role_name || (user.is_platform_admin ? 'Platform Admin' : (user.is_super_admin ? 'Super Admin' : 'No Role')),
+          is_platform_admin: user.is_platform_admin,
           permissions: permissions.sort(),
         },
       },

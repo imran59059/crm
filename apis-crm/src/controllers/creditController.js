@@ -4,18 +4,18 @@ const creditController = {
   // 1. Get current balance
   async getBalance(req, res, next) {
     try {
-      const userId = req.user.id;
+      const tenantId = req.user.tenant_id;
 
-      // Ensure user_credits row exists, if not, create it with 0 balance
+      // Ensure tenant_credits row exists, if not, create it with 0 balance
       const query = `
-        INSERT INTO user_credits (user_id, credit_balance) 
+        INSERT INTO tenant_credits (tenant_id, credit_balance) 
         VALUES ($1, 0)
-        ON CONFLICT (user_id) DO UPDATE 
+        ON CONFLICT (tenant_id) DO UPDATE 
         SET updated_at = CURRENT_TIMESTAMP
         RETURNING credit_balance;
       `;
       
-      const result = await pool.query(query, [userId]);
+      const result = await pool.query(query, [tenantId]);
       const balance = result.rows[0].credit_balance;
 
       res.status(200).json({
@@ -34,9 +34,10 @@ const creditController = {
   async rechargeCredits(req, res, next) {
     const client = await pool.connect();
     try {
-      const { targetUserId, amount, description } = req.body;
+      const { targetTenantId, amount, description } = req.body;
+      const adminId = req.user.id; // Admin performing recharge
 
-      if (!targetUserId || !amount || amount <= 0) {
+      if (!targetTenantId || !amount || amount <= 0) {
         return res.status(400).json({ success: false, message: 'Invalid recharge parameters.' });
       }
 
@@ -44,22 +45,22 @@ const creditController = {
 
       // Add to balance
       const updateQuery = `
-        INSERT INTO user_credits (user_id, credit_balance) 
+        INSERT INTO tenant_credits (tenant_id, credit_balance) 
         VALUES ($1, $2)
-        ON CONFLICT (user_id) DO UPDATE 
-        SET credit_balance = user_credits.credit_balance + $2,
+        ON CONFLICT (tenant_id) DO UPDATE 
+        SET credit_balance = tenant_credits.credit_balance + $2,
             updated_at = CURRENT_TIMESTAMP
         RETURNING credit_balance;
       `;
-      const updateResult = await client.query(updateQuery, [targetUserId, amount]);
+      const updateResult = await client.query(updateQuery, [targetTenantId, amount]);
       const newBalance = updateResult.rows[0].credit_balance;
 
       // Log transaction
       const logQuery = `
-        INSERT INTO credit_logs (user_id, amount, transaction_type, description)
-        VALUES ($1, $2, $3, $4)
+        INSERT INTO credit_logs (tenant_id, user_id, amount, transaction_type, description)
+        VALUES ($1, $2, $3, $4, $5)
       `;
-      await client.query(logQuery, [targetUserId, amount, 'RECHARGE_BY_ADMIN', description || 'Admin manually recharged credits']);
+      await client.query(logQuery, [targetTenantId, adminId, amount, 'RECHARGE_BY_ADMIN', description || 'Platform Admin recharged credits']);
 
       await client.query('COMMIT');
 
@@ -78,12 +79,19 @@ const creditController = {
   },
 
   // 3. Helper function to deduct credits internally
-  async deductCredits(userId, serviceName, quantity = 1, description = null, clientParam = null) {
+  async deductCredits(tenantId, userId, serviceName, quantity = 1, description = null, clientParam = null) {
     const client = clientParam || await pool.connect();
     let manageConnection = !clientParam;
 
     try {
       if (manageConnection) await client.query('BEGIN');
+
+      // Check if user is platform admin (bypasses credit deduction)
+      const userRes = await client.query('SELECT is_platform_admin FROM users WHERE id = $1', [userId]);
+      if (userRes.rows.length > 0 && userRes.rows[0].is_platform_admin) {
+        if (manageConnection) await client.query('COMMIT');
+        return true; // Unlimited usage
+      }
 
       // 1. Get Service Cost
       const serviceRes = await client.query('SELECT cost_in_credits FROM service_pricing WHERE service_name = $1 AND is_active = true', [serviceName]);
@@ -99,7 +107,7 @@ const creditController = {
       }
 
       // 2. Lock and Check Balance
-      const balanceRes = await client.query('SELECT credit_balance FROM user_credits WHERE user_id = $1 FOR UPDATE', [userId]);
+      const balanceRes = await client.query('SELECT credit_balance FROM tenant_credits WHERE tenant_id = $1 FOR UPDATE', [tenantId]);
       const currentBalance = balanceRes.rows.length > 0 ? balanceRes.rows[0].credit_balance : 0;
 
       if (currentBalance < totalCost) {
@@ -108,14 +116,14 @@ const creditController = {
 
       // 3. Deduct Balance
       await client.query(
-        'UPDATE user_credits SET credit_balance = credit_balance - $1, updated_at = CURRENT_TIMESTAMP WHERE user_id = $2',
-        [totalCost, userId]
+        'UPDATE tenant_credits SET credit_balance = credit_balance - $1, updated_at = CURRENT_TIMESTAMP WHERE tenant_id = $2',
+        [totalCost, tenantId]
       );
 
       // 4. Log Transaction
       await client.query(
-        'INSERT INTO credit_logs (user_id, amount, transaction_type, description) VALUES ($1, $2, $3, $4)',
-        [userId, -totalCost, 'SERVICE_USAGE', description || `Usage of ${serviceName} (x${quantity})`]
+        'INSERT INTO credit_logs (tenant_id, user_id, amount, transaction_type, description) VALUES ($1, $2, $3, $4, $5)',
+        [tenantId, userId, -totalCost, 'SERVICE_USAGE', description || `Usage of ${serviceName} (x${quantity})`]
       );
 
       if (manageConnection) await client.query('COMMIT');
