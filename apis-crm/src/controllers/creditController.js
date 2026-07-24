@@ -86,19 +86,26 @@ const creditController = {
     try {
       if (manageConnection) await client.query('BEGIN');
 
-      // Check if user is platform admin (bypasses credit deduction)
-      const userRes = await client.query('SELECT is_platform_admin FROM users WHERE id = $1', [userId]);
-      if (userRes.rows.length > 0 && userRes.rows[0].is_platform_admin) {
-        if (manageConnection) await client.query('COMMIT');
-        return true; // Unlimited usage
+      // 1. Get Service Cost (or auto-seed default service pricing if not present)
+      let serviceRes = await client.query('SELECT cost_in_credits FROM service_pricing WHERE service_name = $1 AND is_active = true', [serviceName]);
+      if (serviceRes.rows.length === 0) {
+        const defaultCosts = {
+          'COMPANY_SEARCH': 0,
+          'COMPANY_ENRICH': 1,
+          'PERSON_SEARCH': 0,
+          'ENRICH_BASIC': 1,
+          'ENRICH_FULL': 5
+        };
+        const defaultCost = defaultCosts[serviceName] !== undefined ? defaultCosts[serviceName] : 1;
+        await client.query(
+          `INSERT INTO service_pricing (service_name, cost_in_credits, is_active) VALUES ($1, $2, true) ON CONFLICT (service_name) DO NOTHING`,
+          [serviceName, defaultCost]
+        ).catch(() => null);
+
+        serviceRes = await client.query('SELECT cost_in_credits FROM service_pricing WHERE service_name = $1 AND is_active = true', [serviceName]);
       }
 
-      // 1. Get Service Cost
-      const serviceRes = await client.query('SELECT cost_in_credits FROM service_pricing WHERE service_name = $1 AND is_active = true', [serviceName]);
-      if (serviceRes.rows.length === 0) {
-        throw new Error(`Service ${serviceName} pricing not found or inactive.`);
-      }
-      const unitCost = serviceRes.rows[0].cost_in_credits;
+      const unitCost = serviceRes.rows.length > 0 ? serviceRes.rows[0].cost_in_credits : 1;
       const totalCost = unitCost * quantity;
 
       if (totalCost === 0) {

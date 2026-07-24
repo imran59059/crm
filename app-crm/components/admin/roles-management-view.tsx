@@ -392,23 +392,23 @@ export function RolesManagementView() {
 
     if (isLoading) {
         return (
-            <div className="flex items-center justify-center h-screen">
-                <div className="text-gray-500">Loading roles...</div>
+            <div className="flex items-center justify-center h-screen bg-background">
+                <div className="text-muted-foreground">Loading roles...</div>
             </div>
         )
     }
 
     return (
-        <div className="flex h-full bg-gray-50">
+        <div className="flex h-full bg-background text-foreground">
             {/* Left Panel - Roles List */}
-            <div className="w-80 flex-shrink-0 bg-white border-r border-gray-200 flex flex-col overflow-hidden">
+            <div className="w-80 flex-shrink-0 bg-card border-r border-border flex flex-col overflow-hidden">
                 {/* Header */}
-                <div className="p-4 border-b border-gray-200">
+                <div className="p-4 border-b border-border">
                     <div className="flex items-center justify-between mb-4">
-                        <h1 className="text-xl font-bold text-gray-900">Roles</h1>
+                        <h1 className="text-xl font-bold text-foreground">Roles</h1>
                         <button
                             onClick={() => setIsCreateDialogOpen(true)}
-                            className="flex items-center gap-2 px-3 py-1.5 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 transition-colors"
+                            className="flex items-center gap-2 px-3 py-1.5 bg-primary text-primary-foreground text-sm rounded-lg hover:bg-primary/90 transition-colors shadow-xs"
                         >
                             <Plus size={16} />
                             Create Role
@@ -417,13 +417,13 @@ export function RolesManagementView() {
 
                     {/* Search */}
                     <div className="relative">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
                         <input
                             type="text"
                             placeholder="Search roles..."
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
-                            className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            className="w-full pl-10 pr-4 py-2 border border-border bg-background text-foreground placeholder:text-muted-foreground rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                         />
                     </div>
                 </div>
@@ -431,7 +431,7 @@ export function RolesManagementView() {
                 {/* Roles List */}
                 <div className="flex-1 overflow-y-auto">
                     {filteredRoles.length === 0 ? (
-                        <div className="p-4 text-center text-gray-500 text-sm">
+                        <div className="p-4 text-center text-muted-foreground text-sm">
                             {searchQuery ? "No roles found" : "No roles yet. Create one to get started."}
                         </div>
                     ) : (
@@ -447,22 +447,22 @@ export function RolesManagementView() {
                                     className={cn(
                                         "w-full p-3 rounded-lg text-left transition-colors",
                                         selectedRole?.id === role.id
-                                            ? "bg-blue-50 border-2 border-blue-500"
-                                            : "bg-white border border-gray-200 hover:bg-gray-50"
+                                            ? "bg-primary/10 border-2 border-primary"
+                                            : "bg-card border border-border hover:bg-muted/50"
                                     )}
                                 >
                                     <div className="flex items-start justify-between mb-2">
                                         <div className="flex items-center gap-2">
-                                            <Shield size={16} className="text-blue-600 flex-shrink-0 mt-0.5" />
-                                            <span className="font-medium text-gray-900">{role.name}</span>
+                                            <Shield size={16} className="text-primary flex-shrink-0 mt-0.5" />
+                                            <span className="font-medium text-foreground">{role.name}</span>
                                         </div>
                                     </div>
 
                                     {role.description && (
-                                        <p className="text-xs text-gray-600 mb-2 line-clamp-2">{role.description}</p>
+                                        <p className="text-xs text-muted-foreground mb-2 line-clamp-2">{role.description}</p>
                                     )}
 
-                                    <div className="flex items-center gap-3 text-xs text-gray-500">
+                                    <div className="flex items-center gap-3 text-xs text-muted-foreground">
                                         <span className="flex items-center gap-1">
                                             <Users size={12} />
                                             {role.user_count} {role.user_count === 1 ? 'user' : 'users'}
@@ -480,30 +480,30 @@ export function RolesManagementView() {
             </div>
 
             {/* Right Panel - Role Details */}
-            <div className="flex-1 flex flex-col">
+            <div className="flex-1 flex flex-col bg-background">
                 {selectedRole ? (
                     <>
                         {/* Role Header */}
-                        <div className="bg-white border-b border-gray-200 p-6">
+                        <div className="bg-card border-b border-border p-6">
                             {isEditing ? (
                                 <div className="space-y-3">
                                     <input
                                         type="text"
                                         value={editedName}
                                         onChange={(e) => setEditedName(e.target.value)}
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg text-xl font-bold focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        className="w-full px-3 py-2 border border-border bg-background text-foreground rounded-lg text-xl font-bold focus:outline-none focus:ring-2 focus:ring-primary"
                                     />
                                     <textarea
                                         value={editedDescription}
                                         onChange={(e) => setEditedDescription(e.target.value)}
                                         placeholder="Role description..."
                                         rows={2}
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+                                        className="w-full px-3 py-2 border border-border bg-background text-foreground rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary resize-none"
                                     />
                                     <div className="flex gap-2">
                                         <button
                                             onClick={handleUpdateRole}
-                                            className="flex items-center gap-2 px-3 py-1.5 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700"
+                                            className="flex items-center gap-2 px-3 py-1.5 bg-primary text-primary-foreground text-sm rounded-lg hover:bg-primary/90 transition-colors"
                                         >
                                             <Save size={14} />
                                             Save Changes
@@ -514,7 +514,7 @@ export function RolesManagementView() {
                                                 setEditedName(selectedRole.name)
                                                 setEditedDescription(selectedRole.description || "")
                                             }}
-                                            className="flex items-center gap-2 px-3 py-1.5 border border-gray-300 text-gray-700 text-sm rounded-lg hover:bg-gray-50"
+                                            className="flex items-center gap-2 px-3 py-1.5 border border-border text-foreground text-sm rounded-lg hover:bg-muted transition-colors"
                                         >
                                             <X size={14} />
                                             Cancel
@@ -525,9 +525,9 @@ export function RolesManagementView() {
                                 <>
                                     <div className="flex items-start justify-between">
                                         <div>
-                                            <h2 className="text-2xl font-bold text-gray-900 mb-1">{selectedRole.name}</h2>
+                                            <h2 className="text-2xl font-bold text-foreground mb-1">{selectedRole.name}</h2>
                                             {selectedRole.description && (
-                                                <p className="text-gray-600">{selectedRole.description}</p>
+                                                <p className="text-muted-foreground">{selectedRole.description}</p>
                                             )}
                                         </div>
                                         <div className="flex gap-2">
@@ -537,14 +537,14 @@ export function RolesManagementView() {
                                                     setEditedName(selectedRole.name)
                                                     setEditedDescription(selectedRole.description || "")
                                                 }}
-                                                className="p-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
+                                                className="p-2 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg transition-colors"
                                                 title="Edit role"
                                             >
                                                 <Edit2 size={18} />
                                             </button>
                                             <button
                                                 onClick={handleDeleteRole}
-                                                className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                                                className="p-2 text-red-500 hover:bg-red-500/10 rounded-lg transition-colors"
                                                 title="Delete role"
                                             >
                                                 <Trash2 size={18} />
@@ -552,7 +552,7 @@ export function RolesManagementView() {
                                         </div>
                                     </div>
 
-                                    <div className="flex items-center gap-4 mt-3 text-sm text-gray-600">
+                                    <div className="flex items-center gap-4 mt-3 text-sm text-muted-foreground">
                                         <span className="flex items-center gap-1.5">
                                             <Users size={16} />
                                             {selectedRole.user_count} {selectedRole.user_count === 1 ? 'user' : 'users'}
@@ -565,15 +565,15 @@ export function RolesManagementView() {
                         </div>
 
                         {/* Tabs */}
-                        <div className="bg-white border-b border-gray-200 px-6">
+                        <div className="bg-card border-b border-border px-6">
                             <div className="flex gap-6">
                                 <button
                                     onClick={() => setActiveTab("permissions")}
                                     className={cn(
                                         "py-3 px-1 border-b-2 font-medium text-sm transition-colors",
                                         activeTab === "permissions"
-                                            ? "border-blue-600 text-blue-600"
-                                            : "border-transparent text-gray-600 hover:text-gray-900"
+                                            ? "border-primary text-primary"
+                                            : "border-transparent text-muted-foreground hover:text-foreground"
                                     )}
                                 >
                                     Permissions
@@ -586,8 +586,8 @@ export function RolesManagementView() {
                                     className={cn(
                                         "py-3 px-1 border-b-2 font-medium text-sm transition-colors",
                                         activeTab === "users"
-                                            ? "border-blue-600 text-blue-600"
-                                            : "border-transparent text-gray-600 hover:text-gray-900"
+                                            ? "border-primary text-primary"
+                                            : "border-transparent text-muted-foreground hover:text-foreground"
                                     )}
                                 >
                                     Users ({selectedRole.user_count})
@@ -599,7 +599,7 @@ export function RolesManagementView() {
                         <div className="flex-1 overflow-hidden">
                             {activeTab === "permissions" && (
                                 <div ref={scrollContainerRef} className="h-full overflow-auto p-6">
-                                    <div className="bg-white rounded-lg border border-gray-200 overflow-x-auto">
+                                    <div className="bg-card rounded-lg border border-border overflow-x-auto shadow-xs">
                                         <table className="w-full">
                                             <thead className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white sticky top-0 z-10">
                                                 <tr>
@@ -618,11 +618,11 @@ export function RolesManagementView() {
                                                     <tr
                                                         key={resource}
                                                         className={cn(
-                                                            "border-b border-gray-200 hover:bg-blue-50/50 transition-colors",
-                                                            idx % 2 === 0 ? "bg-white" : "bg-gray-50"
+                                                            "border-b border-border hover:bg-muted/40 transition-colors",
+                                                            idx % 2 === 0 ? "bg-card" : "bg-muted/20"
                                                         )}
                                                     >
-                                                        <td className="px-4 py-3 font-medium text-gray-900 sticky left-0 bg-inherit z-10">
+                                                        <td className="px-4 py-3 font-medium text-foreground sticky left-0 bg-inherit z-10">
                                                             {formatResourceName(resource)}
                                                         </td>
                                                         {operations.map(op => {
@@ -639,13 +639,13 @@ export function RolesManagementView() {
                                                                             onChange={() => handlePermissionToggle(permSlug, hasPerm)}
                                                                             disabled={currentUser?.role === selectedRole.name}
                                                                             className={cn(
-                                                                                "w-4 h-4 border-gray-300 rounded focus:ring-blue-500 cursor-pointer",
+                                                                                "w-4 h-4 border-border rounded focus:ring-primary cursor-pointer accent-primary",
                                                                                 currentUser?.role === selectedRole.name && "opacity-50 cursor-not-allowed"
                                                                             )}
                                                                             title={currentUser?.role === selectedRole.name ? "You cannot modify your own role permissions" : ""}
                                                                         />
                                                                     ) : (
-                                                                        <span className="text-gray-300">—</span>
+                                                                        <span className="text-muted-foreground/40">—</span>
                                                                     )}
                                                                 </td>
                                                             )
@@ -661,42 +661,42 @@ export function RolesManagementView() {
                             {activeTab === "users" && (
                                 <div className="h-full overflow-auto p-6">
                                     {roleUsers.length === 0 ? (
-                                        <div className="text-center py-12 text-gray-500">
+                                        <div className="text-center py-12 text-muted-foreground">
                                             No users assigned to this role yet
                                         </div>
                                     ) : (
-                                        <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
+                                        <div className="bg-card rounded-lg border border-border overflow-hidden shadow-xs">
                                             <table className="w-full">
-                                                <thead className="bg-gray-50 border-b border-gray-200">
+                                                <thead className="bg-muted/40 border-b border-border">
                                                     <tr>
-                                                        <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700">User</th>
-                                                        <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700">Email</th>
-                                                        <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700">Status</th>
-                                                        <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700">Joined</th>
+                                                        <th className="px-4 py-3 text-left text-sm font-semibold text-muted-foreground">User</th>
+                                                        <th className="px-4 py-3 text-left text-sm font-semibold text-muted-foreground">Email</th>
+                                                        <th className="px-4 py-3 text-left text-sm font-semibold text-muted-foreground">Status</th>
+                                                        <th className="px-4 py-3 text-left text-sm font-semibold text-muted-foreground">Joined</th>
                                                     </tr>
                                                 </thead>
-                                                <tbody>
+                                                <tbody className="divide-y divide-border">
                                                     {roleUsers.map((user) => (
-                                                        <tr key={user.id} className="border-b border-gray-200 hover:bg-gray-50">
+                                                        <tr key={user.id} className="hover:bg-muted/30 transition-colors">
                                                             <td className="px-4 py-3">
-                                                                <div className="font-medium text-gray-900">
+                                                                <div className="font-medium text-foreground">
                                                                     {user.first_name && user.last_name
                                                                         ? `${user.first_name} ${user.last_name}`
                                                                         : user.email.split('@')[0]}
                                                                 </div>
                                                             </td>
-                                                            <td className="px-4 py-3 text-gray-600">{user.email}</td>
+                                                            <td className="px-4 py-3 text-muted-foreground">{user.email}</td>
                                                             <td className="px-4 py-3">
                                                                 <span className={cn(
                                                                     "px-2 py-1 rounded-full text-xs font-medium",
                                                                     user.is_active
-                                                                        ? "bg-green-100 text-green-700"
-                                                                        : "bg-gray-100 text-gray-700"
+                                                                        ? "bg-emerald-500/20 text-emerald-600 dark:text-emerald-400"
+                                                                        : "bg-muted text-muted-foreground"
                                                                 )}>
                                                                     {user.is_active ? "Active" : "Inactive"}
                                                                 </span>
                                                             </td>
-                                                            <td className="px-4 py-3 text-gray-600 text-sm">
+                                                            <td className="px-4 py-3 text-muted-foreground text-sm">
                                                                 {new Date(user.created_at).toLocaleDateString()}
                                                             </td>
                                                         </tr>
@@ -710,9 +710,9 @@ export function RolesManagementView() {
                         </div>
                     </>
                 ) : (
-                    <div className="flex-1 flex items-center justify-center text-gray-500">
+                    <div className="flex-1 flex items-center justify-center text-muted-foreground">
                         <div className="text-center">
-                            <Shield size={48} className="mx-auto mb-4 text-gray-300" />
+                            <Shield size={48} className="mx-auto mb-4 text-muted-foreground/40" />
                             <p>Select a role to view details</p>
                         </div>
                     </div>

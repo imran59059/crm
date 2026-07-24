@@ -513,69 +513,69 @@ export function RevenueTrackingReport() {
 
         {/* KPI Summary Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-           {/* Total Revenue */}
-          <div className="bg-card rounded-xl border border-border p-4 shadow-sm hover:shadow-md transition-shadow">
+          {/* Total Revenue */}
+          <div className="bg-card rounded-xl border border-border p-4 shadow-xs hover:shadow-md transition-shadow">
             <div className="flex items-center justify-between">
               <span className="text-sm text-muted-foreground">Total Revenue</span>
-              <div className="p-2 bg-emerald-50 rounded-lg">
-                <DollarSign size={18} className="text-emerald-600" />
+              <div className="p-2 bg-emerald-500/10 rounded-lg">
+                <DollarSign size={18} className="text-emerald-600 dark:text-emerald-400" />
               </div>
-             </div>
+            </div>
             <div className="mt-2">
               <span className="text-2xl font-bold text-foreground">{formatCurrency(totalRevenue)}</span>
               <div className="flex items-center gap-1 mt-1">
                 <TrendingUp size={14} className="text-emerald-500" />
-                 <span className="text-sm text-emerald-600 dark:text-emerald-400 font-medium">+18.5%</span>
+                <span className="text-sm text-emerald-600 dark:text-emerald-400 font-medium">+18.5%</span>
                 <span className="text-xs text-muted-foreground/60">vs last period</span>
               </div>
             </div>
           </div>
 
-           {/* Customers with Closed Deals */}
-          <div className="bg-card rounded-xl border border-border p-4 shadow-sm hover:shadow-md transition-shadow">
+          {/* Customers with Closed Deals */}
+          <div className="bg-card rounded-xl border border-border p-4 shadow-xs hover:shadow-md transition-shadow">
             <div className="flex items-center justify-between">
               <span className="text-sm text-muted-foreground">Customers with Deals</span>
-              <div className="p-2 bg-blue-50 rounded-lg">
-                <Building2 size={18} className="text-blue-600" />
+              <div className="p-2 bg-blue-500/10 rounded-lg">
+                <Building2 size={18} className="text-blue-600 dark:text-blue-400" />
               </div>
-             </div>
+            </div>
             <div className="mt-2">
               <span className="text-2xl font-bold text-foreground">{totalCustomers}</span>
               <div className="flex items-center gap-1 mt-1">
                 <TrendingUp size={14} className="text-emerald-500" />
-                 <span className="text-sm text-emerald-600 dark:text-emerald-400 font-medium">+3</span>
+                <span className="text-sm text-emerald-600 dark:text-emerald-400 font-medium">+3</span>
                 <span className="text-xs text-muted-foreground/60">new this period</span>
               </div>
             </div>
           </div>
 
           {/* Avg Revenue per Customer */}
-          <div className="bg-card rounded-xl border border-border p-4 shadow-sm hover:shadow-md transition-shadow">
+          <div className="bg-card rounded-xl border border-border p-4 shadow-xs hover:shadow-md transition-shadow">
             <div className="flex items-center justify-between">
               <span className="text-sm text-muted-foreground">Avg Revenue / Customer</span>
-              <div className="p-2 bg-purple-50 rounded-lg">
-                <PieChart size={18} className="text-purple-600" />
+              <div className="p-2 bg-purple-500/10 rounded-lg">
+                <PieChart size={18} className="text-purple-600 dark:text-purple-400" />
               </div>
-             </div>
+            </div>
             <div className="mt-2">
               <span className="text-2xl font-bold text-foreground">{formatCurrency(avgRevenuePerCustomer)}</span>
               <div className="flex items-center gap-1 mt-1">
                 <TrendingUp size={14} className="text-emerald-500" />
-                 <span className="text-sm text-emerald-600 dark:text-emerald-400 font-medium">+12.3%</span>
+                <span className="text-sm text-emerald-600 dark:text-emerald-400 font-medium">+12.3%</span>
                 <span className="text-xs text-muted-foreground/60">vs last period</span>
               </div>
             </div>
           </div>
 
           {/* Top Account Contribution */}
-          <div className="bg-card rounded-xl border border-border p-4 shadow-sm hover:shadow-md transition-shadow">
+          <div className="bg-card rounded-xl border border-border p-4 shadow-xs hover:shadow-md transition-shadow">
             <div className="flex items-center justify-between">
               <span className="text-sm text-muted-foreground">Top Account Share</span>
-              <div className="p-2 bg-amber-50 rounded-lg">
-                <TrendingUp size={18} className="text-amber-600" />
+              <div className="p-2 bg-amber-500/10 rounded-lg">
+                <TrendingUp size={18} className="text-amber-600 dark:text-amber-400" />
               </div>
             </div>
-             <div className="mt-2">
+            <div className="mt-2">
               <span className="text-2xl font-bold text-foreground">{topAccountContribution.toFixed(1)}%</span>
               <div className="mt-1">
                 <span className="text-xs text-muted-foreground/60">
@@ -587,7 +587,7 @@ export function RevenueTrackingReport() {
         </div>
 
         {/* Primary Chart - Revenue by Customer */}
-         <div className="bg-card rounded-xl border border-border p-5 shadow-sm">
+        <div className="bg-card rounded-xl border border-border p-5 shadow-xs">
           <div className="flex items-center justify-between mb-6">
             <div>
               <h3 className="text-base font-semibold text-foreground">Revenue by Customer</h3>
@@ -602,21 +602,21 @@ export function RevenueTrackingReport() {
                 {filteredCustomerData.map((customer: any, index: number) => {
                   const heightPercent = (customer.revenue / maxCustomerRevenue) * 100
                   return (
-                     <div key={customer.customer} className="flex-1 flex flex-col items-center group">
+                    <div key={customer.customer} className="flex-1 flex flex-col items-center group">
                       {/* Tooltip */}
                       <div className="opacity-0 group-hover:opacity-100 transition-opacity mb-2 bg-foreground text-background text-xs px-2 py-1 rounded whitespace-nowrap">
                         {formatCurrency(customer.revenue)}
                       </div>
                       {/* Bar */}
                       <div
-                         className={cn(
+                        className={cn(
                           "w-full rounded-t-lg transition-all duration-300 group-hover:opacity-80",
                           index === 0 ? "bg-emerald-500" : index < 3 ? "bg-emerald-400" : "bg-muted"
                         )}
                         style={{ height: `${heightPercent}%`, minHeight: "20px" }}
                       />
                       {/* Label */}
-                       <div className="mt-3 text-center">
+                      <div className="mt-3 text-center">
                         <p className="text-xs font-medium text-foreground truncate max-w-[80px]">
                           {customer.customer?.split(" ")[0] || "Customer"}
                         </p>
@@ -633,7 +633,7 @@ export function RevenueTrackingReport() {
         {/* Secondary Section */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Revenue Trend Over Time */}
-           <div className="lg:col-span-2 bg-card rounded-xl border border-border p-5 shadow-sm">
+          <div className="lg:col-span-2 bg-card rounded-xl border border-border p-5 shadow-xs">
             <div className="mb-6">
               <h3 className="text-base font-semibold text-foreground">Revenue Trend Over Time</h3>
               <p className="text-sm text-muted-foreground mt-0.5">Monthly closed-won revenue progression</p>
@@ -642,7 +642,7 @@ export function RevenueTrackingReport() {
             {/* Line Chart */}
             <div className="h-48 relative">
               {/* Y-axis labels */}
-               <div className="absolute left-0 top-0 bottom-6 w-12 flex flex-col justify-between text-[10px] text-muted-foreground/60">
+              <div className="absolute left-0 top-0 bottom-6 w-12 flex flex-col justify-between text-[10px] text-muted-foreground/60">
                 <span>{formatCurrency(maxTrendRevenue)}</span>
                 <span>{formatCurrency((maxTrendRevenue + minTrendRevenue) / 2)}</span>
                 <span>{formatCurrency(minTrendRevenue)}</span>
@@ -650,7 +650,7 @@ export function RevenueTrackingReport() {
 
               {/* Chart area */}
               <div className="ml-14 h-full relative">
-                 {/* Grid lines */}
+                {/* Grid lines */}
                 <div className="absolute inset-x-0 top-0 h-px bg-border/50" />
                 <div className="absolute inset-x-0 top-1/2 h-px bg-border/50" />
                 <div className="absolute inset-x-0 bottom-6 h-px bg-border" />
@@ -658,9 +658,9 @@ export function RevenueTrackingReport() {
                 {/* Line and area */}
                 <svg className="w-full h-[calc(100%-24px)]" preserveAspectRatio="none">
                   <defs>
-                     <linearGradient id="revenueGradient" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="hsl(var(--primary))" stopOpacity="0.3" />
-                      <stop offset="100%" stopColor="hsl(var(--primary))" stopOpacity="0" />
+                    <linearGradient id="revenueGradient" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.3" />
+                      <stop offset="100%" stopColor="#3b82f6" stopOpacity="0" />
                     </linearGradient>
                   </defs>
                   {/* Area */}
@@ -695,8 +695,8 @@ export function RevenueTrackingReport() {
                           })
                           .join(" ")}
                       `}
-                       fill="none"
-                      stroke="hsl(var(--primary))"
+                      fill="none"
+                      stroke="#3b82f6"
                       strokeWidth="2"
                     />
                   )}
@@ -708,17 +708,17 @@ export function RevenueTrackingReport() {
                       <circle
                         key={d.month}
                         cx={`${x}%`}
-                         cy={`${y}%`}
+                        cy={`${y}%`}
                         r="4"
-                        fill="hsl(var(--background))"
-                        stroke="hsl(var(--primary))"
+                        fill="var(--background)"
+                        stroke="#3b82f6"
                         strokeWidth="2"
                       />
                     )
                   })}
                 </svg>
 
-                 {/* X-axis labels */}
+                {/* X-axis labels */}
                 <div className="flex justify-between mt-2 text-[10px] text-muted-foreground/60">
                   {revenueTrendData.map((d: any) => (
                     <span key={d.month}>{d.month}</span>
@@ -729,7 +729,7 @@ export function RevenueTrackingReport() {
           </div>
 
           {/* Top Accounts Summary Tiles */}
-           <div className="bg-card rounded-xl border border-border p-5 shadow-sm">
+          <div className="bg-card rounded-xl border border-border p-5 shadow-xs">
             <div className="mb-4">
               <h3 className="text-base font-semibold text-foreground">Top Accounts</h3>
               <p className="text-sm text-muted-foreground mt-0.5">
@@ -739,16 +739,16 @@ export function RevenueTrackingReport() {
 
             <div className="space-y-3">
               {topAccounts.map((account, index) => (
-                 <div
+                <div
                   key={account.customer}
                   className={cn(
                     "p-3 rounded-lg border",
-                    index === 0 ? "bg-emerald-500/10 border-emerald-500/20" : "bg-muted border-border"
+                    index === 0 ? "bg-emerald-500/10 border-emerald-500/20" : "bg-muted/50 border-border"
                   )}
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                       <span
+                      <span
                         className={cn(
                           "w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold",
                           index === 0
@@ -760,7 +760,7 @@ export function RevenueTrackingReport() {
                       >
                         {index + 1}
                       </span>
-                       <div>
+                      <div>
                         <p className="text-sm font-medium text-foreground">{account.customer}</p>
                         <p className="text-xs text-muted-foreground/60">{account.deals} deals</p>
                       </div>
@@ -773,13 +773,13 @@ export function RevenueTrackingReport() {
           </div>
         </div>
 
-         {/* Insights Panel */}
-        <div className="bg-card rounded-xl border border-border p-5 shadow-sm">
+        {/* Insights Panel */}
+        <div className="bg-card rounded-xl border border-border p-5 shadow-xs">
           <h3 className="text-base font-semibold text-foreground mb-4">Revenue Insights</h3>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="p-4 bg-emerald-500/10 border border-emerald-500/20 rounded-lg">
               <div className="flex items-start gap-3">
-                 <div className="p-1.5 bg-emerald-500/20 rounded">
+                <div className="p-1.5 bg-emerald-500/20 rounded">
                   <TrendingUp size={16} className="text-emerald-600 dark:text-emerald-400" />
                 </div>
                 <div>
@@ -792,7 +792,7 @@ export function RevenueTrackingReport() {
               </div>
             </div>
 
-             <div className="p-4 bg-primary/10 border border-primary/20 rounded-lg">
+            <div className="p-4 bg-primary/10 border border-primary/20 rounded-lg">
               <div className="flex items-start gap-3">
                 <div className="p-1.5 bg-primary/20 rounded">
                   <Building2 size={16} className="text-primary" />
@@ -806,14 +806,14 @@ export function RevenueTrackingReport() {
               </div>
             </div>
 
-            <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg">
+            <div className="p-4 bg-amber-500/10 border border-amber-500/20 rounded-lg">
               <div className="flex items-start gap-3">
-                <div className="p-1.5 bg-amber-100 rounded">
-                  <DollarSign size={16} className="text-amber-600" />
+                <div className="p-1.5 bg-amber-500/20 rounded">
+                  <DollarSign size={16} className="text-amber-600 dark:text-amber-400" />
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-amber-900">Growth opportunity</p>
-                  <p className="text-xs text-amber-700 mt-1">
+                  <p className="text-sm font-medium text-amber-900 dark:text-amber-100">Growth opportunity</p>
+                  <p className="text-xs text-amber-700 dark:text-amber-300 mt-1">
                     Healthcare and Energy sectors have lower penetration. Potential for expansion and new account
                     acquisition.
                   </p>
@@ -824,85 +824,85 @@ export function RevenueTrackingReport() {
         </div>
 
         {/* Collapsible Data Table */}
-        <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+        <div className="bg-card rounded-xl border border-border overflow-hidden shadow-xs">
           <button
             onClick={() => setTableExpanded(!tableExpanded)}
-            className="w-full flex items-center justify-between p-4 hover:bg-slate-50 transition-colors"
+            className="w-full flex items-center justify-between p-4 hover:bg-muted/50 transition-colors"
           >
             <div className="flex items-center gap-2">
-              <h3 className="text-base font-semibold text-slate-900">Customer Revenue Details</h3>
-              <span className="text-sm text-slate-500">({filteredCustomerData.length} customers)</span>
+              <h3 className="text-base font-semibold text-foreground">Customer Revenue Details</h3>
+              <span className="text-sm text-muted-foreground">({filteredCustomerData.length} customers)</span>
             </div>
             {tableExpanded ? (
-              <ChevronUp size={20} className="text-slate-400" />
+              <ChevronUp size={20} className="text-muted-foreground" />
             ) : (
-              <ChevronDown size={20} className="text-slate-400" />
+              <ChevronDown size={20} className="text-muted-foreground" />
             )}
           </button>
 
           {tableExpanded && (
-            <div className="border-t border-slate-200 overflow-x-auto">
+            <div className="border-t border-border overflow-x-auto">
               <table className="w-full min-w-[700px]">
-                <thead className="bg-slate-50">
+                <thead className="bg-muted/40">
                   <tr>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                       Customer
                     </th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                       Industry
                     </th>
-                    <th className="px-4 py-3 text-right text-xs font-semibold text-slate-600 uppercase tracking-wider">
+                    <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                       Deals Closed
                     </th>
-                    <th className="px-4 py-3 text-right text-xs font-semibold text-slate-600 uppercase tracking-wider">
+                    <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                       Total Revenue
                     </th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                       Last Deal Date
                     </th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                       Account Owner
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200">
+                <tbody className="divide-y divide-border">
                   {filteredCustomerData.map((customer: any, index: number) => (
-                    <tr key={customer.customer} className={cn("hover:bg-slate-50", index === 0 && "bg-emerald-50/50")}>
+                    <tr key={customer.customer} className={cn("hover:bg-muted/30 transition-colors", index === 0 && "bg-emerald-500/10")}>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2">
                           {index === 0 && customer.revenue > 0 && (
-                            <span className="px-1.5 py-0.5 text-xs font-medium bg-emerald-100 text-emerald-700 rounded">
+                            <span className="px-1.5 py-0.5 text-xs font-medium bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 rounded">
                               Top
                             </span>
                           )}
-                          <span className="font-medium text-slate-900">{customer.customer}</span>
+                          <span className="font-medium text-foreground">{customer.customer}</span>
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-sm text-slate-600">{customer.industry}</td>
-                      <td className="px-4 py-3 text-sm text-slate-900 text-right font-medium">{customer.deals}</td>
-                      <td className="px-4 py-3 text-sm text-slate-900 text-right font-semibold">
+                      <td className="px-4 py-3 text-sm text-muted-foreground">{customer.industry}</td>
+                      <td className="px-4 py-3 text-sm text-foreground text-right font-medium">{customer.deals}</td>
+                      <td className="px-4 py-3 text-sm text-foreground text-right font-semibold">
                         {formatCurrency(customer.revenue)}
                       </td>
-                      <td className="px-4 py-3 text-sm text-slate-600">{customer.lastDealDate}</td>
-                      <td className="px-4 py-3 text-sm text-slate-600">{customer.owner}</td>
+                      <td className="px-4 py-3 text-sm text-muted-foreground">{customer.lastDealDate}</td>
+                      <td className="px-4 py-3 text-sm text-muted-foreground">{customer.owner}</td>
                     </tr>
                   ))}
                   {filteredCustomerData.length === 0 && (
                     <tr>
-                      <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
+                      <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
                         No revenue data found for the selected filters.
                       </td>
                     </tr>
                   )}
                 </tbody>
-                <tfoot className="bg-slate-100">
+                <tfoot className="bg-muted/60 border-t border-border">
                   <tr>
-                    <td className="px-4 py-3 font-semibold text-slate-900">Total</td>
+                    <td className="px-4 py-3 font-semibold text-foreground">Total</td>
                     <td className="px-4 py-3" />
-                    <td className="px-4 py-3 text-right font-semibold text-slate-900">
+                    <td className="px-4 py-3 text-right font-semibold text-foreground">
                       {filteredCustomerData.reduce((sum: number, c: any) => sum + c.deals, 0)}
                     </td>
-                    <td className="px-4 py-3 text-right font-bold text-slate-900">{formatCurrency(filteredCustomerData.reduce((sum: number, c: any) => sum + c.revenue, 0))}</td>
+                    <td className="px-4 py-3 text-right font-bold text-foreground">{formatCurrency(filteredCustomerData.reduce((sum: number, c: any) => sum + c.revenue, 0))}</td>
                     <td className="px-4 py-3" />
                     <td className="px-4 py-3" />
                   </tr>

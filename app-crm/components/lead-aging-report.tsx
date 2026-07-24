@@ -235,16 +235,15 @@ export function LeadAgingReport() {
     !selectedStatuses.includes("All Statuses")
 
   return (
-    <div className="min-h-screen bg-slate-50">
-
+    <div className="min-h-screen bg-background text-foreground">
 
       {/* Sticky Filter Bar - Desktop */}
-      <div className="hidden md:block sticky top-0 z-30 bg-white border-b border-slate-200 px-6 py-3">
+      <div className="hidden md:block sticky top-0 z-30 bg-card border-b border-border px-6 py-3">
         <div className="flex items-center gap-3 flex-wrap">
           {/* Date Range */}
           <Select value={dateRange} onValueChange={setDateRange}>
-            <SelectTrigger className="w-[160px] bg-white">
-              <Calendar size={16} className="mr-2 text-slate-400" />
+            <SelectTrigger className="w-[160px] bg-background border-border text-foreground">
+              <Calendar size={16} className="mr-2 text-muted-foreground" />
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -257,13 +256,13 @@ export function LeadAgingReport() {
           {/* Owner Multi-select */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" className="gap-2 bg-white">
-                <Users size={16} className="text-slate-400" />
+              <Button variant="outline" className="gap-2 bg-background border-border text-foreground hover:bg-muted/50">
+                <Users size={16} className="text-muted-foreground" />
                 {selectedOwners.includes("All Owners") ? "All Owners" : `${selectedOwners.length} Selected`}
                 <ChevronDown size={16} />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-48 max-h-[300px] overflow-y-auto">
+            <DropdownMenuContent align="start" className="w-48 max-h-[300px] overflow-y-auto bg-card border-border text-card-foreground">
               {ownerOptions.map((owner) => (
                 <DropdownMenuItem
                   key={owner.id}
@@ -271,10 +270,10 @@ export function LeadAgingReport() {
                   className="cursor-pointer"
                 >
                   <div className={cn(
-                    "w-4 h-4 border rounded mr-2 flex items-center justify-center",
-                    selectedOwners.includes(owner.id) ? "bg-slate-900 border-slate-900" : "border-slate-300"
+                    "w-4 h-4 border rounded mr-2 flex items-center justify-center transition-colors",
+                    selectedOwners.includes(owner.id) ? "bg-primary border-primary text-primary-foreground" : "border-input bg-background"
                   )}>
-                    {selectedOwners.includes(owner.id) && <Check size={12} className="text-white" />}
+                    {selectedOwners.includes(owner.id) && <Check size={12} className="text-primary-foreground" />}
                   </div>
                   {owner.name}
                 </DropdownMenuItem>
@@ -285,12 +284,12 @@ export function LeadAgingReport() {
           {/* Source Multi-select */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" className="gap-2 bg-white">
+              <Button variant="outline" className="gap-2 bg-background border-border text-foreground hover:bg-muted/50">
                 {selectedSources.includes("All Sources") ? "All Sources" : `${selectedSources.length} Sources`}
                 <ChevronDown size={16} />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-48 max-h-[300px] overflow-y-auto">
+            <DropdownMenuContent align="start" className="w-48 max-h-[300px] overflow-y-auto bg-card border-border text-card-foreground">
               {sourceOptions.map((source) => (
                 <DropdownMenuItem
                   key={source}
@@ -298,10 +297,10 @@ export function LeadAgingReport() {
                   className="cursor-pointer"
                 >
                   <div className={cn(
-                    "w-4 h-4 border rounded mr-2 flex items-center justify-center",
-                    selectedSources.includes(source) ? "bg-slate-900 border-slate-900" : "border-slate-300"
+                    "w-4 h-4 border rounded mr-2 flex items-center justify-center transition-colors",
+                    selectedSources.includes(source) ? "bg-primary border-primary text-primary-foreground" : "border-input bg-background"
                   )}>
-                    {selectedSources.includes(source) && <Check size={12} className="text-white" />}
+                    {selectedSources.includes(source) && <Check size={12} className="text-primary-foreground" />}
                   </div>
                   {source}
                 </DropdownMenuItem>
@@ -312,12 +311,12 @@ export function LeadAgingReport() {
           {/* Status Multi-select */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" className="gap-2 bg-white">
+              <Button variant="outline" className="gap-2 bg-background border-border text-foreground hover:bg-muted/50">
                 {selectedStatuses.includes("All Statuses") ? "All Statuses" : `${selectedStatuses.length} Statuses`}
                 <ChevronDown size={16} />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-48 max-h-[300px] overflow-y-auto">
+            <DropdownMenuContent align="start" className="w-48 max-h-[300px] overflow-y-auto bg-card border-border text-card-foreground">
               {statusOptions.map((status) => (
                 <DropdownMenuItem
                   key={status}
@@ -325,10 +324,10 @@ export function LeadAgingReport() {
                   className="cursor-pointer"
                 >
                   <div className={cn(
-                    "w-4 h-4 border rounded mr-2 flex items-center justify-center",
-                    selectedStatuses.includes(status) ? "bg-slate-900 border-slate-900" : "border-slate-300"
+                    "w-4 h-4 border rounded mr-2 flex items-center justify-center transition-colors",
+                    selectedStatuses.includes(status) ? "bg-primary border-primary text-primary-foreground" : "border-input bg-background"
                   )}>
-                    {selectedStatuses.includes(status) && <Check size={12} className="text-white" />}
+                    {selectedStatuses.includes(status) && <Check size={12} className="text-primary-foreground" />}
                   </div>
                   {status}
                 </DropdownMenuItem>
@@ -337,7 +336,7 @@ export function LeadAgingReport() {
           </DropdownMenu>
 
           {hasActiveFilters && (
-            <Button variant="ghost" size="sm" onClick={clearFilters} className="text-slate-500">
+            <Button variant="ghost" size="sm" onClick={clearFilters} className="text-muted-foreground hover:text-foreground">
               <X size={16} className="mr-1" />
               Clear
             </Button>
@@ -346,17 +345,17 @@ export function LeadAgingReport() {
       </div>
 
       {/* Mobile Filter Button */}
-      <div className="md:hidden sticky top-0 z-30 bg-white border-b border-slate-200 px-4 py-3">
+      <div className="md:hidden sticky top-0 z-30 bg-card border-b border-border px-4 py-3">
         <Button
           variant="outline"
-          className="w-full justify-between bg-transparent"
+          className="w-full justify-between bg-background border-border text-foreground"
           onClick={() => setMobileFiltersOpen(true)}
         >
           <div className="flex items-center gap-2">
             <Filter size={16} />
             Filters
             {hasActiveFilters && (
-              <span className="bg-slate-900 text-white text-xs px-2 py-0.5 rounded-full">Active</span>
+              <span className="bg-primary text-primary-foreground text-xs px-2 py-0.5 rounded-full">Active</span>
             )}
           </div>
           <ChevronDown size={16} />
@@ -367,18 +366,18 @@ export function LeadAgingReport() {
       {mobileFiltersOpen && (
         <div className="md:hidden fixed inset-0 z-50">
           <div className="absolute inset-0 bg-black/50" onClick={() => setMobileFiltersOpen(false)} />
-          <div className="absolute bottom-0 left-0 right-0 bg-white rounded-t-2xl p-4 max-h-[80vh] overflow-y-auto">
+          <div className="absolute bottom-0 left-0 right-0 bg-card border-t border-border rounded-t-2xl p-4 max-h-[80vh] overflow-y-auto text-card-foreground shadow-2xl">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="font-semibold text-slate-900">Filters</h3>
-              <Button variant="ghost" size="sm" onClick={() => setMobileFiltersOpen(false)}>
+              <h3 className="font-semibold text-foreground">Filters</h3>
+              <Button variant="ghost" size="sm" onClick={() => setMobileFiltersOpen(false)} className="text-muted-foreground hover:text-foreground">
                 <X size={20} />
               </Button>
             </div>
             <div className="space-y-4">
               <div>
-                <label className="text-sm font-medium text-slate-700 mb-2 block">Date Range</label>
+                <label className="text-sm font-medium text-foreground mb-2 block">Date Range</label>
                 <Select value={dateRange} onValueChange={setDateRange}>
-                  <SelectTrigger className="w-full">
+                  <SelectTrigger className="w-full bg-background border-border text-foreground">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -389,7 +388,7 @@ export function LeadAgingReport() {
                 </Select>
               </div>
               <div>
-                <label className="text-sm font-medium text-slate-700 mb-2 block">Owner</label>
+                <label className="text-sm font-medium text-foreground mb-2 block">Owner</label>
                 <div className="flex flex-wrap gap-2 max-h-[200px] overflow-y-auto p-1">
                   {ownerOptions.map((owner) => (
                     <button
@@ -398,8 +397,8 @@ export function LeadAgingReport() {
                       className={cn(
                         "px-3 py-1.5 rounded-full text-sm border transition-colors",
                         selectedOwners.includes(owner.id)
-                          ? "bg-slate-900 text-white border-slate-900"
-                          : "bg-white text-slate-600 border-slate-300"
+                          ? "bg-primary text-primary-foreground border-primary"
+                          : "bg-background text-muted-foreground border-border hover:bg-muted hover:text-foreground"
                       )}
                     >
                       {owner.name}
@@ -408,7 +407,7 @@ export function LeadAgingReport() {
                 </div>
               </div>
               <div>
-                <label className="text-sm font-medium text-slate-700 mb-2 block">Source</label>
+                <label className="text-sm font-medium text-foreground mb-2 block">Source</label>
                 <div className="flex flex-wrap gap-2 max-h-[200px] overflow-y-auto p-1">
                   {sourceOptions.map((source) => (
                     <button
@@ -417,8 +416,8 @@ export function LeadAgingReport() {
                       className={cn(
                         "px-3 py-1.5 rounded-full text-sm border transition-colors",
                         selectedSources.includes(source)
-                          ? "bg-slate-900 text-white border-slate-900"
-                          : "bg-white text-slate-600 border-slate-300"
+                          ? "bg-primary text-primary-foreground border-primary"
+                          : "bg-background text-muted-foreground border-border hover:bg-muted hover:text-foreground"
                       )}
                     >
                       {source}
@@ -427,7 +426,7 @@ export function LeadAgingReport() {
                 </div>
               </div>
               <div>
-                <label className="text-sm font-medium text-slate-700 mb-2 block">Status</label>
+                <label className="text-sm font-medium text-foreground mb-2 block">Status</label>
                 <div className="flex flex-wrap gap-2 max-h-[200px] overflow-y-auto p-1">
                   {statusOptions.map((status) => (
                     <button
@@ -436,8 +435,8 @@ export function LeadAgingReport() {
                       className={cn(
                         "px-3 py-1.5 rounded-full text-sm border transition-colors",
                         selectedStatuses.includes(status)
-                          ? "bg-slate-900 text-white border-slate-900"
-                          : "bg-white text-slate-600 border-slate-300"
+                          ? "bg-primary text-primary-foreground border-primary"
+                          : "bg-background text-muted-foreground border-border hover:bg-muted hover:text-foreground"
                       )}
                     >
                       {status}
@@ -447,7 +446,7 @@ export function LeadAgingReport() {
               </div>
             </div>
             <div className="flex gap-3 mt-6">
-              <Button variant="outline" className="flex-1 bg-transparent" onClick={clearFilters}>
+              <Button variant="outline" className="flex-1 bg-transparent border-border text-foreground" onClick={clearFilters}>
                 Clear All
               </Button>
               <Button className="flex-1" onClick={() => setMobileFiltersOpen(false)}>
@@ -462,89 +461,92 @@ export function LeadAgingReport() {
       <div className="p-4 sm:p-6 space-y-6">
         {loading ? (
           <div className="flex flex-col items-center justify-center h-64 gap-3">
-            <Loader2 className="h-8 w-8 animate-spin text-slate-600" />
-            <p className="text-slate-500 text-sm font-medium">Loading lead aging data...</p>
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            <p className="text-muted-foreground text-sm font-medium">Loading lead aging data...</p>
           </div>
         ) : (
           <>
             {/* KPI Summary Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="bg-white rounded-lg border border-slate-200 p-4">
+              <div className="bg-card rounded-lg border border-border p-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-sm text-slate-500">Total Active Leads</p>
-                    <p className="text-2xl font-semibold text-slate-900 mt-1">{totalActiveLeads.toLocaleString()}</p>
+                    <p className="text-sm text-muted-foreground">Total Active Leads</p>
+                    <p className="text-2xl font-semibold text-foreground mt-1">{totalActiveLeads.toLocaleString()}</p>
                   </div>
-                  <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center">
-                    <Users size={20} className="text-slate-600" />
+                  <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center">
+                    <Users size={20} className="text-muted-foreground" />
                   </div>
                 </div>
               </div>
 
-              <div className="bg-white rounded-lg border border-slate-200 p-4">
+              <div className="bg-card rounded-lg border border-border p-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-sm text-slate-500">Leads Aged 7+ Days</p>
-                    <p className="text-2xl font-semibold text-amber-600 mt-1">{leadsAged7Plus}</p>
-                    <p className="text-xs text-slate-400 mt-0.5">{totalActiveLeads > 0 ? ((leadsAged7Plus / totalActiveLeads) * 100).toFixed(1) : 0}% of total</p>
+                    <p className="text-sm text-muted-foreground">Leads Aged 7+ Days</p>
+                    <p className="text-2xl font-semibold text-amber-600 dark:text-amber-400 mt-1">{leadsAged7Plus}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">{totalActiveLeads > 0 ? ((leadsAged7Plus / totalActiveLeads) * 100).toFixed(1) : 0}% of total</p>
                   </div>
-                  <div className="w-10 h-10 rounded-full bg-amber-50 flex items-center justify-center">
-                    <Clock size={20} className="text-amber-600" />
+                  <div className="w-10 h-10 rounded-full bg-amber-500/10 dark:bg-amber-950/40 flex items-center justify-center">
+                    <Clock size={20} className="text-amber-600 dark:text-amber-400" />
                   </div>
                 </div>
               </div>
 
-              <div className="bg-white rounded-lg border border-slate-200 p-4">
+              <div className="bg-card rounded-lg border border-border p-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-sm text-slate-500">Leads Aged 15+ Days</p>
-                    <p className="text-2xl font-semibold text-red-500 mt-1">{leadsAged15Plus}</p>
-                    <p className="text-xs text-slate-400 mt-0.5">{totalActiveLeads > 0 ? ((leadsAged15Plus / totalActiveLeads) * 100).toFixed(1) : 0}% of total</p>
+                    <p className="text-sm text-muted-foreground">Leads Aged 15+ Days</p>
+                    <p className="text-2xl font-semibold text-red-600 dark:text-red-400 mt-1">{leadsAged15Plus}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">{totalActiveLeads > 0 ? ((leadsAged15Plus / totalActiveLeads) * 100).toFixed(1) : 0}% of total</p>
                   </div>
-                  <div className="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center">
-                    <AlertTriangle size={20} className="text-red-500" />
+                  <div className="w-10 h-10 rounded-full bg-red-500/10 dark:bg-red-950/40 flex items-center justify-center">
+                    <AlertTriangle size={20} className="text-red-600 dark:text-red-400" />
                   </div>
                 </div>
               </div>
 
-              <div className="bg-white rounded-lg border border-slate-200 p-4">
+              <div className="bg-card rounded-lg border border-border p-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-sm text-slate-500">Oldest Pending Lead</p>
-                    <p className="text-2xl font-semibold text-slate-900 mt-1">{oldestPendingLead} days</p>
-                    <p className="text-xs text-slate-400 mt-0.5">Requires immediate action</p>
+                    <p className="text-sm text-muted-foreground">Oldest Pending Lead</p>
+                    <p className="text-2xl font-semibold text-foreground mt-1">{oldestPendingLead} days</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">Requires immediate action</p>
                   </div>
-                  <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center">
-                    <Calendar size={20} className="text-slate-600" />
+                  <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center">
+                    <Calendar size={20} className="text-muted-foreground" />
                   </div>
                 </div>
               </div>
             </div>
 
             {/* Primary Visualization - Lead Aging Distribution */}
-            <div className="bg-white rounded-lg border border-slate-200 p-4 sm:p-6">
-              <h3 className="text-base font-semibold text-slate-900 mb-6">Lead Aging Distribution</h3>
+            <div className="bg-card rounded-lg border border-border p-4 sm:p-6 shadow-xs">
+              <h3 className="text-base font-semibold text-foreground mb-6">Lead Aging Distribution</h3>
               <div className="h-64 sm:h-80">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={agingBucketData} margin={{ top: 10, right: 10, left: 0, bottom: 20 }}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
                     <XAxis
                       dataKey="bucket"
                       axisLine={false}
                       tickLine={false}
-                      tick={{ fontSize: 12, fill: "#64748b" }}
+                      tick={{ fontSize: 12, fill: "currentColor" }}
+                      className="text-muted-foreground"
                     />
                     <YAxis
                       axisLine={false}
                       tickLine={false}
-                      tick={{ fontSize: 12, fill: "#64748b" }}
+                      tick={{ fontSize: 12, fill: "currentColor" }}
+                      className="text-muted-foreground"
                     />
                     <Tooltip
                       contentStyle={{
-                        backgroundColor: "#fff",
-                        border: "1px solid #e2e8f0",
+                        backgroundColor: "var(--card)",
+                        border: "1px solid var(--border)",
                         borderRadius: "8px",
-                        boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)",
+                        color: "var(--card-foreground)",
+                        boxShadow: "0 4px 12px rgba(0, 0, 0, 0.15)",
                       }}
                       formatter={(value: number) => [value, "Leads"]}
                     />
@@ -557,12 +559,12 @@ export function LeadAgingReport() {
                 </ResponsiveContainer>
               </div>
               {/* Legend */}
-              <div className="flex flex-wrap justify-center gap-4 mt-4 pt-4 border-t border-slate-100">
+              <div className="flex flex-wrap justify-center gap-4 mt-4 pt-4 border-t border-border">
                 {agingBucketData.map((bucket) => (
                   <div key={bucket.bucket} className="flex items-center gap-2">
                     <div className="w-3 h-3 rounded-sm" style={{ backgroundColor: getBucketColor(bucket.bucket) }} />
-                    <span className="text-sm text-slate-600">{bucket.bucket}</span>
-                    <span className="text-sm font-medium text-slate-900">{bucket.leads}</span>
+                    <span className="text-sm text-muted-foreground">{bucket.bucket}</span>
+                    <span className="text-sm font-medium text-foreground">{bucket.leads}</span>
                   </div>
                 ))}
               </div>
@@ -571,26 +573,28 @@ export function LeadAgingReport() {
             {/* Secondary Visualizations */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               {/* Aging by Owner */}
-              <div className="lg:col-span-1 bg-white rounded-lg border border-slate-200 p-4 sm:p-6">
-                <h3 className="text-base font-semibold text-slate-900 mb-4">Aging by Owner</h3>
+              <div className="lg:col-span-1 bg-card rounded-lg border border-border p-4 sm:p-6 shadow-xs">
+                <h3 className="text-base font-semibold text-foreground mb-4">Aging by Owner</h3>
                 <div className="h-64">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={agingByOwnerData} layout="vertical" margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
-                      <CartesianGrid strokeDasharray="3 3" horizontal={true} vertical={false} stroke="#e2e8f0" />
-                      <XAxis type="number" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: "#64748b" }} />
+                      <CartesianGrid strokeDasharray="3 3" horizontal={true} vertical={false} stroke="var(--border)" />
+                      <XAxis type="number" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: "currentColor" }} className="text-muted-foreground" />
                       <YAxis
                         dataKey="owner"
                         type="category"
                         axisLine={false}
                         tickLine={false}
-                        tick={{ fontSize: 11, fill: "#64748b" }}
+                        tick={{ fontSize: 11, fill: "currentColor" }}
                         width={90}
+                        className="text-foreground font-medium"
                       />
                       <Tooltip
                         contentStyle={{
-                          backgroundColor: "#fff",
-                          border: "1px solid #e2e8f0",
+                          backgroundColor: "var(--card)",
+                          border: "1px solid var(--border)",
                           borderRadius: "8px",
+                          color: "var(--card-foreground)",
                         }}
                       />
                       <Bar dataKey="aged7Plus" name="7+ Days" fill="#f59e0b" radius={[0, 4, 4, 0]} barSize={12} />
@@ -598,37 +602,39 @@ export function LeadAgingReport() {
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
-                <div className="flex justify-center gap-6 mt-4 pt-4 border-t border-slate-100">
+                <div className="flex justify-center gap-6 mt-4 pt-4 border-t border-border">
                   <div className="flex items-center gap-2">
                     <div className="w-3 h-3 rounded-sm bg-amber-500" />
-                    <span className="text-xs text-slate-600">7+ Days</span>
+                    <span className="text-xs text-muted-foreground">7+ Days</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <div className="w-3 h-3 rounded-sm bg-red-500" />
-                    <span className="text-xs text-slate-600">15+ Days</span>
+                    <span className="text-xs text-muted-foreground">15+ Days</span>
                   </div>
                 </div>
               </div>
 
               {/* Aging Trend Over Time */}
-              <div className="lg:col-span-1 bg-white rounded-lg border border-slate-200 p-4 sm:p-6">
-                <h3 className="text-base font-semibold text-slate-900 mb-4">Aging Trend Over Time</h3>
+              <div className="lg:col-span-1 bg-card rounded-lg border border-border p-4 sm:p-6 shadow-xs">
+                <h3 className="text-base font-semibold text-foreground mb-4">Aging Trend Over Time</h3>
                 <div className="h-64">
                   <ResponsiveContainer width="100%" height="100%">
                     <LineChart data={agingTrendData} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
-                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
                       <XAxis
                         dataKey="week"
                         axisLine={false}
                         tickLine={false}
-                        tick={{ fontSize: 11, fill: "#64748b" }}
+                        tick={{ fontSize: 11, fill: "currentColor" }}
+                        className="text-muted-foreground"
                       />
-                      <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: "#64748b" }} />
+                      <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: "currentColor" }} className="text-muted-foreground" />
                       <Tooltip
                         contentStyle={{
-                          backgroundColor: "#fff",
-                          border: "1px solid #e2e8f0",
+                          backgroundColor: "var(--card)",
+                          border: "1px solid var(--border)",
                           borderRadius: "8px",
+                          color: "var(--card-foreground)",
                         }}
                       />
                       <Line
@@ -650,45 +656,45 @@ export function LeadAgingReport() {
                     </LineChart>
                   </ResponsiveContainer>
                 </div>
-                <div className="flex justify-center gap-6 mt-4 pt-4 border-t border-slate-100">
+                <div className="flex justify-center gap-6 mt-4 pt-4 border-t border-border">
                   <div className="flex items-center gap-2">
                     <div className="w-3 h-3 rounded-full bg-amber-500" />
-                    <span className="text-xs text-slate-600">7+ Days</span>
+                    <span className="text-xs text-muted-foreground">7+ Days</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <div className="w-3 h-3 rounded-full bg-red-500" />
-                    <span className="text-xs text-slate-600">15+ Days</span>
+                    <span className="text-xs text-muted-foreground">15+ Days</span>
                   </div>
                 </div>
               </div>
 
               {/* Insights Panel */}
-              <div className="lg:col-span-1 bg-white rounded-lg border border-slate-200 p-4 sm:p-6">
-                <h3 className="text-base font-semibold text-slate-900 mb-4">Aging Insights</h3>
+              <div className="lg:col-span-1 bg-card rounded-lg border border-border p-4 sm:p-6 shadow-xs">
+                <h3 className="text-base font-semibold text-foreground mb-4">Aging Insights</h3>
                 <div className="space-y-3">
                   {insights.map((insight, index) => (
                     <div
                       key={index}
                       className={cn(
-                        "p-3 rounded-lg border",
-                        insight.type === "warning" && "bg-amber-50 border-amber-200",
-                        insight.type === "critical" && "bg-red-50 border-red-200",
-                        insight.type === "positive" && "bg-emerald-50 border-emerald-200"
+                        "p-3 rounded-lg border transition-colors",
+                        insight.type === "warning" && "bg-amber-500/10 border-amber-500/30 text-foreground",
+                        insight.type === "critical" && "bg-red-500/10 border-red-500/30 text-foreground",
+                        insight.type === "positive" && "bg-emerald-500/10 border-emerald-500/30 text-foreground"
                       )}
                     >
                       <p className={cn(
                         "text-sm font-medium",
-                        insight.type === "warning" && "text-amber-800",
-                        insight.type === "critical" && "text-red-800",
-                        insight.type === "positive" && "text-emerald-800"
+                        insight.type === "warning" && "text-amber-800 dark:text-amber-300",
+                        insight.type === "critical" && "text-red-800 dark:text-red-300",
+                        insight.type === "positive" && "text-emerald-800 dark:text-emerald-300"
                       )}>
                         {insight.title}
                       </p>
                       <p className={cn(
                         "text-xs mt-1",
-                        insight.type === "warning" && "text-amber-700",
-                        insight.type === "critical" && "text-red-700",
-                        insight.type === "positive" && "text-emerald-700"
+                        insight.type === "warning" && "text-amber-700 dark:text-amber-400",
+                        insight.type === "critical" && "text-red-700 dark:text-red-400",
+                        insight.type === "positive" && "text-emerald-700 dark:text-emerald-400"
                       )}>
                         {insight.description}
                       </p>
@@ -699,33 +705,33 @@ export function LeadAgingReport() {
             </div>
 
             {/* Collapsible Stale Leads Table */}
-            <div className="bg-white rounded-lg border border-slate-200">
+            <div className="bg-card rounded-lg border border-border shadow-xs">
               <button
                 onClick={() => setTableExpanded(!tableExpanded)}
-                className="w-full flex items-center justify-between p-4 sm:p-5 text-left hover:bg-slate-50 transition-colors"
+                className="w-full flex items-center justify-between p-4 sm:p-5 text-left hover:bg-muted/50 transition-colors"
               >
                 <div className="flex items-center gap-3">
-                  <h3 className="text-base font-semibold text-slate-900">Stale Leads (15+ Days)</h3>
-                  <span className="text-xs bg-red-100 text-red-700 px-2 py-0.5 rounded-full font-medium">
+                  <h3 className="text-base font-semibold text-foreground">Stale Leads (15+ Days)</h3>
+                  <span className="text-xs bg-red-500/10 text-red-600 dark:text-red-400 px-2 py-0.5 rounded-full font-medium">
                     {staleLeadsData.length} leads
                   </span>
                 </div>
-                {tableExpanded ? <ChevronUp size={20} className="text-slate-400" /> : <ChevronDown size={20} className="text-slate-400" />}
+                {tableExpanded ? <ChevronUp size={20} className="text-muted-foreground" /> : <ChevronDown size={20} className="text-muted-foreground" />}
               </button>
 
               {tableExpanded && (
-                <div className="border-t border-slate-200">
+                <div className="border-t border-border">
                   {/* Desktop Table */}
                   <div className="hidden md:block overflow-x-auto">
                     <table className="w-full">
                       <thead>
-                        <tr className="bg-slate-50 border-b border-slate-200">
-                          <th className="text-left px-4 py-3 text-xs font-semibold text-slate-600 uppercase tracking-wide">Lead Name</th>
-                          <th className="text-left px-4 py-3 text-xs font-semibold text-slate-600 uppercase tracking-wide">Source</th>
-                          <th className="text-left px-4 py-3 text-xs font-semibold text-slate-600 uppercase tracking-wide">Owner</th>
-                          <th className="text-left px-4 py-3 text-xs font-semibold text-slate-600 uppercase tracking-wide">Status</th>
-                          <th className="text-right px-4 py-3 text-xs font-semibold text-slate-600 uppercase tracking-wide">Lead Age</th>
-                          <th className="text-left px-4 py-3 text-xs font-semibold text-slate-600 uppercase tracking-wide">Last Activity</th>
+                        <tr className="bg-muted/40 border-b border-border">
+                          <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Lead Name</th>
+                          <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Source</th>
+                          <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Owner</th>
+                          <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Status</th>
+                          <th className="text-right px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Lead Age</th>
+                          <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Last Activity</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -733,27 +739,27 @@ export function LeadAgingReport() {
                           <tr
                             key={lead.id}
                             className={cn(
-                              "border-b border-slate-100 hover:bg-slate-50 transition-colors",
-                              lead.age >= 20 && "bg-red-50/50"
+                              "border-b border-border hover:bg-muted/30 transition-colors",
+                              lead.age >= 20 && "bg-red-500/10 dark:bg-red-950/20"
                             )}
                           >
-                            <td className="px-4 py-3 text-sm font-medium text-slate-900">{lead.name}</td>
-                            <td className="px-4 py-3 text-sm text-slate-600">{lead.source}</td>
-                            <td className="px-4 py-3 text-sm text-slate-600">{lead.owner}</td>
+                            <td className="px-4 py-3 text-sm font-medium text-foreground">{lead.name}</td>
+                            <td className="px-4 py-3 text-sm text-muted-foreground">{lead.source}</td>
+                            <td className="px-4 py-3 text-sm text-muted-foreground">{lead.owner}</td>
                             <td className="px-4 py-3">
-                              <span className="text-xs px-2 py-1 rounded-full bg-slate-100 text-slate-600 font-medium">
+                              <span className="text-xs px-2 py-1 rounded-full bg-muted text-muted-foreground font-medium">
                                 {lead.status}
                               </span>
                             </td>
                             <td className="px-4 py-3 text-right">
                               <span className={cn(
                                 "text-sm font-medium px-2 py-1 rounded",
-                                lead.age >= 20 ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-700"
+                                lead.age >= 20 ? "bg-red-500/20 text-red-600 dark:text-red-400" : "bg-amber-500/20 text-amber-600 dark:text-amber-400"
                               )}>
                                 {lead.age} days
                               </span>
                             </td>
-                            <td className="px-4 py-3 text-sm text-slate-500">{lead.lastActivity || lead.last_activity}</td>
+                            <td className="px-4 py-3 text-sm text-muted-foreground">{lead.lastActivity || lead.last_activity}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -767,34 +773,34 @@ export function LeadAgingReport() {
                         key={lead.id}
                         className={cn(
                           "p-4 rounded-lg border",
-                          lead.age >= 20 ? "bg-red-50 border-red-200" : "bg-white border-slate-200"
+                          lead.age >= 20 ? "bg-red-500/10 border-red-500/30" : "bg-card border-border"
                         )}
                       >
                         <div className="flex items-start justify-between mb-2">
-                          <p className="font-medium text-slate-900">{lead.name}</p>
+                          <p className="font-medium text-foreground">{lead.name}</p>
                           <span className={cn(
                             "text-xs font-medium px-2 py-1 rounded",
-                            lead.age >= 20 ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-700"
+                            lead.age >= 20 ? "bg-red-500/20 text-red-600 dark:text-red-400" : "bg-amber-500/20 text-amber-600 dark:text-amber-400"
                           )}>
                             {lead.age} days
                           </span>
                         </div>
                         <div className="grid grid-cols-2 gap-2 text-sm">
                           <div>
-                            <span className="text-slate-500">Source:</span>
-                            <span className="ml-1 text-slate-700">{lead.source}</span>
+                            <span className="text-muted-foreground">Source:</span>
+                            <span className="ml-1 text-foreground">{lead.source}</span>
                           </div>
                           <div>
-                            <span className="text-slate-500">Owner:</span>
-                            <span className="ml-1 text-slate-700">{lead.owner}</span>
+                            <span className="text-muted-foreground">Owner:</span>
+                            <span className="ml-1 text-foreground">{lead.owner}</span>
                           </div>
                           <div>
-                            <span className="text-slate-500">Status:</span>
-                            <span className="ml-1 text-slate-700">{lead.status}</span>
+                            <span className="text-muted-foreground">Status:</span>
+                            <span className="ml-1 text-foreground">{lead.status}</span>
                           </div>
                           <div>
-                            <span className="text-slate-500">Last:</span>
-                            <span className="ml-1 text-slate-700">{lead.lastActivity || lead.last_activity}</span>
+                            <span className="text-muted-foreground">Last:</span>
+                            <span className="ml-1 text-foreground">{lead.lastActivity || lead.last_activity}</span>
                           </div>
                         </div>
                       </div>

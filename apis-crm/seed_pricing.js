@@ -8,13 +8,14 @@ const seedPricing = async () => {
             INSERT INTO service_pricing (service_name, cost_in_credits, is_active) 
             VALUES 
                 ('COMPANY_SEARCH', 0, true),
+                ('COMPANY_ENRICH', 1, true),
                 ('PERSON_SEARCH', 0, true),
                 ('ADVANCED_FILTER_SEARCH', 1, true),
                 ('UNLOCK_EMAIL', 1, true),
                 ('UNLOCK_PHONE', 8, true),
                 ('EXPORT_LEAD', 1, true),
                 ('ENRICH_BASIC', 1, true),
-                ('ENRICH_FULL', 10, true)
+                ('ENRICH_FULL', 5, true)
             ON CONFLICT (service_name) 
             DO UPDATE SET 
                 cost_in_credits = EXCLUDED.cost_in_credits,

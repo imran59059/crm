@@ -49,13 +49,13 @@ export function CreateRoleDialog({ isOpen, onClose, onSuccess }: CreateRoleDialo
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-            <div className="bg-white rounded-lg shadow-xl w-full max-w-md mx-4">
+            <div className="bg-card text-card-foreground rounded-lg shadow-xl w-full max-w-md mx-4 border border-border">
                 {/* Header */}
-                <div className="flex items-center justify-between p-6 border-b">
-                    <h2 className="text-xl font-bold text-gray-900">Create New Role</h2>
+                <div className="flex items-center justify-between p-6 border-b border-border">
+                    <h2 className="text-xl font-bold text-foreground">Create New Role</h2>
                     <button
                         onClick={onClose}
-                        className="text-gray-400 hover:text-gray-600 transition-colors"
+                        className="text-muted-foreground hover:text-foreground transition-colors"
                     >
                         <X size={20} />
                     </button>
@@ -64,7 +64,7 @@ export function CreateRoleDialog({ isOpen, onClose, onSuccess }: CreateRoleDialo
                 {/* Form */}
                 <form onSubmit={handleSubmit} className="p-6 space-y-4">
                     <div>
-                        <label htmlFor="role-name" className="block text-sm font-medium text-gray-700 mb-1">
+                        <label htmlFor="role-name" className="block text-sm font-medium text-foreground mb-1">
                             Role Name <span className="text-red-500">*</span>
                         </label>
                         <input
@@ -73,14 +73,14 @@ export function CreateRoleDialog({ isOpen, onClose, onSuccess }: CreateRoleDialo
                             value={name}
                             onChange={(e) => setName(e.target.value)}
                             placeholder="e.g., Support Agent, Marketing Manager"
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            className="w-full px-3 py-2 border border-border bg-background text-foreground placeholder:text-muted-foreground rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                             disabled={isSubmitting}
                             autoFocus
                         />
                     </div>
 
                     <div>
-                        <label htmlFor="role-description" className="block text-sm font-medium text-gray-700 mb-1">
+                        <label htmlFor="role-description" className="block text-sm font-medium text-foreground mb-1">
                             Description (Optional)
                         </label>
                         <textarea
@@ -89,7 +89,7 @@ export function CreateRoleDialog({ isOpen, onClose, onSuccess }: CreateRoleDialo
                             onChange={(e) => setDescription(e.target.value)}
                             placeholder="Brief description of this role's responsibilities..."
                             rows={3}
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+                            className="w-full px-3 py-2 border border-border bg-background text-foreground placeholder:text-muted-foreground rounded-lg focus:outline-none focus:ring-2 focus:ring-primary resize-none"
                             disabled={isSubmitting}
                         />
                     </div>
@@ -99,7 +99,7 @@ export function CreateRoleDialog({ isOpen, onClose, onSuccess }: CreateRoleDialo
                         <button
                             type="button"
                             onClick={onClose}
-                            className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
+                            className="flex-1 px-4 py-2 border border-border rounded-lg text-foreground hover:bg-muted transition-colors"
                             disabled={isSubmitting}
                         >
                             Cancel
@@ -107,7 +107,7 @@ export function CreateRoleDialog({ isOpen, onClose, onSuccess }: CreateRoleDialo
                         <button
                             type="submit"
                             className={cn(
-                                "flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors",
+                                "flex-1 px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors shadow-xs",
                                 isSubmitting && "opacity-50 cursor-not-allowed"
                             )}
                             disabled={isSubmitting}

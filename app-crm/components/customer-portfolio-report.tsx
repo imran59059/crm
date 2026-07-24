@@ -151,27 +151,27 @@ export function CustomerPortfolioReport() {
     .slice(0, 3)
 
   return (
-    <div className="min-h-screen bg-slate-50/50 relative">
+    <div className="min-h-screen bg-background text-foreground relative">
       {loading && (
-        <div className="absolute inset-0 bg-white/50 z-50 flex items-center justify-center backdrop-blur-[1px]">
-          <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
+        <div className="absolute inset-0 bg-background/50 z-50 flex items-center justify-center backdrop-blur-[1px]">
+          <Loader2 className="w-8 h-8 text-primary animate-spin" />
         </div>
       )}
 
       {/* Sticky Filter Bar */}
-      <div className="sticky top-0 z-30 bg-white border-b border-slate-200 px-4 sm:px-6 py-3">
+      <div className="sticky top-0 z-30 bg-card border-b border-border px-4 sm:px-6 py-3">
         {/* Desktop Filters */}
         <div className="hidden md:flex items-center gap-3 flex-wrap">
           {/* Date Range */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-50">
-                <Calendar size={16} />
+              <button className="flex items-center gap-2 rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground hover:bg-muted/50">
+                <Calendar size={16} className="text-muted-foreground" />
                 {dateRange}
                 <ChevronDown size={14} />
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
+            <DropdownMenuContent align="start" className="bg-card border-border text-card-foreground">
               {["This Month", "This Quarter", "This Year", "Last Year", "All Time"].map((range) => (
                 <DropdownMenuItem key={range} onClick={() => setDateRange(range)} className="cursor-pointer">
                   {range === dateRange && <Check size={14} className="mr-2" />}
@@ -183,12 +183,12 @@ export function CustomerPortfolioReport() {
           </DropdownMenu>
 
           {/* Metric Toggle */}
-          <div className="flex items-center rounded-lg border border-slate-200 bg-white p-1">
+          <div className="flex items-center rounded-lg border border-border bg-background p-1">
             <button
               onClick={() => setMetricType("revenue")}
               className={cn(
                 "px-3 py-1.5 rounded-md text-sm font-medium transition-colors",
-                metricType === "revenue" ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"
+                metricType === "revenue" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"
               )}
             >
               Revenue
@@ -197,7 +197,7 @@ export function CustomerPortfolioReport() {
               onClick={() => setMetricType("deals")}
               className={cn(
                 "px-3 py-1.5 rounded-md text-sm font-medium transition-colors",
-                metricType === "deals" ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"
+                metricType === "deals" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"
               )}
             >
               Deal Count
@@ -207,13 +207,13 @@ export function CustomerPortfolioReport() {
           {/* Owner Filter */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-50">
-                <Users size={16} />
+              <button className="flex items-center gap-2 rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground hover:bg-muted/50">
+                <Users size={16} className="text-muted-foreground" />
                 {selectedOwner}
                 <ChevronDown size={14} />
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
+            <DropdownMenuContent align="start" className="bg-card border-border text-card-foreground">
               <DropdownMenuItem onClick={() => setSelectedOwner("All Owners")} className="cursor-pointer">
                 {"All Owners" === selectedOwner && <Check size={14} className="mr-2" />}
                 {"All Owners" !== selectedOwner && <span className="mr-6" />}
@@ -237,7 +237,7 @@ export function CustomerPortfolioReport() {
         <div className="md:hidden">
           <button
             onClick={() => setMobileFiltersOpen(true)}
-            className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700"
+            className="flex items-center gap-2 rounded-lg border border-border bg-background px-4 py-2 text-sm font-medium text-foreground"
           >
             <Filter size={16} />
             Filters
@@ -250,20 +250,20 @@ export function CustomerPortfolioReport() {
       {mobileFiltersOpen && (
         <div className="fixed inset-0 z-50 md:hidden">
           <div className="absolute inset-0 bg-black/50" onClick={() => setMobileFiltersOpen(false)} />
-          <div className="absolute bottom-0 left-0 right-0 bg-white rounded-t-2xl p-6 max-h-[80vh] overflow-y-auto">
+          <div className="absolute bottom-0 left-0 right-0 bg-card rounded-t-2xl p-6 max-h-[80vh] overflow-y-auto border-t border-border text-card-foreground shadow-2xl">
             <div className="flex items-center justify-between mb-6">
-              <h3 className="text-lg font-semibold text-slate-900">Filters</h3>
-              <button onClick={() => setMobileFiltersOpen(false)} className="p-2 hover:bg-slate-100 rounded-lg">
-                <X size={20} />
+              <h3 className="text-lg font-semibold text-foreground">Filters</h3>
+              <button onClick={() => setMobileFiltersOpen(false)} className="p-2 hover:bg-muted rounded-lg">
+                <X size={20} className="text-muted-foreground" />
               </button>
             </div>
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-2">Date Range</label>
+                <label className="block text-sm font-medium text-foreground mb-2">Date Range</label>
                 <select
                   value={dateRange}
                   onChange={(e) => setDateRange(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-sm"
                 >
                   {["This Month", "This Quarter", "This Year", "Last Year", "All Time"].map((range) => (
                     <option key={range} value={range}>{range}</option>
@@ -271,13 +271,13 @@ export function CustomerPortfolioReport() {
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-2">Metric</label>
+                <label className="block text-sm font-medium text-foreground mb-2">Metric</label>
                 <div className="flex gap-2">
                   <button
                     onClick={() => setMetricType("revenue")}
                     className={cn(
-                      "flex-1 py-2 rounded-lg text-sm font-medium border",
-                      metricType === "revenue" ? "bg-slate-900 text-white border-slate-900" : "border-slate-200 text-slate-700"
+                      "flex-1 py-2 rounded-lg text-sm font-medium border transition-colors",
+                      metricType === "revenue" ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground bg-background"
                     )}
                   >
                     Revenue
@@ -285,8 +285,8 @@ export function CustomerPortfolioReport() {
                   <button
                     onClick={() => setMetricType("deals")}
                     className={cn(
-                      "flex-1 py-2 rounded-lg text-sm font-medium border",
-                      metricType === "deals" ? "bg-slate-900 text-white border-slate-900" : "border-slate-200 text-slate-700"
+                      "flex-1 py-2 rounded-lg text-sm font-medium border transition-colors",
+                      metricType === "deals" ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground bg-background"
                     )}
                   >
                     Deal Count
@@ -294,11 +294,11 @@ export function CustomerPortfolioReport() {
                 </div>
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-2">Account Owner</label>
+                <label className="block text-sm font-medium text-foreground mb-2">Account Owner</label>
                 <select
                   value={selectedOwner}
                   onChange={(e) => setSelectedOwner(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-sm"
                 >
                   <option value="All Owners">All Owners</option>
                   {availableOwners.map((owner) => {
@@ -311,7 +311,7 @@ export function CustomerPortfolioReport() {
               </div>
               <button
                 onClick={() => setMobileFiltersOpen(false)}
-                className="w-full mt-4 bg-slate-900 text-white py-3 rounded-lg text-sm font-medium"
+                className="w-full mt-4 bg-primary text-primary-foreground py-3 rounded-lg text-sm font-medium"
               >
                 Apply Filters
               </button>
@@ -324,12 +324,12 @@ export function CustomerPortfolioReport() {
       <div className="p-4 sm:p-6 space-y-6">
         {/* Primary Visualization: Pie Chart */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-6">
+          <div className="lg:col-span-2 bg-card rounded-xl border border-border p-6 shadow-xs">
             <div className="flex items-center justify-between mb-6">
-              <h3 className="text-base font-semibold text-slate-900">
+              <h3 className="text-base font-semibold text-foreground">
                 Industry Distribution by {metricType === "revenue" ? "Revenue" : "Deal Count"}
               </h3>
-              <span className="text-sm text-slate-500">
+              <span className="text-sm text-muted-foreground">
                 Total: {metricType === "revenue" ? `$${(totalRevenue / 1000000).toFixed(2)}M` : `${totalDeals} deals`}
               </span>
             </div>
@@ -351,12 +351,12 @@ export function CustomerPortfolioReport() {
                     />
                   ))}
                   {/* Center Circle */}
-                  <circle cx="100" cy="100" r="50" fill="white" />
+                  <circle cx="100" cy="100" r="50" fill="var(--card)" />
                 </svg>
                 <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                   <div className="text-center">
-                    <p className="text-2xl font-bold text-slate-900">{industryData.length}</p>
-                    <p className="text-xs text-slate-500">Industries</p>
+                    <p className="text-2xl font-bold text-foreground">{industryData.length}</p>
+                    <p className="text-xs text-muted-foreground">Industries</p>
                   </div>
                 </div>
               </div>
@@ -370,24 +370,24 @@ export function CustomerPortfolioReport() {
                     className={cn(
                       "w-full flex items-center justify-between p-3 rounded-lg transition-all text-left",
                       selectedIndustry === slice.id
-                        ? "bg-slate-100 ring-2 ring-slate-300"
-                        : "hover:bg-slate-50"
+                        ? "bg-muted ring-2 ring-border"
+                        : "hover:bg-muted/50"
                     )}
                   >
                     <div className="flex items-center gap-3">
-                      <div className="w-4 h-4 rounded-sm" style={{ backgroundColor: slice.color }} />
+                      <div className="w-4 h-4 rounded-xs shrink-0" style={{ backgroundColor: slice.color }} />
                       <div>
-                        <p className="text-sm font-medium text-slate-800">{slice.industry}</p>
-                        <p className="text-xs text-slate-500">{slice.customers} customers</p>
+                        <p className="text-sm font-medium text-foreground">{slice.industry}</p>
+                        <p className="text-xs text-muted-foreground">{slice.customers} customers</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-3">
                       <div className="text-right">
-                        <p className="text-sm font-semibold text-slate-900">{formatValue(getMetricValue(slice))}</p>
-                        <p className="text-xs text-slate-500">{slice.percentage.toFixed(1)}%</p>
+                        <p className="text-sm font-semibold text-foreground">{formatValue(getMetricValue(slice))}</p>
+                        <p className="text-xs text-muted-foreground">{slice.percentage.toFixed(1)}%</p>
                       </div>
                       <ChevronRight size={16} className={cn(
-                        "text-slate-400 transition-transform",
+                        "text-muted-foreground transition-transform",
                         selectedIndustry === slice.id && "rotate-90"
                       )} />
                     </div>
@@ -398,47 +398,47 @@ export function CustomerPortfolioReport() {
           </div>
 
           {/* Insights Panel */}
-          <div className="bg-white rounded-xl border border-slate-200 p-5">
-            <h3 className="text-base font-semibold text-slate-900 mb-4">Portfolio Insights</h3>
+          <div className="bg-card rounded-xl border border-border p-5 shadow-xs">
+            <h3 className="text-base font-semibold text-foreground mb-4">Portfolio Insights</h3>
             <div className="space-y-4">
               {industryData.length > 0 ? (
                 <>
-                  <div className="p-4 rounded-lg bg-emerald-50 border border-emerald-100">
+                  <div className="p-4 rounded-lg bg-emerald-500/10 border border-emerald-500/20">
                     <div className="flex items-start gap-3">
-                      <div className="p-1.5 rounded-full bg-emerald-100">
-                        <TrendingUp size={14} className="text-emerald-600" />
+                      <div className="p-1.5 rounded-full bg-emerald-500/20">
+                        <TrendingUp size={14} className="text-emerald-600 dark:text-emerald-400" />
                       </div>
                       <div>
-                        <p className="text-sm font-medium text-emerald-800">Top Performer</p>
-                        <p className="text-xs text-emerald-600 mt-1">
+                        <p className="text-sm font-medium text-emerald-900 dark:text-emerald-100">Top Performer</p>
+                        <p className="text-xs text-emerald-700 dark:text-emerald-300 mt-1">
                           {industryData[0].industry} accounts for {totalRevenue > 0 ? ((industryData[0].revenue / totalRevenue) * 100).toFixed(0) : 0}% of total revenue with strong performance.
                         </p>
                       </div>
                     </div>
                   </div>
 
-                  <div className="p-4 rounded-lg bg-amber-50 border border-amber-100">
+                  <div className="p-4 rounded-lg bg-amber-500/10 border border-amber-500/20">
                     <div className="flex items-start gap-3">
-                      <div className="p-1.5 rounded-full bg-amber-100">
-                        <PieChart size={14} className="text-amber-600" />
+                      <div className="p-1.5 rounded-full bg-amber-500/20">
+                        <PieChart size={14} className="text-amber-600 dark:text-amber-400" />
                       </div>
                       <div>
-                        <p className="text-sm font-medium text-amber-800">Portfolio Diversity</p>
-                        <p className="text-xs text-amber-600 mt-1">
+                        <p className="text-sm font-medium text-amber-900 dark:text-amber-100">Portfolio Diversity</p>
+                        <p className="text-xs text-amber-700 dark:text-amber-300 mt-1">
                           {industryData.length} active sectors identified. Average deal size across portfolio is {totalDeals > 0 ? formatCurrency(totalRevenue / totalDeals) : "$0"}.
                         </p>
                       </div>
                     </div>
                   </div>
 
-                  <div className="p-4 rounded-lg bg-blue-50 border border-blue-100">
+                  <div className="p-4 rounded-lg bg-blue-500/10 border border-blue-500/20">
                     <div className="flex items-start gap-3">
-                      <div className="p-1.5 rounded-full bg-blue-100">
-                        <Building2 size={14} className="text-blue-600" />
+                      <div className="p-1.5 rounded-full bg-blue-500/20">
+                        <Building2 size={14} className="text-blue-600 dark:text-blue-400" />
                       </div>
                       <div>
-                        <p className="text-sm font-medium text-blue-800">Sector Opportunity</p>
-                        <p className="text-xs text-blue-600 mt-1">
+                        <p className="text-sm font-medium text-blue-900 dark:text-blue-100">Sector Opportunity</p>
+                        <p className="text-xs text-blue-700 dark:text-blue-300 mt-1">
                           {industryData[industryData.length - 1].industry} and other emerging sectors show potential for expansion and new account acquisition.
                         </p>
                       </div>
@@ -447,7 +447,7 @@ export function CustomerPortfolioReport() {
                 </>
               ) : (
                 <div className="text-center py-8">
-                  <p className="text-sm text-slate-500">No insights available for this period.</p>
+                  <p className="text-sm text-muted-foreground">No insights available for this period.</p>
                 </div>
               )}
             </div>
@@ -456,17 +456,17 @@ export function CustomerPortfolioReport() {
 
         {/* Drill-Down Panel */}
         {selectedIndustryData && (
-          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between" style={{ borderLeftColor: selectedIndustryData.color, borderLeftWidth: 4 }}>
+          <div className="bg-card rounded-xl border border-border overflow-hidden shadow-xs">
+            <div className="px-6 py-4 border-b border-border flex items-center justify-between" style={{ borderLeftColor: selectedIndustryData.color, borderLeftWidth: 4 }}>
               <div>
-                <h3 className="text-base font-semibold text-slate-900">{selectedIndustryData.industry} Customers</h3>
-                <p className="text-sm text-slate-500 mt-0.5">
+                <h3 className="text-base font-semibold text-foreground">{selectedIndustryData.industry} Customers</h3>
+                <p className="text-sm text-muted-foreground mt-0.5">
                   {selectedIndustryData.customers} customers · {formatValue(getMetricValue(selectedIndustryData))} · {selectedIndustryData.deals} deals
                 </p>
               </div>
               <button
                 onClick={() => setSelectedIndustry(null)}
-                className="p-2 hover:bg-slate-100 rounded-lg text-slate-500"
+                className="p-2 hover:bg-muted rounded-lg text-muted-foreground hover:text-foreground"
               >
                 <X size={18} />
               </button>
@@ -476,31 +476,31 @@ export function CustomerPortfolioReport() {
                 {selectedIndustryData.customerList.map((customer: any, index: number) => (
                   <div
                     key={`${customer.id}-${index}`}
-                    className="p-4 rounded-lg border border-slate-200 hover:border-slate-300 hover:shadow-sm transition-all"
+                    className="p-4 rounded-lg border border-border bg-card hover:border-muted-foreground/30 hover:shadow-xs transition-all"
                   >
                     <div className="flex items-start justify-between mb-3">
                       <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center">
-                          <Building2 size={16} className="text-slate-600" />
+                        <div className="w-8 h-8 rounded-lg bg-muted flex items-center justify-center">
+                          <Building2 size={16} className="text-muted-foreground" />
                         </div>
                         <div>
-                          <p className="text-sm font-medium text-slate-900 truncate max-w-[140px]">{customer.name}</p>
-                          <p className="text-xs text-slate-500">{customer.owner}</p>
+                          <p className="text-sm font-medium text-foreground truncate max-w-[140px]">{customer.name}</p>
+                          <p className="text-xs text-muted-foreground">{customer.owner}</p>
                         </div>
                       </div>
                       {index === 0 && (
-                        <div className="p-1 rounded-full bg-amber-100">
-                          <Award size={12} className="text-amber-600" />
+                        <div className="p-1 rounded-full bg-amber-500/20">
+                          <Award size={12} className="text-amber-600 dark:text-amber-400" />
                         </div>
                       )}
                     </div>
                     <div className="flex items-center justify-between text-sm">
-                      <span className="text-slate-500">Revenue</span>
-                      <span className="font-semibold text-slate-900">${(customer.revenue / 1000).toFixed(0)}K</span>
+                      <span className="text-muted-foreground">Revenue</span>
+                      <span className="font-semibold text-foreground">${(customer.revenue / 1000).toFixed(0)}K</span>
                     </div>
                     <div className="flex items-center justify-between text-sm mt-1">
-                      <span className="text-slate-500">Deals</span>
-                      <span className="font-medium text-slate-700">{customer.deals}</span>
+                      <span className="text-muted-foreground">Deals</span>
+                      <span className="font-medium text-foreground">{customer.deals}</span>
                     </div>
                   </div>
                 ))}
@@ -514,7 +514,7 @@ export function CustomerPortfolioReport() {
           {topIndustries.map((industry, index) => (
             <div
               key={industry.id}
-              className="bg-white rounded-xl border border-slate-200 p-4 flex items-center gap-4"
+              className="bg-card rounded-xl border border-border p-4 flex items-center gap-4 shadow-xs"
             >
               <div
                 className="w-12 h-12 rounded-xl flex items-center justify-center text-white font-bold text-lg"
@@ -523,72 +523,72 @@ export function CustomerPortfolioReport() {
                 #{index + 1}
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-slate-900 truncate">{industry.industry}</p>
-                <p className="text-lg font-semibold text-slate-900">{formatValue(getMetricValue(industry))}</p>
-                <p className="text-xs text-slate-500">{industry.customers} customers · {industry.deals} deals</p>
+                <p className="text-sm font-medium text-foreground truncate">{industry.industry}</p>
+                <p className="text-lg font-semibold text-foreground">{formatValue(getMetricValue(industry))}</p>
+                <p className="text-xs text-muted-foreground">{industry.customers} customers · {industry.deals} deals</p>
               </div>
             </div>
           ))}
         </div>
 
         {/* Collapsible Data Table */}
-        <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+        <div className="bg-card rounded-xl border border-border overflow-hidden shadow-xs">
           <button
             onClick={() => setTableExpanded(!tableExpanded)}
-            className="w-full px-6 py-4 flex items-center justify-between hover:bg-slate-50 transition-colors"
+            className="w-full px-6 py-4 flex items-center justify-between hover:bg-muted/50 transition-colors"
           >
-            <h3 className="text-base font-semibold text-slate-900">Industry Breakdown Table</h3>
-            <div className="flex items-center gap-2 text-slate-500">
+            <h3 className="text-base font-semibold text-foreground">Industry Breakdown Table</h3>
+            <div className="flex items-center gap-2 text-muted-foreground">
               <span className="text-sm">{tableExpanded ? "Collapse" : "Expand"}</span>
               {tableExpanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
             </div>
           </button>
 
           {tableExpanded && (
-            <div className="border-t border-slate-200 overflow-x-auto">
+            <div className="border-t border-border overflow-x-auto">
               <table className="w-full">
-                <thead className="bg-slate-50">
+                <thead className="bg-muted/40 border-b border-border">
                   <tr>
-                    <th className="px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">Industry</th>
-                    <th className="px-6 py-3 text-right text-xs font-semibold text-slate-600 uppercase tracking-wider">Customers</th>
-                    <th className="px-6 py-3 text-right text-xs font-semibold text-slate-600 uppercase tracking-wider">Deals</th>
-                    <th className="px-6 py-3 text-right text-xs font-semibold text-slate-600 uppercase tracking-wider">Revenue</th>
-                    <th className="px-6 py-3 text-right text-xs font-semibold text-slate-600 uppercase tracking-wider">Avg Deal Size</th>
+                    <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">Industry</th>
+                    <th className="px-6 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">Customers</th>
+                    <th className="px-6 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">Deals</th>
+                    <th className="px-6 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">Revenue</th>
+                    <th className="px-6 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">Avg Deal Size</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200">
+                <tbody className="divide-y divide-border">
                   {industryData.map((industry) => (
                     <tr
                       key={industry.id}
-                      className="hover:bg-slate-50 cursor-pointer transition-colors"
+                      className="hover:bg-muted/30 cursor-pointer transition-colors"
                       onClick={() => setSelectedIndustry(selectedIndustry === industry.id ? null : industry.id)}
                     >
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3">
-                          <div className="w-3 h-3 rounded-sm" style={{ backgroundColor: industry.color }} />
-                          <span className="text-sm font-medium text-slate-900">{industry.industry}</span>
+                          <div className="w-3 h-3 rounded-xs" style={{ backgroundColor: industry.color }} />
+                          <span className="text-sm font-medium text-foreground">{industry.industry}</span>
                         </div>
                       </td>
-                      <td className="px-6 py-4 text-right text-sm text-slate-700">{industry.customers}</td>
-                      <td className="px-6 py-4 text-right text-sm text-slate-700">{industry.deals}</td>
-                      <td className="px-6 py-4 text-right text-sm font-semibold text-slate-900">
+                      <td className="px-6 py-4 text-right text-sm text-muted-foreground">{industry.customers}</td>
+                      <td className="px-6 py-4 text-right text-sm text-muted-foreground">{industry.deals}</td>
+                      <td className="px-6 py-4 text-right text-sm font-semibold text-foreground">
                         ${(industry.revenue / 1000).toFixed(0)}K
                       </td>
-                      <td className="px-6 py-4 text-right text-sm text-slate-700">
+                      <td className="px-6 py-4 text-right text-sm text-muted-foreground">
                         ${(industry.avgDealSize / 1000).toFixed(1)}K
                       </td>
                     </tr>
                   ))}
                 </tbody>
-                <tfoot className="bg-slate-50 border-t-2 border-slate-200">
+                <tfoot className="bg-muted/60 border-t-2 border-border">
                   <tr>
-                    <td className="px-6 py-3 text-sm font-semibold text-slate-900">Total</td>
-                    <td className="px-6 py-3 text-right text-sm font-semibold text-slate-900">{totalCustomers}</td>
-                    <td className="px-6 py-3 text-right text-sm font-semibold text-slate-900">{totalDeals}</td>
-                    <td className="px-6 py-3 text-right text-sm font-semibold text-slate-900">
+                    <td className="px-6 py-3 text-sm font-semibold text-foreground">Total</td>
+                    <td className="px-6 py-3 text-right text-sm font-semibold text-foreground">{totalCustomers}</td>
+                    <td className="px-6 py-3 text-right text-sm font-semibold text-foreground">{totalDeals}</td>
+                    <td className="px-6 py-3 text-right text-sm font-semibold text-foreground">
                       ${(totalRevenue / 1000000).toFixed(2)}M
                     </td>
-                    <td className="px-6 py-3 text-right text-sm font-semibold text-slate-900">
+                    <td className="px-6 py-3 text-right text-sm font-semibold text-foreground">
                       ${((totalRevenue / totalDeals) / 1000).toFixed(1)}K
                     </td>
                   </tr>

@@ -51,36 +51,34 @@ const actionTypes = ["All Actions", "Create", "Update", "Delete", "Convert", "Re
 const dateRanges = ["Today", "Yesterday", "Last 7 Days", "Last 30 Days", "This Month", "Custom"]
 
 const actionTypeConfig: Record<string, any> = {
-  UPDATE: { label: "Update", icon: RefreshCw, color: "text-blue-600", bg: "bg-blue-50", border: "border-blue-200" },
-  CREATE: { label: "Create", icon: UserCheck, color: "text-emerald-600", bg: "bg-emerald-50", border: "border-emerald-200" },
-  DELETE: { label: "Delete", icon: X, color: "text-red-600", bg: "bg-red-50", border: "border-red-200" },
-  CONVERT: { label: "Convert", icon: History, color: "text-purple-600", bg: "bg-purple-50", border: "border-purple-200" },
-  RESTORE: { label: "Restore", icon: RefreshCw, color: "text-indigo-600", bg: "bg-indigo-50", border: "border-indigo-200" },
-  EXPORT: { label: "Export", icon: Download, color: "text-amber-600", bg: "bg-amber-50", border: "border-amber-200" },
-  BULK_DELETE: { label: "Bulk Delete", icon: X, color: "text-rose-600", bg: "bg-rose-50", border: "border-rose-200" },
-  API_SECURITY_ALERT: { label: "API Alert", icon: Shield, color: "text-red-700", bg: "bg-red-100", border: "border-red-300" },
-  ROTATE_API_KEY: { label: "API Key Rotate", icon: RefreshCw, color: "text-blue-700", bg: "bg-blue-100", border: "border-blue-300" },
+  UPDATE: { label: "Update", icon: RefreshCw, color: "text-blue-600 dark:text-blue-400", bg: "bg-blue-50 dark:bg-blue-950/40", border: "border-blue-200 dark:border-blue-800" },
+  CREATE: { label: "Create", icon: UserCheck, color: "text-emerald-600 dark:text-emerald-400", bg: "bg-emerald-50 dark:bg-emerald-950/40", border: "border-emerald-200 dark:border-emerald-800" },
+  DELETE: { label: "Delete", icon: X, color: "text-red-600 dark:text-red-400", bg: "bg-red-50 dark:bg-red-950/40", border: "border-red-200 dark:border-red-800" },
+  CONVERT: { label: "Convert", icon: History, color: "text-purple-600 dark:text-purple-400", bg: "bg-purple-50 dark:bg-purple-950/40", border: "border-purple-200 dark:border-purple-800" },
+  RESTORE: { label: "Restore", icon: RefreshCw, color: "text-indigo-600 dark:text-indigo-400", bg: "bg-indigo-50 dark:bg-indigo-950/40", border: "border-indigo-200 dark:border-indigo-800" },
+  EXPORT: { label: "Export", icon: Download, color: "text-amber-600 dark:text-amber-400", bg: "bg-amber-50 dark:bg-amber-950/40", border: "border-amber-200 dark:border-amber-800" },
+  BULK_DELETE: { label: "Bulk Delete", icon: X, color: "text-rose-600 dark:text-rose-400", bg: "bg-rose-50 dark:bg-rose-950/40", border: "border-rose-200 dark:border-rose-800" },
+  API_SECURITY_ALERT: { label: "API Alert", icon: Shield, color: "text-red-700 dark:text-red-300", bg: "bg-red-100 dark:bg-red-950/60", border: "border-red-300 dark:border-red-800" },
+  ROTATE_API_KEY: { label: "API Key Rotate", icon: RefreshCw, color: "text-blue-700 dark:text-blue-300", bg: "bg-blue-100 dark:bg-blue-950/60", border: "border-blue-300 dark:border-blue-800" },
 }
 
 const entityTypeConfig: Record<string, any> = {
-  leads: { label: "Lead", icon: User, color: "text-amber-600" },
-  contacts: { label: "Contact", icon: UserCheck, color: "text-indigo-600" },
-  companies: { label: "Company", icon: Building2, color: "text-cyan-600" },
-  deals: { label: "Deal", icon: Zap, color: "text-emerald-600" },
-  tasks: { label: "Task", icon: CheckCircle2, color: "text-blue-600" },
-  users: { label: "User", icon: User, color: "text-slate-600" },
-  contact_lists: { label: "Contact List", icon: Layout, color: "text-purple-600" },
-  custom_field_definitions: { label: "Field", icon: Settings, color: "text-rose-600" },
-  notes: { label: "Note", icon: FileText, color: "text-slate-500" },
-  files: { label: "File", icon: HardDrive, color: "text-slate-500" },
-  products: { label: "Product", icon: Briefcase, color: "text-indigo-500" },
-  pipelines: { label: "Pipeline", icon: Layout, color: "text-blue-500" },
-  pipeline_stages: { label: "Stage", icon: Layout, color: "text-violet-500" },
-  tags: { label: "Tag", icon: Tag, color: "text-slate-500" },
-  tenants: { label: "System/Tenant", icon: Shield, color: "text-slate-700" },
+  leads: { label: "Lead", icon: User, color: "text-amber-600 dark:text-amber-400" },
+  contacts: { label: "Contact", icon: UserCheck, color: "text-indigo-600 dark:text-indigo-400" },
+  companies: { label: "Company", icon: Building2, color: "text-cyan-600 dark:text-cyan-400" },
+  deals: { label: "Deal", icon: Zap, color: "text-emerald-600 dark:text-emerald-400" },
+  tasks: { label: "Task", icon: CheckCircle2, color: "text-blue-600 dark:text-blue-400" },
+  users: { label: "User", icon: User, color: "text-muted-foreground" },
+  contact_lists: { label: "Contact List", icon: Layout, color: "text-purple-600 dark:text-purple-400" },
+  custom_field_definitions: { label: "Field", icon: Settings, color: "text-rose-600 dark:text-rose-400" },
+  notes: { label: "Note", icon: FileText, color: "text-muted-foreground" },
+  files: { label: "File", icon: HardDrive, color: "text-muted-foreground" },
+  products: { label: "Product", icon: Briefcase, color: "text-indigo-500 dark:text-indigo-400" },
+  pipelines: { label: "Pipeline", icon: Layout, color: "text-blue-500 dark:text-blue-400" },
+  pipeline_stages: { label: "Stage", icon: Layout, color: "text-violet-500 dark:text-violet-400" },
+  tags: { label: "Tag", icon: Tag, color: "text-muted-foreground" },
+  tenants: { label: "System/Tenant", icon: Shield, color: "text-muted-foreground" },
 }
-
-// Helper to get item from entity_table
 
 export function AuditLogsReport() {
   const [entries, setEntries] = useState<AuditLog[]>([])
@@ -159,41 +157,41 @@ export function AuditLogsReport() {
     const changes = getDeltas(entry)
 
     if (changes.length === 0) {
-      if (entry.action === 'CREATE') return <span className="text-[10px] font-bold text-emerald-600 uppercase bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100">Record Created</span>
-      if (entry.action === 'DELETE') return <span className="text-[10px] font-bold text-red-600 uppercase bg-red-50 px-2 py-0.5 rounded border border-red-100">Record Deleted</span>
+      if (entry.action === 'CREATE') return <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800">Record Created</span>
+      if (entry.action === 'DELETE') return <span className="text-[10px] font-bold text-red-600 dark:text-red-400 uppercase bg-red-50 dark:bg-red-950/40 px-2 py-0.5 rounded border border-red-200 dark:border-red-800">Record Deleted</span>
       if (entry.action === 'EXPORT') {
         const vals = entry.new_values || {}
-        return <span className="text-[10px] font-bold text-amber-600 uppercase bg-amber-50 px-2 py-0.5 rounded border border-amber-100">
+        return <span className="text-[10px] font-bold text-amber-600 dark:text-amber-400 uppercase bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded border border-amber-200 dark:border-amber-800">
           Exported {vals.record_count || 0} Records ({vals.format || 'JSON'})
         </span>
       }
       if (entry.action === 'BULK_DELETE') {
         const vals = entry.new_values || {}
-        return <span className="text-[10px] font-bold text-rose-600 uppercase bg-rose-50 px-2 py-0.5 rounded border border-rose-100">
+        return <span className="text-[10px] font-bold text-rose-600 dark:text-rose-400 uppercase bg-rose-50 dark:bg-rose-950/40 px-2 py-0.5 rounded border border-rose-200 dark:border-rose-800">
           Bulk Deleted {vals.count || 0} Records
         </span>
       }
-      return <span className="text-slate-400 text-xs italic">No relevant data changes</span>
+      return <span className="text-muted-foreground text-xs italic">No relevant data changes</span>
     }
 
     return (
       <div className="flex flex-col gap-1.5">
         {changes.slice(0, 2).map((change, i) => (
           <div key={i} className="flex items-center gap-2 text-[11px]">
-            <span className="text-slate-500 font-medium capitalize min-w-[70px] truncate">{change.field}:</span>
+            <span className="text-muted-foreground font-medium capitalize min-w-[70px] truncate">{change.field}:</span>
             <div className="flex items-center gap-1.5 min-w-0 flex-1">
-              <span className="px-1.5 py-0.5 bg-slate-50 text-slate-500 rounded border border-slate-100 truncate max-w-[120px]" title={String(change.old)}>
+              <span className="px-1.5 py-0.5 bg-muted/50 text-muted-foreground rounded border border-border truncate max-w-[120px]" title={String(change.old)}>
                 {change.old === null || change.old === undefined || change.old === '' ? '—' : String(change.old)}
               </span>
-              <ArrowRight size={10} className="text-slate-300 flex-shrink-0" />
-              <span className="px-1.5 py-0.5 bg-blue-50 text-blue-700 rounded border border-blue-100 font-bold truncate max-w-[120px]" title={String(change.new)}>
+              <ArrowRight size={10} className="text-muted-foreground/60 flex-shrink-0" />
+              <span className="px-1.5 py-0.5 bg-blue-500/10 text-blue-600 dark:text-blue-400 rounded border border-blue-500/30 font-bold truncate max-w-[120px]" title={String(change.new)}>
                 {change.new === null || change.new === undefined || change.new === '' ? '—' : String(change.new)}
               </span>
             </div>
           </div>
         ))}
         {changes.length > 2 && (
-          <span className="text-[10px] text-blue-600 font-bold ml-[70px]">+{changes.length - 2} more fields</span>
+          <span className="text-[10px] text-blue-600 dark:text-blue-400 font-bold ml-[70px]">+{changes.length - 2} more fields</span>
         )}
       </div>
     )
@@ -204,23 +202,23 @@ export function AuditLogsReport() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50/50">
+    <div className="min-h-screen bg-background text-foreground">
 
       {/* Sticky Filter Bar - Desktop */}
-      <div className="hidden md:block sticky top-0 z-30 bg-white border-b border-slate-200 px-6 py-3">
+      <div className="hidden md:block sticky top-0 z-30 bg-card border-b border-border px-6 py-3">
         <div className="flex items-center gap-3 flex-wrap">
           {/* Date Range */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" className="gap-2 bg-transparent">
-                <Calendar size={14} />
+              <Button variant="outline" size="sm" className="gap-2 bg-background border-border text-foreground hover:bg-muted/50">
+                <Calendar size={14} className="text-muted-foreground" />
                 {dateRange}
                 <ChevronDown size={14} />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent>
+            <DropdownMenuContent className="bg-card border-border text-card-foreground">
               {dateRanges.map((range) => (
-                <DropdownMenuItem key={range} onClick={() => setDateRange(range)}>
+                <DropdownMenuItem key={range} onClick={() => setDateRange(range)} className="cursor-pointer">
                   {range}
                 </DropdownMenuItem>
               ))}
@@ -230,15 +228,15 @@ export function AuditLogsReport() {
           {/* Action Type */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" className="gap-2 bg-transparent">
-                <RefreshCw size={14} />
+              <Button variant="outline" size="sm" className="gap-2 bg-background border-border text-foreground hover:bg-muted/50">
+                <RefreshCw size={14} className="text-muted-foreground" />
                 {actionType}
                 <ChevronDown size={14} />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent>
+            <DropdownMenuContent className="bg-card border-border text-card-foreground">
               {actionTypes.map((type) => (
-                <DropdownMenuItem key={type} onClick={() => setActionType(type)}>
+                <DropdownMenuItem key={type} onClick={() => setActionType(type)} className="cursor-pointer">
                   {type}
                 </DropdownMenuItem>
               ))}
@@ -248,15 +246,15 @@ export function AuditLogsReport() {
           {/* Performed By */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" className="gap-2 bg-transparent">
-                <User size={14} />
+              <Button variant="outline" size="sm" className="gap-2 bg-background border-border text-foreground hover:bg-muted/50">
+                <User size={14} className="text-muted-foreground" />
                 {performedBy}
                 <ChevronDown size={14} />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent>
+            <DropdownMenuContent className="bg-card border-border text-card-foreground">
               {users.map((user) => (
-                <DropdownMenuItem key={user} onClick={() => setPerformedBy(user)}>
+                <DropdownMenuItem key={user} onClick={() => setPerformedBy(user)} className="cursor-pointer">
                   {user}
                 </DropdownMenuItem>
               ))}
@@ -265,23 +263,23 @@ export function AuditLogsReport() {
 
           {/* Search */}
           <div className="flex-1 max-w-xs relative">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <input
               type="text"
               placeholder="Search lead, company, or user..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent"
+              className="w-full pl-9 pr-4 py-2 text-sm bg-background border border-border rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
             />
           </div>
         </div>
       </div>
 
       {/* Mobile Filter Button */}
-      <div className="md:hidden sticky top-0 z-30 bg-white border-b border-slate-200 px-4 py-3">
+      <div className="md:hidden sticky top-0 z-30 bg-card border-b border-border px-4 py-3">
         <Button
           variant="outline"
-          className="w-full justify-between bg-transparent"
+          className="w-full justify-between bg-background border-border text-foreground"
           onClick={() => setMobileFiltersOpen(true)}
         >
           <span className="flex items-center gap-2">
@@ -296,29 +294,29 @@ export function AuditLogsReport() {
       {mobileFiltersOpen && (
         <div className="fixed inset-0 z-50 md:hidden">
           <div className="absolute inset-0 bg-black/50" onClick={() => setMobileFiltersOpen(false)} />
-          <div className="absolute bottom-0 left-0 right-0 bg-white rounded-t-2xl p-4 space-y-4 max-h-[80vh] overflow-y-auto">
+          <div className="absolute bottom-0 left-0 right-0 bg-card border-t border-border rounded-t-2xl p-4 space-y-4 max-h-[80vh] overflow-y-auto text-card-foreground shadow-2xl">
             <div className="flex items-center justify-between">
-              <h3 className="font-semibold text-slate-900">Filters</h3>
+              <h3 className="font-semibold text-foreground">Filters</h3>
               <button onClick={() => setMobileFiltersOpen(false)}>
-                <X size={20} className="text-slate-500" />
+                <X size={20} className="text-muted-foreground hover:text-foreground" />
               </button>
             </div>
 
             {/* Search */}
             <div className="relative">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <input
                 type="text"
                 placeholder="Search lead, company, or user..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-4 py-3 text-sm border border-slate-200 rounded-lg"
+                className="w-full pl-9 pr-4 py-3 text-sm bg-background border border-border rounded-lg text-foreground placeholder:text-muted-foreground"
               />
             </div>
 
             {/* Date Range */}
             <div>
-              <label className="text-sm font-medium text-slate-700 mb-2 block">Date Range</label>
+              <label className="text-sm font-medium text-foreground mb-2 block">Date Range</label>
               <div className="flex flex-wrap gap-2">
                 {dateRanges.map((range) => (
                   <button
@@ -327,8 +325,8 @@ export function AuditLogsReport() {
                     className={cn(
                       "px-3 py-2 text-sm rounded-lg border transition-colors",
                       dateRange === range
-                        ? "bg-slate-900 text-white border-slate-900"
-                        : "bg-white text-slate-600 border-slate-200"
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : "bg-background text-muted-foreground border-border hover:bg-muted hover:text-foreground"
                     )}
                   >
                     {range}
@@ -339,7 +337,7 @@ export function AuditLogsReport() {
 
             {/* Action Type */}
             <div>
-              <label className="text-sm font-medium text-slate-700 mb-2 block">Action Type</label>
+              <label className="text-sm font-medium text-foreground mb-2 block">Action Type</label>
               <div className="flex flex-wrap gap-2">
                 {actionTypes.map((type) => (
                   <button
@@ -348,8 +346,8 @@ export function AuditLogsReport() {
                     className={cn(
                       "px-3 py-2 text-sm rounded-lg border transition-colors",
                       actionType === type
-                        ? "bg-slate-900 text-white border-slate-900"
-                        : "bg-white text-slate-600 border-slate-200"
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : "bg-background text-muted-foreground border-border hover:bg-muted hover:text-foreground"
                     )}
                   >
                     {type}
@@ -360,7 +358,7 @@ export function AuditLogsReport() {
 
             {/* Performed By */}
             <div>
-              <label className="text-sm font-medium text-slate-700 mb-2 block">Performed By</label>
+              <label className="text-sm font-medium text-foreground mb-2 block">Performed By</label>
               <div className="flex flex-wrap gap-2">
                 {users.map((user) => (
                   <button
@@ -369,8 +367,8 @@ export function AuditLogsReport() {
                     className={cn(
                       "px-3 py-2 text-sm rounded-lg border transition-colors",
                       performedBy === user
-                        ? "bg-slate-900 text-white border-slate-900"
-                        : "bg-white text-slate-600 border-slate-200"
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : "bg-background text-muted-foreground border-border hover:bg-muted hover:text-foreground"
                     )}
                   >
                     {user}
@@ -389,64 +387,64 @@ export function AuditLogsReport() {
       <div className="p-4 md:p-6 space-y-6">
         {/* Summary Tiles - Minimal */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+          <div className="bg-card rounded-2xl border border-border p-6 shadow-sm">
             <div className="flex items-center justify-between mb-2">
-              <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Total Logs</p>
+              <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Total Logs</p>
               <Activity size={16} className="text-blue-500" />
             </div>
-            <p className="text-3xl font-bold text-slate-900 font-mono">{totalCount}</p>
+            <p className="text-3xl font-bold text-foreground font-mono">{totalCount}</p>
           </div>
-          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+          <div className="bg-card rounded-2xl border border-border p-6 shadow-xs">
             <div className="flex items-center justify-between mb-2">
-              <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Active Users</p>
+              <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Active Users</p>
               <User size={16} className="text-emerald-500" />
             </div>
-            <p className="text-3xl font-bold text-slate-900 font-mono">
+            <p className="text-3xl font-bold text-foreground font-mono">
               {[...new Set(entries.map(e => e.user_id))].length}
             </p>
           </div>
-          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+          <div className="bg-card rounded-2xl border border-border p-6 shadow-xs">
             <div className="flex items-center justify-between mb-2">
-              <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Storage Status</p>
+              <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Storage Status</p>
               <HardDrive size={16} className="text-amber-500" />
             </div>
             <div className="flex items-center gap-2">
-              <div className="h-2 flex-1 bg-slate-100 rounded-full overflow-hidden">
+              <div className="h-2 flex-1 bg-muted rounded-full overflow-hidden">
                 <div className="h-full bg-amber-500 w-1/4 rounded-full" />
               </div>
-              <span className="text-xs font-bold text-slate-500 uppercase">24%</span>
+              <span className="text-xs font-bold text-muted-foreground uppercase">24%</span>
             </div>
           </div>
         </div>
 
         {/* Audit Log - Primary Element */}
-        <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
-          <div className="p-4 border-b border-slate-100 flex items-center justify-between">
+        <div className="bg-card rounded-lg border border-border overflow-hidden shadow-xs">
+          <div className="p-4 border-b border-border flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Shield size={16} className="text-slate-400" />
-              <h3 className="font-semibold text-slate-900">Activity Log</h3>
-              <span className="text-xs text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full">Read-only</span>
+              <Shield size={16} className="text-muted-foreground" />
+              <h3 className="font-semibold text-foreground">Activity Log</h3>
+              <span className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded-full font-medium">Read-only</span>
             </div>
-            <p className="text-xs text-slate-400 font-mono">Tamper-proof system log</p>
+            <p className="text-xs text-muted-foreground font-mono">Tamper-proof system log</p>
           </div>
 
           {/* Desktop Table View */}
           <div className="hidden md:block overflow-x-auto">
             <table className="w-full">
-              <thead className="bg-slate-50 border-b border-slate-200">
+              <thead className="bg-muted/40 border-b border-border">
                 <tr>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">Timestamp</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">User</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">Action</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">Record</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">Change</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider w-10"></th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">Timestamp</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">User</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">Action</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">Record</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">Change</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider w-10"></th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-border">
                 {entries.map((entry) => {
-                  const config = actionTypeConfig[entry.action] || { label: entry.action, icon: FileText, color: "text-slate-600", bg: "bg-slate-50", border: "border-slate-200" }
-                  const entityConfig = entityTypeConfig[entry.entity_table] || { label: entry.entity_table?.replace(/_/g, ' ') || "System", icon: HardDrive, color: "text-slate-500" }
+                  const config = actionTypeConfig[entry.action] || { label: entry.action, icon: FileText, color: "text-muted-foreground", bg: "bg-muted", border: "border-border" }
+                  const entityConfig = entityTypeConfig[entry.entity_table] || { label: entry.entity_table?.replace(/_/g, ' ') || "System", icon: HardDrive, color: "text-muted-foreground" }
                   const Icon = config.icon
                   const EntityIcon = entityConfig.icon
                   const ts = formatTimestamp(entry.created_at)
@@ -458,28 +456,28 @@ export function AuditLogsReport() {
 
                   return (
                     <Fragment key={entry.id}>
-                      <tr className={cn("hover:bg-slate-50/80 transition-colors group cursor-pointer", isExpanded && "bg-slate-50")} onClick={() => toggleExpand(entry.id)}>
+                      <tr className={cn("hover:bg-muted/30 transition-colors group cursor-pointer", isExpanded && "bg-muted/50")} onClick={() => toggleExpand(entry.id)}>
                         <td className="px-4 py-4">
                           <div className="flex items-center gap-3">
-                            <div className="h-8 w-8 rounded-lg bg-slate-50 flex items-center justify-center text-slate-400 border border-slate-100">
+                            <div className="h-8 w-8 rounded-lg bg-muted flex items-center justify-center text-muted-foreground border border-border">
                               <Clock size={16} />
                             </div>
                             <div>
-                              <p className="text-sm font-bold text-slate-900 font-mono leading-none">{ts.time}</p>
-                              <p className="text-[10px] text-slate-400 font-semibold uppercase tracking-tight mt-1">{ts.date}</p>
+                              <p className="text-sm font-bold text-foreground font-mono leading-none">{ts.time}</p>
+                              <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-tight mt-1">{ts.date}</p>
                             </div>
                           </div>
                         </td>
                         <td className="px-4 py-4">
                           <div className="flex items-center gap-3">
-                            <Avatar className="h-8 w-8 ring-2 ring-white shadow-sm ring-offset-1">
-                              <AvatarFallback className="bg-gradient-to-br from-slate-100 to-slate-200 text-slate-600 text-xs font-bold">
+                            <Avatar className="h-8 w-8 ring-2 ring-card shadow-xs ring-offset-1">
+                              <AvatarFallback className="bg-muted text-foreground text-xs font-bold">
                                 {entry.user_name ? entry.user_name.split(' ').map(n => n[0]).join('').toUpperCase() : '??'}
                               </AvatarFallback>
                             </Avatar>
                             <div className="min-w-0">
-                              <p className="text-sm font-bold text-slate-900 truncate">{entry.user_name || "Unknown User"}</p>
-                              <p className="text-[10px] text-slate-400 truncate">{entry.user_email || "No email provided"}</p>
+                              <p className="text-sm font-bold text-foreground truncate">{entry.user_name || "Unknown User"}</p>
+                              <p className="text-[10px] text-muted-foreground truncate">{entry.user_email || "No email provided"}</p>
                             </div>
                           </div>
                         </td>
@@ -491,19 +489,19 @@ export function AuditLogsReport() {
                         </td>
                         <td className="px-4 py-4">
                           <div className="flex items-center gap-2">
-                            <div className={cn("p-1.5 rounded-lg bg-slate-50 border border-slate-100", entityConfig.color)}>
+                            <div className={cn("p-1.5 rounded-lg bg-muted border border-border", entityConfig.color)}>
                               <EntityIcon size={14} />
                             </div>
                             <div className="min-w-0">
                               <div className="flex items-center gap-1.5">
-                                <p className="text-xs font-bold text-slate-900 border-b border-dotted border-slate-300 uppercase tracking-tight">{entityConfig.label}</p>
+                                <p className="text-xs font-bold text-foreground border-b border-dotted border-border uppercase tracking-tight">{entityConfig.label}</p>
                                 {recordName && (
-                                  <span className="text-xs font-semibold text-slate-600 truncate max-w-[120px]">
+                                  <span className="text-xs font-semibold text-muted-foreground truncate max-w-[120px]">
                                     ({recordName})
                                   </span>
                                 )}
                               </div>
-                              <p className="text-[9px] text-slate-400 font-mono mt-0.5 truncate">{entry.entity_id}</p>
+                              <p className="text-[9px] text-muted-foreground font-mono mt-0.5 truncate">{entry.entity_id}</p>
                             </div>
                           </div>
                         </td>
@@ -512,7 +510,7 @@ export function AuditLogsReport() {
                         </td>
                         <td className="px-4 py-4">
                           <div className="flex justify-end">
-                            <div className={cn("p-1.5 rounded-md transition-colors", isExpanded ? "bg-slate-200 text-slate-900" : "text-slate-400 group-hover:text-slate-600 group-hover:bg-slate-100")}>
+                            <div className={cn("p-1.5 rounded-md transition-colors", isExpanded ? "bg-muted text-foreground" : "text-muted-foreground group-hover:text-foreground group-hover:bg-muted")}>
                               {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                             </div>
                           </div>
@@ -520,38 +518,38 @@ export function AuditLogsReport() {
                       </tr>
                       {isExpanded && (
                         <tr>
-                          <td colSpan={6} className="px-4 pb-6 pt-2 bg-slate-50/50 border-y border-slate-100/50">
+                          <td colSpan={6} className="px-4 pb-6 pt-2 bg-muted/20 border-y border-border">
                             <div className="grid grid-cols-1 md:grid-cols-4 gap-6 px-4">
                               <div className="space-y-4">
-                                <div className="p-4 bg-white rounded-xl border border-slate-200 shadow-sm">
-                                  <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-3">System Metadata</h4>
+                                <div className="p-4 bg-card rounded-xl border border-border shadow-xs">
+                                  <h4 className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mb-3">System Metadata</h4>
                                   <div className="space-y-3">
                                     <div>
-                                      <p className="text-[9px] font-bold text-slate-500 uppercase">Log Entry ID</p>
-                                      <code className="text-[10px] text-indigo-600 break-all font-mono">{entry.id}</code>
+                                      <p className="text-[9px] font-bold text-muted-foreground uppercase">Log Entry ID</p>
+                                      <code className="text-[10px] text-primary break-all font-mono">{entry.id}</code>
                                     </div>
                                     <div>
-                                      <p className="text-[9px] font-bold text-slate-500 uppercase">IP Address</p>
-                                      <p className="text-xs font-mono text-slate-700">{entry.ip_address || "Unavailable"}</p>
+                                      <p className="text-[9px] font-bold text-muted-foreground uppercase">IP Address</p>
+                                      <p className="text-xs font-mono text-foreground">{entry.ip_address || "Unavailable"}</p>
                                     </div>
                                     <div>
-                                      <p className="text-[9px] font-bold text-slate-500 uppercase">User Agent</p>
-                                      <p className="text-[10px] text-slate-400 truncate" title={entry.user_agent}>{entry.user_agent || "System"}</p>
+                                      <p className="text-[9px] font-bold text-muted-foreground uppercase">User Agent</p>
+                                      <p className="text-[10px] text-muted-foreground truncate" title={entry.user_agent}>{entry.user_agent || "System"}</p>
                                     </div>
                                   </div>
                                 </div>
                               </div>
                               <div className="md:col-span-3 space-y-4">
-                                <div className="p-5 bg-white rounded-xl border border-slate-200 shadow-sm h-full">
+                                <div className="p-5 bg-card rounded-xl border border-border shadow-xs h-full">
                                   <div className="flex items-center justify-between mb-4">
-                                    <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Property Comparison</h4>
+                                    <h4 className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Property Comparison</h4>
                                     <div className="flex items-center gap-3 text-[10px] font-bold">
-                                      <div className="flex items-center gap-1.5 px-2 py-1 bg-slate-50 rounded border border-slate-100 text-slate-400">
-                                        <div className="w-2 h-2 rounded-full bg-slate-300" />
+                                      <div className="flex items-center gap-1.5 px-2 py-1 bg-muted rounded border border-border text-muted-foreground">
+                                        <div className="w-2 h-2 rounded-full bg-muted-foreground/50" />
                                         PREV
                                       </div>
-                                      <div className="flex items-center gap-1.5 px-2 py-1 bg-blue-50 rounded border border-blue-100 text-blue-600">
-                                        <div className="w-2 h-2 rounded-full bg-blue-400" />
+                                      <div className="flex items-center gap-1.5 px-2 py-1 bg-blue-500/10 rounded border border-blue-500/30 text-blue-600 dark:text-blue-400">
+                                        <div className="w-2 h-2 rounded-full bg-blue-500" />
                                         NEW
                                       </div>
                                     </div>
@@ -561,16 +559,16 @@ export function AuditLogsReport() {
                                     {getDeltas(entry).length > 0 ? (
                                       <div className="grid grid-cols-1 gap-2">
                                         {getDeltas(entry).map((delta, idx) => (
-                                          <div key={idx} className="group flex flex-col md:flex-row md:items-center gap-4 p-3 rounded-lg hover:bg-slate-50 transition-colors border border-transparent hover:border-slate-100">
+                                          <div key={idx} className="group flex flex-col md:flex-row md:items-center gap-4 p-3 rounded-lg hover:bg-muted/40 transition-colors border border-transparent hover:border-border">
                                             <div className="md:w-1/4">
-                                              <p className="text-xs font-bold text-slate-700 capitalize">{delta.field}</p>
+                                              <p className="text-xs font-bold text-foreground capitalize">{delta.field}</p>
                                             </div>
                                             <div className="flex-1 flex items-center gap-2 overflow-hidden">
-                                              <div className="flex-1 min-w-0 p-2 bg-slate-50 rounded border border-slate-100 text-xs text-slate-500 font-mono truncate" title={String(delta.old)}>
+                                              <div className="flex-1 min-w-0 p-2 bg-muted/50 rounded border border-border text-xs text-muted-foreground font-mono truncate" title={String(delta.old)}>
                                                 {delta.old === null || delta.old === undefined || delta.old === '' ? <span className="opacity-40 italic">empty</span> : String(delta.old)}
                                               </div>
-                                              <ArrowRight size={14} className="text-slate-300 flex-shrink-0" />
-                                              <div className="flex-1 min-w-0 p-2 bg-blue-50 rounded border border-blue-100 text-xs text-blue-700 font-bold font-mono truncate shadow-sm" title={String(delta.new)}>
+                                              <ArrowRight size={14} className="text-muted-foreground/60 flex-shrink-0" />
+                                              <div className="flex-1 min-w-0 p-2 bg-blue-500/10 rounded border border-blue-500/30 text-xs text-blue-600 dark:text-blue-400 font-bold font-mono truncate shadow-xs" title={String(delta.new)}>
                                                 {delta.new === null || delta.new === undefined || delta.new === '' ? <span className="opacity-40 italic">empty</span> : String(delta.new)}
                                               </div>
                                             </div>
@@ -578,31 +576,29 @@ export function AuditLogsReport() {
                                         ))}
                                       </div>
                                     ) : (
-                                      <div className="flex flex-col items-center justify-center py-10 text-center bg-slate-50 rounded-lg border border-dashed border-slate-200">
-                                        <Activity size={24} className="text-slate-300 mb-2" />
-                                        <p className="text-xs text-slate-400 font-medium">No property changes to compare</p>
+                                      <div className="flex flex-col items-center justify-center py-10 text-center bg-muted/30 rounded-lg border border-dashed border-border">
+                                        <Activity size={24} className="text-muted-foreground/50 mb-2" />
+                                        <p className="text-xs text-muted-foreground font-medium">No property changes to compare</p>
                                       </div>
                                     )}
                                   </div>
 
                                   {/* Raw Data Toggle (Optional) */}
-                                  <div className="mt-8 pt-6 border-t border-slate-100">
+                                  <div className="mt-8 pt-6 border-t border-border">
                                     <DropdownMenu>
                                       <DropdownMenuTrigger asChild>
-                                        <Button variant="ghost" size="sm" className="h-7 text-[10px] font-bold text-slate-400 uppercase tracking-widest hover:text-slate-600 gap-2">
+                                        <Button variant="ghost" size="sm" className="h-7 text-[10px] font-bold text-muted-foreground uppercase tracking-widest hover:text-foreground gap-2">
                                           <Search size={12} />
                                           View Raw JSON Payload
                                           <ChevronDown size={12} />
                                         </Button>
                                       </DropdownMenuTrigger>
-                                      <DropdownMenuContent align="start" className="w-[600px] p-0">
-                                        {/* max-height ekhane thakuk, kintu overflow-hidden er bodole overflow-y-auto use kora bhalo */}
-                                        <div className="grid grid-cols-2 divide-x divide-slate-100 bg-slate-900 rounded-lg overflow-hidden h-[400px]">
+                                      <DropdownMenuContent align="start" className="w-[600px] p-0 bg-card border-border">
+                                        <div className="grid grid-cols-2 divide-x divide-border bg-slate-950 rounded-lg overflow-hidden h-[400px]">
 
                                           {/* Left Side: Original */}
                                           <div className="flex flex-col p-4 h-full overflow-hidden">
-                                            <p className="text-[9px] font-bold text-slate-500 uppercase tracking-widest mb-2 shrink-0">Original</p>
-                                            {/* Scrollbar ekhanei hobe - hidden for cleaner look */}
+                                            <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mb-2 shrink-0">Original</p>
                                             <pre className="text-[10px] text-slate-300 font-mono overflow-auto flex-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
                                               {JSON.stringify(entry.old_values, null, 2)}
                                             </pre>
@@ -610,8 +606,7 @@ export function AuditLogsReport() {
 
                                           {/* Right Side: Updated */}
                                           <div className="flex flex-col p-4 h-full overflow-hidden">
-                                            <p className="text-[9px] font-bold text-slate-500 uppercase tracking-widest mb-2 shrink-0">Updated</p>
-                                            {/* Scrollbar ekhanei hobe - hidden for cleaner look */}
+                                            <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mb-2 shrink-0">Updated</p>
                                             <pre className="text-[10px] text-emerald-400 font-mono overflow-auto flex-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
                                               {JSON.stringify(entry.new_values, null, 2)}
                                             </pre>
@@ -639,17 +634,17 @@ export function AuditLogsReport() {
             <div className="p-6 space-y-4">
               {[1, 2, 3, 4, 5].map((i) => (
                 <div key={i} className="flex items-center gap-4">
-                  <Skeleton className="h-12 w-full rounded-xl" />
+                  <Skeleton className="h-12 w-full rounded-xl bg-muted" />
                 </div>
               ))}
             </div>
           )}
 
           {/* Mobile Card View */}
-          <div className="md:hidden divide-y divide-slate-100">
+          <div className="md:hidden divide-y divide-border">
             {entries.map((entry) => {
-              const config = actionTypeConfig[entry.action] || { label: entry.action, icon: FileText, color: "text-slate-600", bg: "bg-slate-50", border: "border-slate-200" }
-              const entityConfig = entityTypeConfig[entry.entity_table] || { label: entry.entity_table?.replace(/_/g, ' ') || "System", icon: HardDrive, color: "text-slate-500" }
+              const config = actionTypeConfig[entry.action] || { label: entry.action, icon: FileText, color: "text-muted-foreground", bg: "bg-muted", border: "border-border" }
+              const entityConfig = entityTypeConfig[entry.entity_table] || { label: entry.entity_table?.replace(/_/g, ' ') || "System", icon: HardDrive, color: "text-muted-foreground" }
               const ts = formatTimestamp(entry.created_at)
               const isExpanded = expandedEntry === entry.id
 
@@ -658,17 +653,17 @@ export function AuditLogsReport() {
               const recordName = vals.name || vals.first_name || vals.title || vals.label || vals.field_name || null
 
               return (
-                <div key={entry.id} className="p-4 bg-white active:bg-slate-50 transition-colors" onClick={() => toggleExpand(entry.id)}>
+                <div key={entry.id} className="p-4 bg-card active:bg-muted/50 transition-colors" onClick={() => toggleExpand(entry.id)}>
                   <div className="flex items-start justify-between mb-3">
                     <div className="flex items-center gap-2">
-                      <Avatar className="h-8 w-8 ring-1 ring-slate-100">
-                        <AvatarFallback className="bg-slate-50 text-slate-600 text-xs font-bold">
+                      <Avatar className="h-8 w-8 ring-1 ring-border">
+                        <AvatarFallback className="bg-muted text-foreground text-xs font-bold">
                           {entry.user_name ? entry.user_name.split(' ').map(n => n[0]).join('').toUpperCase() : '??'}
                         </AvatarFallback>
                       </Avatar>
                       <div className="min-w-0">
-                        <p className="text-sm font-bold text-slate-900 truncate">{entry.user_name || "Unknown"}</p>
-                        <p className="text-[10px] text-slate-400 font-mono">{ts.time} · {ts.date}</p>
+                        <p className="text-sm font-bold text-foreground truncate">{entry.user_name || "Unknown"}</p>
+                        <p className="text-[10px] text-muted-foreground font-mono">{ts.time} · {ts.date}</p>
                       </div>
                     </div>
                     <div className={cn("inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-tight", config.bg, config.color, "border", config.border)}>
@@ -679,13 +674,13 @@ export function AuditLogsReport() {
 
                   <div className="mb-3 pl-10">
                     <div className="flex items-center gap-2 mb-2">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Target:</span>
+                      <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Target:</span>
                       <div className="flex items-center gap-1.5">
-                        <span className={cn("text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-50 border border-slate-100", entityConfig.color)}>
+                        <span className={cn("text-[10px] font-bold px-1.5 py-0.5 rounded bg-muted border border-border", entityConfig.color)}>
                           {entityConfig.label}
                         </span>
                         {recordName && (
-                          <span className="text-[10px] font-semibold text-slate-600 truncate max-w-[150px]">
+                          <span className="text-[10px] font-semibold text-muted-foreground truncate max-w-[150px]">
                             ({recordName})
                           </span>
                         )}
@@ -695,13 +690,13 @@ export function AuditLogsReport() {
                   </div>
 
                   {isExpanded && (
-                    <div className="mt-3 pt-3 border-t border-slate-100 space-y-3 pl-10">
-                      <div className="bg-slate-50 p-2 rounded text-[10px] font-mono break-all text-slate-500 border border-slate-100">
+                    <div className="mt-3 pt-3 border-t border-border space-y-3 pl-10">
+                      <div className="bg-muted/50 p-2 rounded text-[10px] font-mono break-all text-muted-foreground border border-border">
                         ID: {entry.id}
                       </div>
                       <div className="space-y-2">
-                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">New Values</p>
-                        <pre className="text-[9px] bg-slate-900 text-slate-300 p-3 rounded-lg overflow-auto max-h-[150px] font-mono shadow-inner">
+                        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">New Values</p>
+                        <pre className="text-[9px] bg-slate-950 text-slate-300 p-3 rounded-lg overflow-auto max-h-[150px] font-mono shadow-inner border border-border">
                           {JSON.stringify(entry.new_values, null, 2)}
                         </pre>
                       </div>
@@ -714,15 +709,15 @@ export function AuditLogsReport() {
 
           {!isLoading && entries.length === 0 && (
             <div className="p-8 text-center">
-              <Shield size={32} className="mx-auto text-slate-300 mb-3" />
-              <p className="text-slate-500">No audit entries found matching your filters</p>
+              <Shield size={32} className="mx-auto text-muted-foreground/40 mb-3" />
+              <p className="text-muted-foreground">No audit entries found matching your filters</p>
             </div>
           )}
 
           {/* Load More */}
           {entries.length > 0 && (
-            <div className="p-4 border-t border-slate-100 text-center">
-              <Button variant="outline" size="sm" className="bg-transparent">
+            <div className="p-4 border-t border-border text-center">
+              <Button variant="outline" size="sm" className="bg-transparent border-border text-foreground">
                 Load More Entries
               </Button>
             </div>
@@ -730,7 +725,7 @@ export function AuditLogsReport() {
         </div>
 
         {/* Tamper-proof Notice */}
-        <div className="flex items-center justify-center gap-2 text-xs text-slate-400">
+        <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
           <Shield size={12} />
           <span>This audit trail is system-generated and read-only. All entries are tamper-proof.</span>
         </div>

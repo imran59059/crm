@@ -298,15 +298,15 @@ export function LeadFunnelReport() {
   }, [funnelStages])
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-background text-foreground">
 
       {/* Sticky Filter Bar - Desktop */}
-      <div className="hidden md:block sticky top-0 z-30 bg-white border-b border-slate-200 px-6 py-3">
+      <div className="hidden md:block sticky top-0 z-30 bg-card border-b border-border px-6 py-3">
         <div className="flex items-center gap-3 flex-wrap">
           {/* Date Range */}
           <Select value={dateRange} onValueChange={setDateRange}>
-            <SelectTrigger className="w-[160px] bg-white">
-              <Calendar size={14} className="mr-2 text-slate-400" />
+            <SelectTrigger className="w-[160px] bg-background border-border text-foreground">
+              <Calendar size={14} className="mr-2 text-muted-foreground" />
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -321,13 +321,13 @@ export function LeadFunnelReport() {
           {/* Lead Source Multi-Select */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" className="gap-2 bg-white">
+              <Button variant="outline" className="gap-2 bg-background border-border text-foreground hover:bg-muted/50">
                 <Filter size={14} />
                 {selectedSources.includes("All Sources") ? "All Sources" : `${selectedSources.length} Sources`}
                 <ChevronDown size={14} />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-48">
+            <DropdownMenuContent align="start" className="w-48 bg-card border-border text-card-foreground">
               {sourceOptions.map((source) => (
                 <DropdownMenuItem
                   key={source}
@@ -335,10 +335,10 @@ export function LeadFunnelReport() {
                   className="cursor-pointer"
                 >
                   <div className={cn(
-                    "w-4 h-4 rounded border mr-2 flex items-center justify-center",
-                    selectedSources.includes(source) ? "bg-blue-600 border-blue-600" : "border-slate-300"
+                    "w-4 h-4 rounded border mr-2 flex items-center justify-center transition-colors",
+                    selectedSources.includes(source) ? "bg-primary border-primary text-primary-foreground" : "border-input bg-background"
                   )}>
-                    {selectedSources.includes(source) && <Check size={12} className="text-white" />}
+                    {selectedSources.includes(source) && <Check size={12} className="text-primary-foreground" />}
                   </div>
                   {source}
                 </DropdownMenuItem>
@@ -348,7 +348,7 @@ export function LeadFunnelReport() {
 
           {/* Owner */}
           <Select value={owner} onValueChange={setOwner}>
-            <SelectTrigger className="w-[160px] bg-white">
+            <SelectTrigger className="w-[160px] bg-background border-border text-foreground">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -360,7 +360,7 @@ export function LeadFunnelReport() {
 
           {/* Status (Optional for now as funnel covers statuses) */}
           <Select value={status} onValueChange={setStatus}>
-            <SelectTrigger className="w-[140px] bg-white">
+            <SelectTrigger className="w-[140px] bg-background border-border text-foreground">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -382,7 +382,7 @@ export function LeadFunnelReport() {
                 setOwner("All Owners")
                 setStatus("All Statuses")
               }}
-              className="text-slate-500 hover:text-slate-700"
+              className="text-muted-foreground hover:text-foreground"
             >
               Clear filters
             </Button>
@@ -391,10 +391,10 @@ export function LeadFunnelReport() {
       </div>
 
       {/* Mobile Filter Button */}
-      <div className="md:hidden sticky top-0 z-30 bg-white border-b border-slate-200 px-4 py-3">
+      <div className="md:hidden sticky top-0 z-30 bg-card border-b border-border px-4 py-3">
         <Button
           variant="outline"
-          className="w-full justify-between bg-transparent"
+          className="w-full justify-between bg-background border-border text-foreground"
           onClick={() => setMobileFiltersOpen(true)}
         >
           <span className="flex items-center gap-2">
@@ -409,18 +409,18 @@ export function LeadFunnelReport() {
       {mobileFiltersOpen && (
         <div className="md:hidden fixed inset-0 z-50">
           <div className="absolute inset-0 bg-black/50" onClick={() => setMobileFiltersOpen(false)} />
-          <div className="absolute bottom-0 left-0 right-0 bg-white rounded-t-2xl p-4 max-h-[80vh] overflow-y-auto">
+          <div className="absolute bottom-0 left-0 right-0 bg-card border-t border-border rounded-t-2xl p-4 max-h-[80vh] overflow-y-auto text-card-foreground shadow-2xl">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="font-semibold text-slate-900">Filters</h3>
-              <Button variant="ghost" size="sm" onClick={() => setMobileFiltersOpen(false)}>
+              <h3 className="font-semibold text-foreground">Filters</h3>
+              <Button variant="ghost" size="sm" onClick={() => setMobileFiltersOpen(false)} className="text-muted-foreground hover:text-foreground">
                 <X size={20} />
               </Button>
             </div>
             <div className="space-y-4">
               <div>
-                <label className="text-sm font-medium text-slate-700 mb-2 block">Date Range</label>
+                <label className="text-sm font-medium text-foreground mb-2 block">Date Range</label>
                 <Select value={dateRange} onValueChange={setDateRange}>
-                  <SelectTrigger className="w-full">
+                  <SelectTrigger className="w-full bg-background border-border text-foreground">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -432,7 +432,7 @@ export function LeadFunnelReport() {
                 </Select>
               </div>
               <div>
-                <label className="text-sm font-medium text-slate-700 mb-2 block">Lead Source</label>
+                <label className="text-sm font-medium text-foreground mb-2 block">Lead Source</label>
                 <div className="flex flex-wrap gap-2">
                   {sourceOptions.map((source) => (
                     <button
@@ -441,8 +441,8 @@ export function LeadFunnelReport() {
                       className={cn(
                         "px-3 py-1.5 rounded-full text-sm border transition-colors",
                         selectedSources.includes(source)
-                          ? "bg-blue-600 text-white border-blue-600"
-                          : "bg-white text-slate-600 border-slate-200"
+                          ? "bg-primary text-primary-foreground border-primary"
+                          : "bg-background text-muted-foreground border-border hover:bg-muted hover:text-foreground"
                       )}
                     >
                       {source}
@@ -451,9 +451,9 @@ export function LeadFunnelReport() {
                 </div>
               </div>
               <div>
-                <label className="text-sm font-medium text-slate-700 mb-2 block">Owner</label>
+                <label className="text-sm font-medium text-foreground mb-2 block">Owner</label>
                 <Select value={owner} onValueChange={setOwner}>
-                  <SelectTrigger className="w-full">
+                  <SelectTrigger className="w-full bg-background border-border text-foreground">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -464,9 +464,9 @@ export function LeadFunnelReport() {
                 </Select>
               </div>
               <div>
-                <label className="text-sm font-medium text-slate-700 mb-2 block">Status</label>
+                <label className="text-sm font-medium text-foreground mb-2 block">Status</label>
                 <Select value={status} onValueChange={setStatus}>
-                  <SelectTrigger className="w-full">
+                  <SelectTrigger className="w-full bg-background border-border text-foreground">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -488,86 +488,86 @@ export function LeadFunnelReport() {
       <div className="p-4 md:p-6 space-y-6">
         {loading ? (
           <div className="flex flex-col items-center justify-center h-64 gap-3">
-            <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
-            <p className="text-slate-500 text-sm font-medium">Loading funnel analytics...</p>
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            <p className="text-muted-foreground text-sm font-medium">Loading funnel analytics...</p>
           </div>
         ) : (
           <>
             {/* KPI Summary Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {/* Total Leads */}
-              <div className="bg-white rounded-lg border border-slate-200 p-4">
+              <div className="bg-card rounded-lg border border-border p-4">
                 <div className="flex items-start justify-between">
                   <div>
-                    <p className="text-sm text-slate-500">Total Leads Entered</p>
-                    <p className="text-2xl font-semibold text-slate-900 mt-1">{totalLeads.toLocaleString()}</p>
+                    <p className="text-sm text-muted-foreground">Total Leads Entered</p>
+                    <p className="text-2xl font-semibold text-foreground mt-1">{totalLeads.toLocaleString()}</p>
                     <div className="flex items-center gap-1 mt-2">
                       <TrendingUp size={14} className="text-emerald-500" />
-                      <span className="text-xs text-emerald-600 font-medium">+12.4%</span>
-                      <span className="text-xs text-slate-400">vs last period</span>
+                      <span className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">+12.4%</span>
+                      <span className="text-xs text-muted-foreground">vs last period</span>
                     </div>
                   </div>
-                  <div className="p-2 bg-slate-100 rounded-lg">
-                    <Users size={20} className="text-slate-600" />
+                  <div className="p-2 bg-muted rounded-lg">
+                    <Users size={20} className="text-muted-foreground" />
                   </div>
                 </div>
               </div>
 
               {/* Conversion Rate */}
-              <div className="bg-white rounded-lg border border-slate-200 p-4">
+              <div className="bg-card rounded-lg border border-border p-4">
                 <div className="flex items-start justify-between">
                   <div>
-                    <p className="text-sm text-slate-500">Won / Conversion Rate</p>
-                    <p className="text-2xl font-semibold text-slate-900 mt-1">{conversionRate}%</p>
+                    <p className="text-sm text-muted-foreground">Won / Conversion Rate</p>
+                    <p className="text-2xl font-semibold text-foreground mt-1">{conversionRate}%</p>
                     <div className="flex items-center gap-1 mt-2">
                       <TrendingUp size={14} className="text-emerald-500" />
-                      <span className="text-xs text-emerald-600 font-medium">+2.1%</span>
-                      <span className="text-xs text-slate-400">vs last period</span>
+                      <span className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">+2.1%</span>
+                      <span className="text-xs text-muted-foreground">vs last period</span>
                     </div>
                   </div>
-                  <div className="p-2 bg-emerald-100 rounded-lg">
-                    <UserCheck size={20} className="text-emerald-600" />
+                  <div className="p-2 bg-emerald-500/10 dark:bg-emerald-950/40 rounded-lg">
+                    <UserCheck size={20} className="text-emerald-600 dark:text-emerald-400" />
                   </div>
                 </div>
               </div>
 
               {/* Disqualification Rate */}
-              <div className="bg-white rounded-lg border border-slate-200 p-4">
+              <div className="bg-card rounded-lg border border-border p-4">
                 <div className="flex items-start justify-between">
                   <div>
-                    <p className="text-sm text-slate-500">Disqualification Rate</p>
-                    <p className="text-2xl font-semibold text-slate-900 mt-1">{disqualificationRate}%</p>
+                    <p className="text-sm text-muted-foreground">Disqualification Rate</p>
+                    <p className="text-2xl font-semibold text-foreground mt-1">{disqualificationRate}%</p>
                     <div className="flex items-center gap-1 mt-2">
                       <TrendingDown size={14} className="text-amber-500" />
-                      <span className="text-xs text-amber-600 font-medium">+0.8%</span>
-                      <span className="text-xs text-slate-400">vs last period</span>
+                      <span className="text-xs text-amber-600 dark:text-amber-400 font-medium">+0.8%</span>
+                      <span className="text-xs text-muted-foreground">vs last period</span>
                     </div>
                   </div>
-                  <div className="p-2 bg-red-100 rounded-lg">
-                    <TrendingDown size={20} className="text-red-600" />
+                  <div className="p-2 bg-red-500/10 dark:bg-red-950/40 rounded-lg">
+                    <TrendingDown size={20} className="text-red-600 dark:text-red-400" />
                   </div>
                 </div>
               </div>
 
               {/* Largest Drop-Off Stage */}
-              <div className="bg-white rounded-lg border border-slate-200 p-4">
+              <div className="bg-card rounded-lg border border-border p-4">
                 <div className="flex items-start justify-between">
                   <div>
-                    <p className="text-sm text-slate-500">Largest Drop-Off Stage</p>
-                    <p className="text-2xl font-semibold text-slate-900 mt-1">{largestDropOff}</p>
+                    <p className="text-sm text-muted-foreground">Largest Drop-Off Stage</p>
+                    <p className="text-2xl font-semibold text-foreground mt-1">{largestDropOff}</p>
                     <div className="flex items-center gap-1 mt-2">
-                      <span className="text-xs text-slate-500">{largestDropOffObj?.dropOff || 0}% drop-off rate</span>
+                      <span className="text-xs text-muted-foreground">{largestDropOffObj?.dropOff || 0}% drop-off rate</span>
                     </div>
                   </div>
-                  <div className="p-2 bg-amber-100 rounded-lg">
-                    <AlertTriangle size={20} className="text-amber-600" />
+                  <div className="p-2 bg-amber-500/10 dark:bg-amber-950/40 rounded-lg">
+                    <AlertTriangle size={20} className="text-amber-600 dark:text-amber-400" />
                   </div>
                 </div>
               </div>
             </div>
 
-            <div className="bg-white rounded-lg border border-slate-200 p-5">
-              <h3 className="text-base font-semibold text-slate-900 mb-6">Lead Lifecycle Funnel</h3>
+            <div className="bg-card rounded-lg border border-border p-5">
+              <h3 className="text-base font-semibold text-foreground mb-6">Lead Lifecycle Funnel</h3>
 
               <div className="flex flex-col items-center space-y-1">
                 {funnelStages
@@ -584,7 +584,7 @@ export function LeadFunnelReport() {
                         {/* Stage bar */}
                         <div className="flex items-center gap-4">
                           <div className="w-24 md:w-32 shrink-0 text-right">
-                            <p className="text-sm font-medium text-slate-700">{stage.label}</p>
+                            <p className="text-sm font-medium text-foreground">{stage.label}</p>
                           </div>
                           <div className="flex-1 flex justify-center">
                             <div
@@ -601,25 +601,25 @@ export function LeadFunnelReport() {
                             </div>
                           </div>
                           <div className="w-20 md:w-24 shrink-0">
-                            <p className="text-sm font-semibold text-slate-700">
+                            <p className="text-sm font-semibold text-foreground">
                               {((stage.count / maxCountVal) * 100).toFixed(1)}%
                             </p>
-                            <p className="text-xs text-slate-400">of total</p>
+                            <p className="text-xs text-muted-foreground">of total</p>
                           </div>
                         </div>
 
                         {/* Drop-off indicator (Shown below the bar) */}
                         {nextStage && (
                           <div className="flex items-center justify-center py-2">
-                            <div className="flex items-center gap-2 px-3 py-1 bg-slate-50 rounded-full">
-                              <ArrowDown size={12} className="text-slate-400" />
+                            <div className="flex items-center gap-2 px-3 py-1 bg-muted/60 dark:bg-slate-800/80 rounded-full border border-border/40">
+                              <ArrowDown size={12} className="text-muted-foreground" />
                               <span className={cn(
                                 "text-xs font-medium",
-                                Number(dropOff) > 100 ? "text-red-500" : (Number(dropOff) > 0 ? "text-amber-500" : "text-slate-400")
+                                Number(dropOff) > 100 ? "text-red-600 dark:text-red-400" : (Number(dropOff) > 0 ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground")
                               )}>
                                 {dropOff}%
                               </span>
-                              <span className="text-xs text-slate-400">drop-off</span>
+                              <span className="text-xs text-muted-foreground">drop-off</span>
                             </div>
                           </div>
                         )}
@@ -629,15 +629,15 @@ export function LeadFunnelReport() {
               </div>
 
               {/* Funnel Summary */}
-              <div className="mt-6 pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-center gap-6 text-center">
+              <div className="mt-6 pt-4 border-t border-border flex flex-col sm:flex-row items-center justify-center gap-6 text-center">
                 <div>
-                  <p className="text-sm text-slate-500">Overall Qualification Rate</p>
-                  <p className="text-2xl font-semibold text-emerald-600">{qualificationRate}%</p>
+                  <p className="text-sm text-muted-foreground">Overall Qualification Rate</p>
+                  <p className="text-2xl font-semibold text-emerald-600 dark:text-emerald-400">{qualificationRate}%</p>
                 </div>
-                <div className="hidden sm:block w-px h-10 bg-slate-200" />
+                <div className="hidden sm:block w-px h-10 bg-border" />
                 <div>
-                  <p className="text-sm text-slate-500">Total Qualified</p>
-                  <p className="text-2xl font-semibold text-slate-900">{qualifiedLeads.toLocaleString()}</p>
+                  <p className="text-sm text-muted-foreground">Total Qualified</p>
+                  <p className="text-2xl font-semibold text-foreground">{qualifiedLeads.toLocaleString()}</p>
                 </div>
               </div>
             </div>
@@ -645,17 +645,22 @@ export function LeadFunnelReport() {
             {/* Secondary Visualizations */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {/* Stage Progression Breakdown */}
-              <div className="bg-white rounded-lg border border-slate-200 p-5">
-                <h3 className="text-base font-semibold text-slate-900 mb-4">Stage Progression Breakdown</h3>
+              <div className="bg-card rounded-lg border border-border p-5">
+                <h3 className="text-base font-semibold text-foreground mb-4">Stage Progression Breakdown</h3>
                 <div className="h-64">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={stageProgressionData} layout="vertical" margin={{ left: 20, right: 20 }}>
-                      <CartesianGrid strokeDasharray="3 3" horizontal={true} vertical={false} />
-                      <XAxis type="number" domain={[0, 100]} tickFormatter={(v) => `${v}%`} />
-                      <YAxis type="category" dataKey="transition" width={120} tick={{ fontSize: 12 }} />
+                      <CartesianGrid strokeDasharray="3 3" horizontal={true} vertical={false} stroke="var(--border)" />
+                      <XAxis type="number" domain={[0, 100]} tickFormatter={(v) => `${v}%`} tick={{ fontSize: 12, fill: "currentColor" }} className="text-muted-foreground" />
+                      <YAxis type="category" dataKey="transition" width={120} tick={{ fontSize: 12, fill: "currentColor" }} className="text-muted-foreground" />
                       <Tooltip
                         formatter={(value: any) => [`${value}%`, "Conversion Rate"]}
-                        contentStyle={{ borderRadius: 8, border: "1px solid #e2e8f0" }}
+                        contentStyle={{
+                          borderRadius: 8,
+                          backgroundColor: "var(--card)",
+                          borderColor: "var(--border)",
+                          color: "var(--card-foreground)"
+                        }}
                       />
                       <Bar dataKey="rate" fill="#3b82f6" radius={[0, 4, 4, 0]} />
                     </BarChart>
@@ -664,16 +669,23 @@ export function LeadFunnelReport() {
               </div>
 
               {/* Funnel Trend Over Time */}
-              <div className="bg-white rounded-lg border border-slate-200 p-5">
-                <h3 className="text-base font-semibold text-slate-900 mb-4">Funnel Trend Over Time</h3>
+              <div className="bg-card rounded-lg border border-border p-5">
+                <h3 className="text-base font-semibold text-foreground mb-4">Funnel Trend Over Time</h3>
                 <div className="h-64">
                   <ResponsiveContainer width="100%" height="100%">
                     <AreaChart data={trendData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                      <XAxis dataKey="month" tick={{ fontSize: 12 }} />
-                      <YAxis tick={{ fontSize: 12 }} />
-                      <Tooltip contentStyle={{ borderRadius: 8, border: "1px solid #e2e8f0" }} />
-                      <Legend />
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
+                      <XAxis dataKey="month" tick={{ fontSize: 12, fill: "currentColor" }} className="text-muted-foreground" />
+                      <YAxis tick={{ fontSize: 12, fill: "currentColor" }} className="text-muted-foreground" />
+                      <Tooltip
+                        contentStyle={{
+                          borderRadius: 8,
+                          backgroundColor: "var(--card)",
+                          borderColor: "var(--border)",
+                          color: "var(--card-foreground)"
+                        }}
+                      />
+                      <Legend wrapperStyle={{ color: "var(--foreground)" }} />
                       {funnelStages.map((stage: any) => (
                         <Area
                           key={stage.id}
@@ -693,27 +705,27 @@ export function LeadFunnelReport() {
             </div>
 
             {/* Insights Panel */}
-            <div className="bg-white rounded-lg border border-slate-200 p-5">
-              <h3 className="text-base font-semibold text-slate-900 mb-4">Funnel Insights</h3>
+            <div className="bg-card rounded-lg border border-border p-5">
+              <h3 className="text-base font-semibold text-foreground mb-4">Funnel Insights</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {insights.map((insight: Insight, index: number) => (
                   <div
                     key={index}
                     className={cn(
-                      "p-4 rounded-lg border-l-4",
-                      insight.type === "critical" && "bg-red-50 border-red-500",
-                      insight.type === "warning" && "bg-amber-50 border-amber-500",
-                      insight.type === "success" && "bg-emerald-50 border-emerald-500"
+                      "p-4 rounded-lg border-l-4 transition-colors",
+                      insight.type === "critical" && "bg-red-500/10 border-red-500 text-foreground",
+                      insight.type === "warning" && "bg-amber-500/10 border-amber-500 text-foreground",
+                      insight.type === "success" && "bg-emerald-500/10 border-emerald-500 text-foreground"
                     )}
                   >
-                    <h4 className="text-sm font-semibold text-slate-900 mb-1">{insight.title}</h4>
-                    <p className="text-xs text-slate-600 mb-3">{insight.description}</p>
+                    <h4 className="text-sm font-semibold text-foreground mb-1">{insight.title}</h4>
+                    <p className="text-xs text-muted-foreground mb-3">{insight.description}</p>
                     {insight.action && (
                       <button className={cn(
-                        "text-xs font-medium",
-                        insight.type === "critical" && "text-red-600 hover:text-red-700",
-                        insight.type === "warning" && "text-amber-600 hover:text-amber-700",
-                        insight.type === "success" && "text-emerald-600 hover:text-emerald-700"
+                        "text-xs font-medium hover:underline",
+                        insight.type === "critical" && "text-red-600 dark:text-red-400",
+                        insight.type === "warning" && "text-amber-600 dark:text-amber-400",
+                        insight.type === "success" && "text-emerald-600 dark:text-emerald-400"
                       )}>
                         {insight.action} →
                       </button>
@@ -724,52 +736,52 @@ export function LeadFunnelReport() {
             </div>
 
             {/* Collapsible Stage-Level Table */}
-            <div className="bg-white rounded-lg border border-slate-200">
+            <div className="bg-card rounded-lg border border-border">
               <button
                 onClick={() => setTableExpanded(!tableExpanded)}
-                className="w-full px-5 py-4 flex items-center justify-between hover:bg-slate-50 transition-colors"
+                className="w-full px-5 py-4 flex items-center justify-between hover:bg-muted/50 transition-colors"
               >
                 <div className="flex items-center gap-3">
-                  <Clock size={18} className="text-slate-400" />
-                  <span className="font-semibold text-slate-900">Stage-Level Breakdown</span>
-                  <span className="text-sm text-slate-500">({stageTableData.length} stages)</span>
+                  <Clock size={18} className="text-muted-foreground" />
+                  <span className="font-semibold text-foreground">Stage-Level Breakdown</span>
+                  <span className="text-sm text-muted-foreground">({stageTableData.length} stages)</span>
                 </div>
                 {tableExpanded ? (
-                  <ChevronUp size={20} className="text-slate-400" />
+                  <ChevronUp size={20} className="text-muted-foreground" />
                 ) : (
-                  <ChevronDown size={20} className="text-slate-400" />
+                  <ChevronDown size={20} className="text-muted-foreground" />
                 )}
               </button>
 
               {tableExpanded && (
-                <div className="border-t border-slate-200">
+                <div className="border-t border-border">
                   {/* Desktop Table */}
                   <div className="hidden md:block overflow-x-auto">
                     <table className="w-full">
-                      <thead className="bg-slate-50">
+                      <thead className="bg-muted/40">
                         <tr>
-                          <th className="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Stage</th>
-                          <th className="px-5 py-3 text-right text-xs font-semibold text-slate-500 uppercase tracking-wider">Leads Entered</th>
-                          <th className="px-5 py-3 text-right text-xs font-semibold text-slate-500 uppercase tracking-wider">Leads Exited</th>
-                          <th className="px-5 py-3 text-right text-xs font-semibold text-slate-500 uppercase tracking-wider">Drop-Off %</th>
-                          <th className="px-5 py-3 text-right text-xs font-semibold text-slate-500 uppercase tracking-wider">Avg Time in Stage</th>
+                          <th className="px-5 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">Stage</th>
+                          <th className="px-5 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">Leads Entered</th>
+                          <th className="px-5 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">Leads Exited</th>
+                          <th className="px-5 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">Drop-Off %</th>
+                          <th className="px-5 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">Avg Time in Stage</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100">
+                      <tbody className="divide-y divide-border">
                         {stageTableData.map((row: any, index: number) => (
-                          <tr key={index} className="hover:bg-slate-50">
-                            <td className="px-5 py-4 text-sm font-medium text-slate-900">{row.stage}</td>
-                            <td className="px-5 py-4 text-sm text-slate-600 text-right">{row.entered.toLocaleString()}</td>
-                            <td className="px-5 py-4 text-sm text-slate-600 text-right">{row.exited.toLocaleString()}</td>
+                          <tr key={index} className="hover:bg-muted/30 transition-colors">
+                            <td className="px-5 py-4 text-sm font-medium text-foreground">{row.stage}</td>
+                            <td className="px-5 py-4 text-sm text-muted-foreground text-right">{row.entered.toLocaleString()}</td>
+                            <td className="px-5 py-4 text-sm text-muted-foreground text-right">{row.exited.toLocaleString()}</td>
                             <td className="px-5 py-4 text-right">
                               <span className={cn(
                                 "text-sm font-medium",
-                                row.dropOff > 30 ? "text-red-600" : row.dropOff > 20 ? "text-amber-600" : "text-slate-600"
+                                row.dropOff > 30 ? "text-red-600 dark:text-red-400 font-semibold" : row.dropOff > 20 ? "text-amber-600 dark:text-amber-400 font-semibold" : "text-muted-foreground"
                               )}>
                                 {row.dropOff > 0 ? `${row.dropOff}%` : "—"}
                               </span>
                             </td>
-                            <td className="px-5 py-4 text-sm text-slate-600 text-right font-medium">
+                            <td className="px-5 py-4 text-sm text-muted-foreground text-right font-medium">
                               {formatDuration(row.avgTime)}
                             </td>
                           </tr>
@@ -779,30 +791,30 @@ export function LeadFunnelReport() {
                   </div>
 
                   {/* Mobile Cards */}
-                  <div className="md:hidden divide-y divide-slate-100">
+                  <div className="md:hidden divide-y divide-border">
                     {stageTableData.map((row: any, index: number) => (
                       <div key={index} className="p-4">
                         <div className="flex items-center justify-between mb-2">
-                          <span className="font-medium text-slate-900">{row.stage}</span>
+                          <span className="font-medium text-foreground">{row.stage}</span>
                           <span className={cn(
                             "text-sm font-medium px-2 py-0.5 rounded",
-                            row.dropOff > 30 ? "bg-red-100 text-red-700" : row.dropOff > 20 ? "bg-amber-100 text-amber-700" : "bg-slate-100 text-slate-600"
+                            row.dropOff > 30 ? "bg-red-500/10 text-red-600 dark:text-red-400" : row.dropOff > 20 ? "bg-amber-500/10 text-amber-600 dark:text-amber-400" : "bg-muted text-muted-foreground"
                           )}>
                             {row.dropOff > 0 ? `${row.dropOff}% drop` : "—"}
                           </span>
                         </div>
                         <div className="grid grid-cols-3 gap-2 text-sm">
                           <div>
-                            <p className="text-slate-400">Entered</p>
-                            <p className="font-medium text-slate-700">{row.entered.toLocaleString()}</p>
+                            <p className="text-muted-foreground">Entered</p>
+                            <p className="font-medium text-foreground">{row.entered.toLocaleString()}</p>
                           </div>
                           <div>
-                            <p className="text-slate-400">Exited</p>
-                            <p className="font-medium text-slate-700">{row.exited.toLocaleString()}</p>
+                            <p className="text-muted-foreground">Exited</p>
+                            <p className="font-medium text-foreground">{row.exited.toLocaleString()}</p>
                           </div>
                           <div>
-                            <p className="text-slate-400">Avg Time</p>
-                            <p className="font-medium text-slate-700">{formatDuration(row.avgTime)}</p>
+                            <p className="text-muted-foreground">Avg Time</p>
+                            <p className="font-medium text-foreground">{formatDuration(row.avgTime)}</p>
                           </div>
                         </div>
                       </div>

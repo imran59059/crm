@@ -11,4 +11,7 @@ router.use(setTenantContext);
 // Search companies (POST /api/companies/search)
 router.post('/search', rbacMiddleware('view_leads'), companyController.searchCompanies);
 
+// Enrich company (POST /api/companies/enrich)
+router.post('/enrich', rbacMiddleware('view_leads'), companyController.enrichCompany);
+
 module.exports = router;

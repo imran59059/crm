@@ -9,7 +9,7 @@ export interface LeadReportParams {
     qualifiedStatus?: string;
     sources?: string[];
     owner?: string | string[];
-    status?: string[];
+    status?: string | string[];
     dateRange?: string;
     agents?: string[];
     teams?: string[];
